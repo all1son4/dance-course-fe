@@ -39,33 +39,45 @@ export type SignupFormPageData = {
   state: SignupRoundState;
 };
 
+type SignupRoundPayment = { openedAt: Date | null; productId: string | null };
+
+/**
+ * The site purchases that pay for an answer's seat: the form's product, bought on
+ * the site by the same email or Instagram after the round opened. Null when the
+ * form has no product (offline places are paid only by Anna's tick).
+ */
+const sitePurchasesOfAnswer = ({ openedAt, productId }: SignupRoundPayment) =>
+  productId && openedAt
+    ? sql`FROM ${purchases} p
+        WHERE p.product_id = ${productId}
+          AND p.source = 'stripe'
+          AND p.outcome = 'succeeded'
+          AND coalesce(p.succeeded_at, p.first_seen_at) >= ${openedAt.toISOString()}::timestamptz
+          AND (
+            lower(btrim(p.customer_email_snapshot)) = ${signupAnswers.normalizedEmail}
+            OR p.customer_instagram_username_snapshot = ${signupAnswers.instagramUsername}
+          )`
+    : null;
+
 /**
  * «Оплачено» for an answer: Anna ticked it, or the same email or Instagram bought
  * the form's product on the site after the round opened. A form bound to a place
  * (offline) is paid only by her tick.
  */
-export const signupAnswerIsPaid = ({
-  openedAt,
-  productId,
-}: {
-  openedAt: Date | null;
-  productId: string | null;
-}) => {
-  const purchased =
-    productId && openedAt
-      ? sql`EXISTS (
-          SELECT 1 FROM ${purchases} p
-          WHERE p.product_id = ${productId}
-            AND p.source = 'stripe'
-            AND p.outcome = 'succeeded'
-            AND coalesce(p.succeeded_at, p.first_seen_at) >= ${openedAt.toISOString()}::timestamptz
-            AND (
-              lower(btrim(p.customer_email_snapshot)) = ${signupAnswers.normalizedEmail}
-              OR p.customer_instagram_username_snapshot = ${signupAnswers.instagramUsername}
-            )
-        )`
-      : sql`false`;
+export const signupAnswerIsPaid = (round: SignupRoundPayment) => {
+  const sitePurchases = sitePurchasesOfAnswer(round);
+  const purchased = sitePurchases ? sql`EXISTS (SELECT 1 ${sitePurchases})` : sql`false`;
   return sql<boolean>`(${signupAnswers.paidMarkedAt} IS NOT NULL OR ${purchased})`;
+};
+
+/** When the site purchase that paid for the answer went through, or null. */
+export const signupAnswerSitePaidAt = (round: SignupRoundPayment) => {
+  const sitePurchases = sitePurchasesOfAnswer(round);
+  return sitePurchases
+    ? sql<
+        string | null
+      >`(SELECT min(coalesce(p.succeeded_at, p.first_seen_at)) ${sitePurchases})`
+    : sql<string | null>`NULL::timestamptz`;
 };
 
 const countPaidAnswers = async (
@@ -162,10 +174,14 @@ export async function readSignupFormPage(
 /**
  * The buyer this person already is, if any. Two customers can share an email, so
  * the one with the latest successful purchase wins; Instagram is the fallback.
+ * A row Anna adds by hand may have neither.
  */
-const findKnownCustomer = async (
+export const findKnownCustomer = async (
   tx: DatabaseTransaction,
-  { instagram, normalizedEmail }: { instagram: string; normalizedEmail: string },
+  {
+    instagram,
+    normalizedEmail,
+  }: { instagram: string | null; normalizedEmail: string | null },
 ) => {
   const lastSuccessfulPurchase = sql`(
     SELECT max(coalesce(${purchases.succeededAt}, ${purchases.firstSeenAt}))
@@ -180,8 +196,11 @@ const findKnownCustomer = async (
       .orderBy(sql`${lastSuccessfulPurchase} DESC NULLS LAST`, desc(customers.updatedAt))
       .limit(1);
 
-  const [byEmail] = await pick(eq(customers.normalizedEmail, normalizedEmail));
-  if (byEmail) return byEmail.id;
+  if (normalizedEmail) {
+    const [byEmail] = await pick(eq(customers.normalizedEmail, normalizedEmail));
+    if (byEmail) return byEmail.id;
+  }
+  if (!instagram) return null;
   const [byInstagram] = await pick(eq(customers.instagramUsername, instagram));
   return byInstagram?.id ?? null;
 };
