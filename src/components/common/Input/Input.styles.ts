@@ -5,7 +5,7 @@ import { gridRowReveal } from "@/styles/mixins/motion";
 
 import type { InputVariant } from "./Input.types";
 
-type InputFieldStyleProps = {
+export type InputFieldStyleProps = {
   $variant: InputVariant;
   $hasError: boolean;
   $hasPrefix?: boolean;
@@ -20,7 +20,7 @@ type InputWrapperStyleProps = {
   $width: string;
 };
 
-const inputFieldStyles = css<InputFieldStyleProps>`
+export const inputFieldStyles = css<InputFieldStyleProps>`
   width: 100%;
   box-sizing: border-box;
   padding: 14px 20px;
