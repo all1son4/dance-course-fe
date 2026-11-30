@@ -1709,5 +1709,78 @@
     "myAccess": {
       "chip": "Black Friday"
     }
+  },
+  "SignupFormPage": {
+    "cardTitle": "Ankieta",
+    "lead": "Zapisy są otwarte",
+    "facts": {
+      "closesAt": "Zapisy do",
+      "seats": "Wolne miejsca",
+      "seatsValue": "{left} z {total}",
+      "tariff": "Pakiet"
+    },
+    "optional": "opcjonalnie",
+    "severalOptions": "można kilka",
+    "fields": {
+      "fullName": {
+        "label": "Imię i nazwisko",
+        "placeholder": "Jak się do Ciebie zwracać"
+      },
+      "email": {
+        "label": "Email",
+        "placeholder": "name@gmail.com",
+        "hint": "Tylko do kontaktu, bez newsletterów",
+        "suggestion": "Czy chodziło o"
+      },
+      "instagram": {
+        "label": "Nick na Instagramie",
+        "placeholder": "yournickname"
+      },
+      "telegram": {
+        "label": "Nick w Telegramie",
+        "placeholder": "username"
+      },
+      "country": {
+        "label": "Kraj",
+        "placeholder": "Wybierz kraj"
+      },
+      "tariff": {
+        "label": "Pakiet"
+      },
+      "textPlaceholder": "Kilka słów"
+    },
+    "errors": {
+      "fullNameRequired": "Wpisz imię",
+      "emailRequired": "Wpisz e-mail",
+      "emailInvalid": "Sprawdź adres e-mail",
+      "instagramRequired": "Wpisz nick na Instagramie",
+      "instagramInvalid": "Tylko litery łacińskie, cyfry, kropka i _, do 30 znaków",
+      "telegramInvalid": "Tylko litery łacińskie, cyfry i _",
+      "countryInvalid": "Wybierz kraj z listy",
+      "choiceRequired": "Wybierz odpowiedź",
+      "textRequired": "Wpisz odpowiedź",
+      "tooLong": "Ta odpowiedź jest za długa",
+      "consent": "Potwierdź zapoznanie się z polityką",
+      "network": "Nie udało się wysłać. Sprawdź połączenie i spróbuj ponownie.",
+      "rateLimited": "Zbyt wiele prób. Poczekaj chwilę i spróbuj ponownie."
+    },
+    "submit": "Zapisz się",
+    "sending": "Wysyłamy",
+    "accepted": {
+      "title": "Odpowiedź przyjęta",
+      "text": "Dzięki, {name}! Jesteś na liście: {form}.",
+      "back": "Wróć na stronę"
+    },
+    "duplicate": {
+      "title": "Odpowiedź już jest",
+      "text": "Na {form} zapisała się już osoba z tym adresem e-mail lub nickiem na Instagramie. Nie trzeba wysyłać ponownie.",
+      "contact": "Napisz na Telegramie",
+      "back": "Wróć na stronę"
+    },
+    "closed": {
+      "title": "Zapisy zamknięte",
+      "text": "Zapisy na {form} są teraz zamknięte.",
+      "back": "Wróć na stronę"
+    }
   }
 }

@@ -4,14 +4,16 @@ import {
 } from "@/constants/sellable-products";
 
 /** Renewal offers have their own verified links and cannot open public sales. */
+export const isPublicOfferCode = (productCode: string, offerCode: string) => {
+  if (productCode === "online-group-anna-strok") {
+    return offerCode === "standard" || offerCode === "library-access";
+  }
+  if (productCode === "inspiration-hub") return offerCode === "hub-access";
+  return true;
+};
+
 const getPublicProductOffers = (product: SellableProduct) =>
-  product.offers.filter((offer) => {
-    if (product.code === "online-group-anna-strok") {
-      return offer.code === "standard" || offer.code === "library-access";
-    }
-    if (product.code === "inspiration-hub") return offer.code === "hub-access";
-    return true;
-  });
+  product.offers.filter((offer) => isPublicOfferCode(product.code, offer.code));
 
 export const getOpenPublicProductOffers = (product: SellableProduct) =>
   product.salesEnabled

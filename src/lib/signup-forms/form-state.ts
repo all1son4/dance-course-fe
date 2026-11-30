@@ -1,0 +1,85 @@
+import type { SignupQuestionKind, SignupQuestionOption } from "@/db/schema";
+
+/*
+ * What the sign-up page needs to know about a form, independent of the database:
+ * the round's state at a moment, and Anna's texts in the visitor's language with
+ * English standing in for a language she left empty.
+ */
+
+export type SignupLocale = "en" | "pl" | "ru";
+
+export type LocalizedText = { en: string; pl?: string | null; ru?: string | null };
+
+export const pickLocalizedText = (text: LocalizedText, locale: string) => {
+  const own = locale === "ru" ? text.ru : locale === "pl" ? text.pl : text.en;
+  return own?.trim() ? own : text.en;
+};
+
+export const resolveSignupLocale = (locale: string): SignupLocale =>
+  locale === "ru" || locale === "pl" ? locale : "en";
+
+export type SignupRoundSnapshot = {
+  isOpen: boolean;
+  openedAt: Date | null;
+  closesAt: Date | null;
+  seatLimit: number | null;
+};
+
+/**
+ * `draft`: never published, the public page does not exist. `open`: answers are
+ * taken. `full`: every seat is taken. `closed`: closed by hand, the date passed,
+ * or the current round has not been opened yet.
+ */
+export type SignupRoundState = "closed" | "draft" | "full" | "open";
+
+export const getSignupRoundState = ({
+  answersCount,
+  now,
+  publishedAt,
+  round,
+}: {
+  answersCount: number;
+  now: Date;
+  publishedAt: Date | null;
+  round: SignupRoundSnapshot | null;
+}): SignupRoundState => {
+  if (!publishedAt) return "draft";
+  if (!round) return "closed";
+  const isFull = round.seatLimit !== null && answersCount >= round.seatLimit;
+  if (!round.isOpen) return isFull ? "full" : "closed";
+  if (round.closesAt && round.closesAt.getTime() <= now.getTime()) return "closed";
+  return isFull ? "full" : "open";
+};
+
+export type SignupQuestionView = {
+  id: string;
+  kind: SignupQuestionKind;
+  isRequired: boolean;
+  label: string;
+  options: Array<{ code: string; label: string }>;
+};
+
+export const toSignupQuestionView = (
+  question: {
+    id: string;
+    kind: SignupQuestionKind;
+    isRequired: boolean;
+    labelEn: string;
+    labelPl: string | null;
+    labelRu: string | null;
+    options: SignupQuestionOption[] | null;
+  },
+  locale: string,
+): SignupQuestionView => ({
+  id: question.id,
+  isRequired: question.isRequired,
+  kind: question.kind,
+  label: pickLocalizedText(
+    { en: question.labelEn, pl: question.labelPl, ru: question.labelRu },
+    locale,
+  ),
+  options: (question.options ?? []).map((option) => ({
+    code: option.code,
+    label: pickLocalizedText(option.labels, locale),
+  })),
+});

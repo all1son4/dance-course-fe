@@ -1,0 +1,779 @@
+"use client";
+
+import {
+  type ChangeEvent,
+  type FormEvent,
+  type ReactNode,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
+
+import Button from "@/components/common/Button";
+import Checkbox from "@/components/common/Checkbox";
+import EmailSuggestion from "@/components/common/EmailSuggestion";
+import Input from "@/components/common/Input";
+import type { InputOption } from "@/components/common/Input/Input.types";
+import { SUPPORT_TELEGRAM_URL } from "@/constants/links";
+import { getEmailSuggestion } from "@/lib/email-suggestion";
+import { trackAnalyticsEvent } from "@/lib/mixpanel-analytics";
+import type { SignupLocale, SignupQuestionView } from "@/lib/signup-forms/form-state";
+import {
+  SIGNUP_LONG_TEXT_MAX,
+  type SignupFieldError,
+  type SignupFormRules,
+  validateSignupAnswer,
+} from "@/lib/signup-forms/submission";
+
+import { AgreementLink } from "../../payment/page.styles";
+import { FormCard, FormCardTitle } from "./page.styles";
+import {
+  ChoiceFrame,
+  ChoiceInput,
+  ChoiceMark,
+  ChoiceRow,
+  ErrorReveal,
+  ErrorText,
+  FieldBlock,
+  FieldPair,
+  FormFields,
+  GroupLabel,
+  Hint,
+  QuietMark,
+  ResultActions,
+  ResultBox,
+  ResultIcon,
+  ResultText,
+  ResultTitle,
+  RingDot,
+  SubmitRow,
+  TextAreaField,
+  TrapField,
+} from "./signup-form.styles";
+
+export type SignupFormCopy = {
+  cardTitle: string;
+  optional: string;
+  severalOptions: string;
+  fields: {
+    country: { label: string; placeholder: string };
+    email: { hint: string; label: string; placeholder: string; suggestion: string };
+    fullName: { label: string; placeholder: string };
+    instagram: { label: string; placeholder: string };
+    tariff: { label: string };
+    telegram: { label: string; placeholder: string };
+    textPlaceholder: string;
+  };
+  errors: Record<
+    | "choiceRequired"
+    | "consent"
+    | "countryInvalid"
+    | "emailInvalid"
+    | "emailRequired"
+    | "fullNameRequired"
+    | "instagramInvalid"
+    | "instagramRequired"
+    | "network"
+    | "rateLimited"
+    | "telegramInvalid"
+    | "textRequired"
+    | "tooLong",
+    string
+  >;
+  submit: string;
+  sending: string;
+  accepted: { title: string; text: string; back: string };
+  duplicate: { title: string; text: string; contact: string; back: string };
+  closed: { title: string; text: string; back: string };
+};
+
+type Values = {
+  answers: Record<string, string | string[]>;
+  country: string;
+  email: string;
+  fullName: string;
+  instagram: string;
+  offerId: string;
+  telegram: string;
+};
+
+type Status = "accepted" | "closed" | "duplicate" | "idle" | "sending";
+
+const DRAFT_VERSION = "v1";
+const FIELD_ORDER = ["offerId", "fullName", "email", "instagram", "telegram", "country"];
+
+const emptyValues = (presetOfferId: string | null): Values => ({
+  answers: {},
+  country: "",
+  email: "",
+  fullName: "",
+  instagram: "",
+  offerId: presetOfferId ?? "",
+  telegram: "",
+});
+
+const CheckIcon = () => (
+  <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+    <path
+      d="M5 12.5 10 17 19 7.5"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </svg>
+);
+
+const ListIcon = () => (
+  <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+    <rect
+      x="5"
+      y="4"
+      width="14"
+      height="16"
+      rx="2.5"
+      stroke="currentColor"
+      strokeWidth="1.6"
+    />
+    <path
+      d="M8.5 12 11 14.5 15.5 9.5"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </svg>
+);
+
+const LockIcon = () => (
+  <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+    <rect
+      x="5"
+      y="10.5"
+      width="14"
+      height="9.5"
+      rx="2.5"
+      stroke="currentColor"
+      strokeWidth="1.6"
+    />
+    <path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5" stroke="currentColor" strokeWidth="1.6" />
+  </svg>
+);
+
+/** The «запись закрыта» card, also rendered by the page for a closed round. */
+export const SignupClosedCard = ({
+  backPath,
+  copy,
+}: {
+  backPath: string;
+  copy: SignupFormCopy["closed"];
+}) => (
+  <FormCard>
+    <ResultBox>
+      <ResultIcon $tone="muted">
+        <LockIcon />
+      </ResultIcon>
+      <ResultTitle>{copy.title}</ResultTitle>
+      <ResultText>{copy.text}</ResultText>
+      <ResultActions>
+        <Button buttonText={copy.back} href={backPath} variant="secondary" size="sm" />
+      </ResultActions>
+    </ResultBox>
+  </FormCard>
+);
+
+const ErrorLine = ({ id, message }: { id: string; message: string }) => {
+  const [shown, setShown] = useState(message);
+  if (message && shown !== message) setShown(message);
+  return (
+    <ErrorReveal $isOpen={Boolean(message)}>
+      <div>
+        <ErrorText
+          id={id}
+          role="alert"
+          aria-hidden={message ? undefined : true}
+          $isVisible={Boolean(message)}
+        >
+          {message || shown}
+        </ErrorText>
+      </div>
+    </ErrorReveal>
+  );
+};
+
+/** "Question (optional)": the note is quiet, in brackets, never set off by dots. */
+const withNote = (text: string, notes: Array<string | undefined>) => {
+  const note = notes.filter(Boolean).join(", ");
+  return note ? `${text} (${note})` : text;
+};
+
+const groupLabel = (text: string, notes: Array<string | undefined>) => {
+  const note = notes.filter(Boolean).join(", ");
+  return (
+    <>
+      {text}
+      {note ? <QuietMark>{`\u00a0(${note})`}</QuietMark> : null}
+    </>
+  );
+};
+
+/** The checkout's own privacy line, its link opening the policy without ticking the box. */
+const ConsentText = ({ text }: { text: string }) => {
+  const parts = /^([^]*?)<link>([^]*?)<\/link>([^]*)$/u.exec(text);
+  if (!parts) return <>{text}</>;
+  return (
+    <>
+      {parts[1]}
+      <AgreementLink
+        href="/privacy-policy"
+        target="_blank"
+        rel="noopener noreferrer"
+        onClick={(event) => event.stopPropagation()}
+        onMouseDown={(event) => event.stopPropagation()}
+      >
+        {parts[2]}
+      </AgreementLink>
+      {parts[3]}
+    </>
+  );
+};
+
+export default function SignupForm({
+  backPath,
+  consentText,
+  copy,
+  countryOptions,
+  formTitle,
+  locale,
+  presetOfferId,
+  productCode,
+  rules,
+  slug,
+  tariffs,
+}: {
+  backPath: string;
+  /** "… <link>privacy policy</link>." as the checkout words it. */
+  consentText: string;
+  copy: SignupFormCopy;
+  countryOptions: InputOption[];
+  formTitle: string;
+  locale: SignupLocale;
+  presetOfferId: string | null;
+  productCode: string | null;
+  rules: SignupFormRules;
+  slug: string;
+  /** Shown as a question only when the link did not bring the tariff. */
+  tariffs: Array<{ id: string; label: string }>;
+}) {
+  const [values, setValues] = useState<Values>(() => emptyValues(presetOfferId));
+  const [consent, setConsent] = useState(false);
+  const [touched, setTouched] = useState<Record<string, boolean>>({});
+  const [submitted, setSubmitted] = useState(false);
+  const [focusedField, setFocusedField] = useState<string | null>(null);
+  const [status, setStatus] = useState<Status>("idle");
+  const [submitError, setSubmitError] = useState("");
+  const submissionKey = useRef<string | null>(null);
+  const trapRef = useRef<HTMLInputElement>(null);
+  const draftKey = `signup-form-draft:${DRAFT_VERSION}:${slug}`;
+  const asksTariff = tariffs.length > 1 && !presetOfferId;
+
+  useEffect(() => {
+    void trackAnalyticsEvent("signup_form_viewed", {
+      form_slug: slug,
+      offer_id: presetOfferId ?? undefined,
+      product_code: productCode ?? undefined,
+    });
+    // The draft lives for this tab only: what the person typed, back after a reload
+    // or a trip out of Instagram's browser. It needs no consent: nothing leaves the tab.
+    try {
+      const saved = sessionStorage.getItem(draftKey);
+      if (saved) {
+        const draft = JSON.parse(saved) as { key?: string; values?: Partial<Values> };
+        setValues((current) => ({
+          ...current,
+          ...draft.values,
+          offerId: presetOfferId ?? draft.values?.offerId ?? current.offerId,
+        }));
+        submissionKey.current = draft.key ?? null;
+      }
+    } catch {
+      // Storage can be blocked; the form simply starts empty.
+    }
+  }, [draftKey, presetOfferId, productCode, slug]);
+
+  useEffect(() => {
+    if (status !== "idle") return;
+    const timer = window.setTimeout(() => {
+      try {
+        sessionStorage.setItem(
+          draftKey,
+          JSON.stringify({ key: submissionKey.current, values }),
+        );
+      } catch {
+        // Not saving a draft is harmless.
+      }
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, [draftKey, status, values]);
+
+  const validation = validateSignupAnswer(values, rules);
+  const errors: Record<string, SignupFieldError> = validation.ok ? {} : validation.errors;
+  if (!consent) errors.consent = "required";
+  const isShown = (field: string) =>
+    Boolean((touched[field] || submitted) && errors[field]);
+
+  const questionMessage = (question: SignupQuestionView, error: SignupFieldError) =>
+    error === "too_long"
+      ? copy.errors.tooLong
+      : question.kind === "single_choice" || question.kind === "multi_choice"
+        ? copy.errors.choiceRequired
+        : copy.errors.textRequired;
+
+  const fieldMessage = (field: string): string => {
+    if (!isShown(field)) return "";
+    const error = errors[field];
+    switch (field) {
+      case "fullName":
+        return error === "too_long" ? copy.errors.tooLong : copy.errors.fullNameRequired;
+      case "email":
+        return error === "required"
+          ? copy.errors.emailRequired
+          : copy.errors.emailInvalid;
+      case "instagram":
+        return error === "required"
+          ? copy.errors.instagramRequired
+          : copy.errors.instagramInvalid;
+      case "telegram":
+        return copy.errors.telegramInvalid;
+      case "country":
+        return copy.errors.countryInvalid;
+      case "offerId":
+        return copy.errors.choiceRequired;
+      case "consent":
+        return copy.errors.consent;
+      default: {
+        const question = rules.questions.find((candidate) => candidate.id === field);
+        return question ? questionMessage(question, error) : "";
+      }
+    }
+  };
+
+  const isComplete = (field: keyof Omit<Values, "answers">) =>
+    Boolean(touched[field] && values[field].trim() && !errors[field]);
+
+  const setField =
+    (field: keyof Omit<Values, "answers">) =>
+    (event: ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
+      setValues((current) => ({ ...current, [field]: event.target.value }));
+
+  const blur = (field: string) => () => {
+    setFocusedField(null);
+    setTouched((current) => ({ ...current, [field]: true }));
+  };
+
+  const setAnswer = (questionId: string, value: string | string[]) =>
+    setValues((current) => ({
+      ...current,
+      answers: { ...current.answers, [questionId]: value },
+    }));
+
+  const toggleOption = (question: SignupQuestionView, code: string) => {
+    if (question.kind === "single_choice") {
+      setAnswer(question.id, [code]);
+      return;
+    }
+    const chosen = Array.isArray(values.answers[question.id])
+      ? (values.answers[question.id] as string[])
+      : [];
+    setAnswer(
+      question.id,
+      chosen.includes(code) ? chosen.filter((item) => item !== code) : [...chosen, code],
+    );
+  };
+
+  const focusFirstError = () => {
+    const order = [
+      ...FIELD_ORDER,
+      ...rules.questions.map((question) => question.id),
+      "consent",
+    ];
+    const first = order.find((field) => errors[field]);
+    if (!first) return;
+    window.setTimeout(() => {
+      const element = document.getElementById(`signup-${first}`);
+      element?.scrollIntoView({ behavior: "smooth", block: "center" });
+      element?.focus({ preventScroll: true });
+    }, 30);
+  };
+
+  const onSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (status === "sending") return;
+    if (!validation.ok || !consent) {
+      setSubmitted(true);
+      focusFirstError();
+      return;
+    }
+
+    submissionKey.current ??= crypto.randomUUID();
+    setStatus("sending");
+    setSubmitError("");
+    let result: "accepted" | "closed" | "duplicate" | "error" | "invalid" = "error";
+    try {
+      const response = await fetch(`/api/signup/${encodeURIComponent(slug)}`, {
+        body: JSON.stringify({
+          ...values,
+          consentAccepted: consent,
+          locale,
+          submissionKey: submissionKey.current,
+          website: trapRef.current?.value ?? "",
+        }),
+        headers: { "Content-Type": "application/json" },
+        method: "POST",
+      });
+      const body = (await response.json().catch(() => ({}))) as { status?: string };
+      if (response.ok && (body.status === "accepted" || body.status === "duplicate")) {
+        result = body.status;
+      } else if (response.status === 409) {
+        result = "closed";
+      } else if (response.status === 422) {
+        result = "invalid";
+      } else if (response.status === 429) {
+        setSubmitError(copy.errors.rateLimited);
+      } else {
+        setSubmitError(copy.errors.network);
+      }
+    } catch {
+      setSubmitError(copy.errors.network);
+    }
+
+    void trackAnalyticsEvent("signup_form_result", { form_slug: slug, result });
+    if (result === "accepted" || result === "duplicate" || result === "closed") {
+      try {
+        sessionStorage.removeItem(draftKey);
+      } catch {
+        // Nothing to clean up.
+      }
+      setStatus(result);
+      return;
+    }
+    setStatus("idle");
+    if (result === "invalid") {
+      setSubmitted(true);
+      focusFirstError();
+    }
+  };
+
+  if (status === "closed")
+    return <SignupClosedCard backPath={backPath} copy={copy.closed} />;
+
+  if (status === "accepted" || status === "duplicate") {
+    const firstName = values.fullName.trim().split(/\s+/u)[0] ?? "";
+    const isAccepted = status === "accepted";
+    return (
+      <FormCard>
+        <ResultBox>
+          <ResultIcon $tone={isAccepted ? "success" : "info"}>
+            {isAccepted ? <CheckIcon /> : <ListIcon />}
+          </ResultIcon>
+          <ResultTitle>
+            {isAccepted ? copy.accepted.title : copy.duplicate.title}
+          </ResultTitle>
+          <ResultText>
+            {(isAccepted ? copy.accepted.text : copy.duplicate.text)
+              .replace("{name}", firstName)
+              .replace("{form}", formTitle)}
+          </ResultText>
+          <ResultActions>
+            {isAccepted ? null : (
+              <Button
+                buttonText={copy.duplicate.contact}
+                href={SUPPORT_TELEGRAM_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                variant="secondary"
+                size="sm"
+              />
+            )}
+            <Button
+              buttonText={isAccepted ? copy.accepted.back : copy.duplicate.back}
+              href={backPath}
+              variant="secondary"
+              size="sm"
+            />
+          </ResultActions>
+        </ResultBox>
+      </FormCard>
+    );
+  }
+
+  const emailSuggestion =
+    !isShown("email") &&
+    getEmailSuggestion(values.email, { isTyping: focusedField === "email" });
+  const choiceColumns = (count: number) => (count === 2 || count === 4 ? 2 : 1);
+
+  const renderChoices = (
+    id: string,
+    label: ReactNode,
+    options: Array<{ code: string; label: string }>,
+    multiple: boolean,
+    chosen: string[],
+    onPick: (code: string) => void,
+  ) => {
+    const message = fieldMessage(id);
+    return (
+      <FieldBlock id={`signup-${id}`} tabIndex={-1} key={id}>
+        <GroupLabel id={`signup-${id}-label`}>{label}</GroupLabel>
+        <ChoiceFrame
+          role={multiple ? "group" : "radiogroup"}
+          aria-labelledby={`signup-${id}-label`}
+          aria-describedby={message ? `signup-${id}-error` : undefined}
+          $hasError={Boolean(message)}
+          $isAnswered={chosen.length > 0}
+          $columns={choiceColumns(options.length)}
+        >
+          {options.map((option) => (
+            <ChoiceRow key={option.code} $columns={choiceColumns(options.length)}>
+              <ChoiceInput
+                type={multiple ? "checkbox" : "radio"}
+                name={`signup-${id}`}
+                value={option.code}
+                checked={chosen.includes(option.code)}
+                onChange={() => onPick(option.code)}
+                onBlur={blur(id)}
+              />
+              <span>{option.label}</span>
+              <ChoiceMark $shape={multiple ? "square" : "ring"} aria-hidden="true">
+                {multiple ? (
+                  <svg width="12" height="12" viewBox="0 0 12 12" fill="none">
+                    <path
+                      d="M2.5 6.2 5 8.6 9.6 3.6"
+                      stroke="#fff"
+                      strokeWidth="1.7"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  </svg>
+                ) : (
+                  <RingDot />
+                )}
+              </ChoiceMark>
+            </ChoiceRow>
+          ))}
+        </ChoiceFrame>
+        <ErrorLine id={`signup-${id}-error`} message={message} />
+      </FieldBlock>
+    );
+  };
+
+  const renderQuestion = (question: SignupQuestionView) => {
+    const mark = question.isRequired ? undefined : copy.optional;
+    if (question.kind === "single_choice" || question.kind === "multi_choice") {
+      const multiple = question.kind === "multi_choice";
+      const raw = values.answers[question.id];
+      return renderChoices(
+        question.id,
+        groupLabel(question.label, [multiple ? copy.severalOptions : undefined, mark]),
+        question.options,
+        multiple,
+        Array.isArray(raw) ? raw : [],
+        (code) => toggleOption(question, code),
+      );
+    }
+
+    const value =
+      typeof values.answers[question.id] === "string"
+        ? (values.answers[question.id] as string)
+        : "";
+    const message = fieldMessage(question.id);
+    if (question.kind === "short_text") {
+      return (
+        <Input
+          key={question.id}
+          id={`signup-${question.id}`}
+          name={`signup-${question.id}`}
+          label={withNote(question.label, [mark])}
+          placeholder={copy.fields.textPlaceholder}
+          value={value}
+          errorMessage={message}
+          enterKeyHint="next"
+          onChange={(event) => setAnswer(question.id, event.target.value)}
+          onBlur={blur(question.id)}
+        />
+      );
+    }
+
+    return (
+      <FieldBlock key={question.id}>
+        <GroupLabel as="label" htmlFor={`signup-${question.id}`}>
+          {groupLabel(question.label, [mark])}
+        </GroupLabel>
+        <TextAreaField
+          id={`signup-${question.id}`}
+          name={`signup-${question.id}`}
+          rows={4}
+          maxLength={SIGNUP_LONG_TEXT_MAX}
+          placeholder={copy.fields.textPlaceholder}
+          value={value}
+          aria-invalid={message ? true : undefined}
+          aria-describedby={message ? `signup-${question.id}-error` : undefined}
+          onChange={(event) => {
+            const element = event.target;
+            element.style.height = "auto";
+            element.style.height = `${element.scrollHeight + 2}px`;
+            setAnswer(question.id, element.value);
+          }}
+          onBlur={blur(question.id)}
+          $hasError={Boolean(message)}
+          $variant="primary"
+        />
+        {value.length >= SIGNUP_LONG_TEXT_MAX * 0.8 && !message ? (
+          <Hint>
+            {value.length} / {SIGNUP_LONG_TEXT_MAX}
+          </Hint>
+        ) : null}
+        <ErrorLine id={`signup-${question.id}-error`} message={message} />
+      </FieldBlock>
+    );
+  };
+
+  return (
+    <FormCard>
+      <FormCardTitle>{copy.cardTitle}</FormCardTitle>
+      <FormFields noValidate onSubmit={onSubmit}>
+        {asksTariff
+          ? renderChoices(
+              "offerId",
+              copy.fields.tariff.label,
+              tariffs.map((tariff) => ({ code: tariff.id, label: tariff.label })),
+              false,
+              values.offerId ? [values.offerId] : [],
+              (code) => setValues((current) => ({ ...current, offerId: code })),
+            )
+          : null}
+
+        <Input
+          id="signup-fullName"
+          name="fullName"
+          label={copy.fields.fullName.label}
+          placeholder={copy.fields.fullName.placeholder}
+          value={values.fullName}
+          autoComplete="name"
+          enterKeyHint="next"
+          errorMessage={fieldMessage("fullName")}
+          isComplete={isComplete("fullName")}
+          onChange={setField("fullName")}
+          onBlur={blur("fullName")}
+        />
+
+        <FieldPair>
+          <Input
+            id="signup-email"
+            name="email"
+            type="email"
+            label={copy.fields.email.label}
+            placeholder={copy.fields.email.placeholder}
+            value={values.email}
+            autoComplete="email"
+            inputMode="email"
+            enterKeyHint="next"
+            errorMessage={fieldMessage("email")}
+            isComplete={isComplete("email")}
+            hint={
+              emailSuggestion ? (
+                <EmailSuggestion
+                  label={copy.fields.email.suggestion}
+                  onApply={(suggested) =>
+                    setValues((current) => ({ ...current, email: suggested }))
+                  }
+                  suggestion={emailSuggestion}
+                />
+              ) : (
+                copy.fields.email.hint
+              )
+            }
+            onChange={setField("email")}
+            onFocus={() => setFocusedField("email")}
+            onBlur={blur("email")}
+          />
+          <Input
+            id="signup-instagram"
+            name="instagram"
+            label={copy.fields.instagram.label}
+            placeholder={copy.fields.instagram.placeholder}
+            prefix="@"
+            value={values.instagram}
+            autoComplete="off"
+            enterKeyHint="next"
+            errorMessage={fieldMessage("instagram")}
+            isComplete={isComplete("instagram")}
+            onChange={setField("instagram")}
+            onBlur={blur("instagram")}
+          />
+          {rules.asksTelegram ? (
+            <Input
+              id="signup-telegram"
+              name="telegram"
+              label={withNote(copy.fields.telegram.label, [copy.optional])}
+              placeholder={copy.fields.telegram.placeholder}
+              prefix="@"
+              value={values.telegram.replace(/^@+/u, "")}
+              autoComplete="off"
+              enterKeyHint="next"
+              errorMessage={fieldMessage("telegram")}
+              isComplete={isComplete("telegram")}
+              onChange={setField("telegram")}
+              onBlur={blur("telegram")}
+            />
+          ) : null}
+          {rules.asksCountry ? (
+            <Input
+              id="signup-country"
+              name="country"
+              label={withNote(copy.fields.country.label, [copy.optional])}
+              placeholder={copy.fields.country.placeholder}
+              value={values.country}
+              autoComplete="country"
+              selectOptions={countryOptions}
+              errorMessage={fieldMessage("country")}
+              isComplete={Boolean(values.country)}
+              onChange={setField("country")}
+              onBlur={blur("country")}
+            />
+          ) : null}
+        </FieldPair>
+
+        {rules.questions.map(renderQuestion)}
+
+        <Checkbox
+          name="signup-consent"
+          checked={consent}
+          onChange={(event) => setConsent(event.target.checked)}
+          errorMessage={fieldMessage("consent")}
+          placeholder={<ConsentText text={consentText} />}
+        />
+
+        <TrapField aria-hidden="true">
+          <label htmlFor="signup-website">Website</label>
+          <input
+            id="signup-website"
+            ref={trapRef}
+            name="website"
+            tabIndex={-1}
+            autoComplete="off"
+          />
+        </TrapField>
+
+        <SubmitRow>
+          <Button
+            type="submit"
+            buttonText={copy.submit}
+            isLoading={status === "sending"}
+            loadingText={copy.sending}
+          />
+          <ErrorLine id="signup-submit-error" message={submitError} />
+        </SubmitRow>
+      </FormFields>
+    </FormCard>
+  );
+}
