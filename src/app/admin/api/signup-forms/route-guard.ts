@@ -1,3 +1,5 @@
+import { revalidateTag } from "next/cache";
+
 import type { SignupAdminResult } from "@/db/signup-forms-admin";
 import { isAdminInviteLinksRequestAuthenticated } from "@/lib/admin-invite-links-auth";
 import {
@@ -12,6 +14,7 @@ import { consumeRequestRateLimit } from "@/lib/rate-limit";
 import { logSafeError } from "@/lib/safe-error-log";
 import { isUuid } from "@/lib/signup-forms/admin-input";
 import { createSignupPreviewToken } from "@/lib/signup-forms/preview-token";
+import { SIGNUP_FORMS_CACHE_TAG } from "@/lib/signup-forms/public-links";
 
 /*
  * The one gate every sign-up form admin route goes through: the admin session,
@@ -79,12 +82,20 @@ export const checkAdminDelete = async (request: Request): Promise<Response | nul
 export const invalidInputResponse = (error: string) =>
   jsonErrorNoStore(error, { status: STATUS_BY_ERROR[error] ?? 422 });
 
-/** A refusal from the data layer: 404 for a missing row, 409 for everything else. */
+/**
+ * A change's answer. Every change can move a card's button on the site (a round
+ * opened, a seat paid by hand, an address), so a success also expires the cards'
+ * shared copy of the forms now, not 30 seconds later. A refusal from the data
+ * layer is 404 for a missing row and 409 for everything else.
+ */
 export const resultResponse = <T>(
   result: SignupAdminResult<T>,
   okBody: (value: T) => unknown = () => ({ ok: true }),
 ) => {
-  if (result.ok) return jsonNoStore(okBody(result as T));
+  if (result.ok) {
+    revalidateTag(SIGNUP_FORMS_CACHE_TAG, { expire: 0 });
+    return jsonNoStore(okBody(result as T));
+  }
   return jsonNoStore(
     { errorCode: result.error, ...(result.details ? { details: result.details } : {}) },
     { status: STATUS_BY_ERROR[result.error] ?? 409 },
