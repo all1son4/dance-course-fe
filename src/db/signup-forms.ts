@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, isNull, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, isNotNull, isNull, or, sql } from "drizzle-orm";
 
 import {
   getSignupRoundState,
@@ -14,6 +14,7 @@ import {
   purchases,
   signupAnswers,
   signupAnswerValues,
+  type SignupFormPlace,
   signupFormQuestions,
   signupFormRounds,
   signupForms,
@@ -169,6 +170,67 @@ export async function readSignupFormPage(
       seatsTaken,
     }),
   };
+}
+
+/** A form the site's buttons can point at: bound to a product or a place, published. */
+export type PublishedSignupForm = {
+  place: SignupFormPlace | null;
+  /** The product's public id, the one the catalogue and the cards use. */
+  productExternalId: string | null;
+  slug: string;
+  state: SignupRoundState;
+};
+
+/**
+ * Every published form that a card on the site may lead to, with its round's
+ * state now. Seats are counted only where they can close the round (an open
+ * round with a limit); everything else is decided by the round alone.
+ */
+export async function readPublishedSignupForms(
+  now = new Date(),
+): Promise<PublishedSignupForm[]> {
+  const database = getDatabase();
+  const rows = await database
+    .select({
+      form: signupForms,
+      productExternalId: products.externalProductId,
+      round: signupFormRounds,
+    })
+    .from(signupForms)
+    .leftJoin(
+      signupFormRounds,
+      and(
+        eq(signupFormRounds.formId, signupForms.id),
+        isNull(signupFormRounds.archivedAt),
+      ),
+    )
+    .leftJoin(products, eq(products.id, signupForms.productId))
+    .where(
+      and(
+        isNotNull(signupForms.publishedAt),
+        or(isNotNull(signupForms.productId), isNotNull(signupForms.place)),
+      ),
+    );
+
+  return Promise.all(
+    rows.map(async ({ form, productExternalId, round }) => {
+      const seatsTaken =
+        round?.isOpen && round.seatLimit !== null
+          ? await countPaidAnswers(database, round, form.productId)
+          : 0;
+      return {
+        place: form.place,
+        productExternalId,
+        slug: form.slug,
+        state: getSignupRoundState({
+          now,
+          publishedAt: form.publishedAt,
+          round,
+          seatsTaken,
+        }),
+      };
+    }),
+  );
 }
 
 /**

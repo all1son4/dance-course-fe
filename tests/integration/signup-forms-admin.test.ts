@@ -549,3 +549,58 @@ test("the answers table reads site payments, hand ticks, marks and hand-added ro
   await client`DELETE FROM purchases WHERE payment_intent_id = ${`pi_${run}_buyer`}`;
   await client`DELETE FROM signup_forms WHERE id = ${formId}`;
 });
+
+test("the site's cards see published bound forms with their state now", async () => {
+  const { openSignupForm, closeSignupForm, saveSignupForm } = await admin();
+  const { readPublishedSignupForms } = await import("@/db/signup-forms");
+  const [product] = await client<{ id: string }[]>`
+    INSERT INTO products (code, external_product_id, slug, type, title, description, description_keys)
+    VALUES (${slug("cards")}, ${`prd_cards_${run}`}, ${slug("cards")}, 'course', 'Cards test', '[]'::jsonb, '[]'::jsonb)
+    RETURNING id`;
+  const bound = await createDraft("cards-product", {
+    kind: "product",
+    productId: product!.id,
+  });
+  const unbound = await createDraft("cards-unbound");
+  const ours = async () =>
+    (await readPublishedSignupForms()).filter((form) =>
+      form.slug.startsWith(`t${run}-cards`),
+    );
+
+  // A draft and an unbound form are never a card's target.
+  assert.equal((await openSignupForm(unbound)).ok, true);
+  assert.deepEqual(await ours(), []);
+
+  assert.equal((await openSignupForm(bound)).ok, true);
+  assert.deepEqual(await ours(), [
+    {
+      place: null,
+      productExternalId: `prd_cards_${run}`,
+      slug: slug("cards-product"),
+      state: "open",
+    },
+  ]);
+
+  // One seat, paid by hand: the card sees the form full.
+  assert.equal(
+    (
+      await saveSignupForm(
+        bound,
+        settings("cards-product", {
+          binding: { kind: "product", productId: product!.id },
+          round: { closesAt: null, label: "Ноябрь 2026", seatLimit: 1 },
+        }),
+      )
+    ).ok,
+    true,
+  );
+  const paid = await siteAnswer(bound, "cards-paid");
+  await client`UPDATE signup_answers SET paid_marked_at = now() WHERE id = ${paid.id}`;
+  assert.equal((await ours())[0]?.state, "full");
+
+  // Closed by hand it is simply closed: seats are not counted for a closed round.
+  assert.equal((await closeSignupForm(bound)).ok, true);
+  assert.equal((await ours())[0]?.state, "closed");
+
+  await client`DELETE FROM signup_forms WHERE id IN (${bound}, ${unbound})`;
+});
