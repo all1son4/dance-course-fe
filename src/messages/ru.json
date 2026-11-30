@@ -585,6 +585,7 @@
       "selectButton": "Выбрать тариф",
       "priceLabel": "Стоимость",
       "buyButton": "Купить",
+      "signupButton": "Записаться",
       "standard": {
         "title": "Standard",
         "subtitle": "Онлайн-группа",
