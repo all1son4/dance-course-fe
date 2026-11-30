@@ -7,6 +7,7 @@ import {
   integer,
   jsonb,
   pgTable,
+  primaryKey,
   text,
   timestamp,
   uniqueIndex,
@@ -1292,5 +1293,337 @@ export const operationalEvents = pgTable(
       table.code,
     ),
     index("operational_events_last_seen_idx").on(table.lastSeenAt),
+  ],
+);
+
+/** The site's own sign-up forms (instead of Google Forms), named places on the site. */
+export const SIGNUP_FORM_PLACES = ["offline-beginners", "impro-room"] as const;
+export type SignupFormPlace = (typeof SIGNUP_FORM_PLACES)[number];
+
+export const SIGNUP_QUESTION_KINDS = [
+  "short_text",
+  "long_text",
+  "single_choice",
+  "multi_choice",
+] as const;
+export type SignupQuestionKind = (typeof SIGNUP_QUESTION_KINDS)[number];
+
+/** A choice option: a stable code the answers store, and its label per language. */
+export type SignupQuestionOption = {
+  code: string;
+  labels: { en: string; pl?: string; ru?: string };
+};
+
+/**
+ * A sign-up form: its address, texts and where the site shows it. A form answers
+ * for at most one catalogue product or one named place, so the site's button rule
+ * never has two forms to choose between. `publishedAt` is the first opening; until
+ * then the form is a draft that only the admin preview shows.
+ */
+export const signupForms = pgTable(
+  "signup_forms",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    slug: text("slug").notNull(),
+    titleEn: text("title_en").notNull(),
+    titleRu: text("title_ru"),
+    titlePl: text("title_pl"),
+    descriptionEn: text("description_en").notNull().default(""),
+    descriptionRu: text("description_ru"),
+    descriptionPl: text("description_pl"),
+    asksTelegram: boolean("asks_telegram").notNull().default(false),
+    asksCountry: boolean("asks_country").notNull().default(false),
+    productId: uuid("product_id").references(() => products.id, {
+      onDelete: "restrict",
+    }),
+    place: text("place").$type<SignupFormPlace>(),
+    publishedAt: timestamp("published_at", { withTimezone: true }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (table) => [
+    check(
+      "signup_forms_slug_check",
+      sql`${table.slug} ~ '^[a-z0-9]+(-[a-z0-9]+)*$' AND LENGTH(${table.slug}) <= 60`,
+    ),
+    check(
+      "signup_forms_texts_check",
+      sql`BTRIM(${table.titleEn}) <> ''
+        AND (${table.titleRu} IS NULL OR BTRIM(${table.titleRu}) <> '')
+        AND (${table.titlePl} IS NULL OR BTRIM(${table.titlePl}) <> '')
+        AND (${table.descriptionRu} IS NULL OR BTRIM(${table.descriptionRu}) <> '')
+        AND (${table.descriptionPl} IS NULL OR BTRIM(${table.descriptionPl}) <> '')
+        AND (${table.publishedAt} IS NULL OR BTRIM(${table.descriptionEn}) <> '')`,
+    ),
+    check(
+      "signup_forms_place_check",
+      sql`${table.place} IS NULL OR ${table.place} IN ('offline-beginners', 'impro-room')`,
+    ),
+    check(
+      "signup_forms_single_binding_check",
+      sql`${table.productId} IS NULL OR ${table.place} IS NULL`,
+    ),
+    uniqueIndex("signup_forms_slug_idx").on(table.slug),
+    uniqueIndex("signup_forms_product_idx")
+      .on(table.productId)
+      .where(sql`${table.productId} IS NOT NULL`),
+    uniqueIndex("signup_forms_place_idx")
+      .on(table.place)
+      .where(sql`${table.place} IS NOT NULL`),
+  ],
+);
+
+/**
+ * One round of sign-ups («4.0», «Декабрь»). A form has exactly one current round;
+ * «Новый набор» archives it and opens the next, so the seat count and the duplicate
+ * guard start over while the address and questions stay.
+ */
+export const signupFormRounds = pgTable(
+  "signup_form_rounds",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    formId: uuid("form_id")
+      .notNull()
+      .references(() => signupForms.id, { onDelete: "cascade" }),
+    label: text("label").notNull(),
+    isOpen: boolean("is_open").notNull().default(false),
+    openedAt: timestamp("opened_at", { withTimezone: true }),
+    closedAt: timestamp("closed_at", { withTimezone: true }),
+    /** Null keeps the round open until it is closed by hand. */
+    closesAt: timestamp("closes_at", { withTimezone: true }),
+    /** Null takes any number of answers. */
+    seatLimit: integer("seat_limit"),
+    archivedAt: timestamp("archived_at", { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (table) => [
+    check(
+      "signup_form_rounds_label_check",
+      sql`BTRIM(${table.label}) <> '' AND LENGTH(${table.label}) <= 40`,
+    ),
+    check(
+      "signup_form_rounds_seat_limit_check",
+      sql`${table.seatLimit} IS NULL OR ${table.seatLimit} > 0`,
+    ),
+    check(
+      "signup_form_rounds_state_check",
+      sql`(NOT ${table.isOpen} OR (${table.openedAt} IS NOT NULL AND ${table.archivedAt} IS NULL))`,
+    ),
+    uniqueIndex("signup_form_rounds_form_label_idx").on(table.formId, table.label),
+    uniqueIndex("signup_form_rounds_current_idx")
+      .on(table.formId)
+      .where(sql`${table.archivedAt} IS NULL`),
+    uniqueIndex("signup_form_rounds_id_form_idx").on(table.id, table.formId),
+  ],
+);
+
+/**
+ * The form's own questions. A question somebody has answered is never edited in
+ * place: a change retires it and adds a new row, so old answers keep the wording
+ * they were given to.
+ */
+export const signupFormQuestions = pgTable(
+  "signup_form_questions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    formId: uuid("form_id")
+      .notNull()
+      .references(() => signupForms.id, { onDelete: "cascade" }),
+    position: integer("position").notNull(),
+    kind: text("kind").notNull().$type<SignupQuestionKind>(),
+    isRequired: boolean("is_required").notNull().default(false),
+    labelEn: text("label_en").notNull(),
+    labelRu: text("label_ru"),
+    labelPl: text("label_pl"),
+    options: jsonb("options").$type<SignupQuestionOption[]>(),
+    retiredAt: timestamp("retired_at", { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (table) => [
+    check(
+      "signup_form_questions_kind_check",
+      sql`${table.kind} IN ('short_text', 'long_text', 'single_choice', 'multi_choice')`,
+    ),
+    check(
+      "signup_form_questions_options_check",
+      sql`CASE
+        WHEN ${table.kind} IN ('single_choice', 'multi_choice')
+          THEN ${table.options} IS NOT NULL
+            AND JSONB_TYPEOF(${table.options}) = 'array'
+            AND JSONB_ARRAY_LENGTH(${table.options}) BETWEEN 1 AND 30
+        ELSE ${table.options} IS NULL
+      END`,
+    ),
+    check(
+      "signup_form_questions_texts_check",
+      sql`${table.position} >= 0
+        AND BTRIM(${table.labelEn}) <> ''
+        AND (${table.labelRu} IS NULL OR BTRIM(${table.labelRu}) <> '')
+        AND (${table.labelPl} IS NULL OR BTRIM(${table.labelPl}) <> '')`,
+    ),
+    uniqueIndex("signup_form_questions_id_form_idx").on(table.id, table.formId),
+    index("signup_form_questions_form_position_idx").on(table.formId, table.position),
+  ],
+);
+
+/**
+ * One person's answer in a round. The standard fields are columns; a repeat by the
+ * same email or the same Instagram inside a round is refused by the unique indexes,
+ * so a double tap or a second visit never adds a row. Rows Anna adds by hand
+ * (`source = 'admin'`) may lack the contacts a site answer always has.
+ */
+export const signupAnswers = pgTable(
+  "signup_answers",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    formId: uuid("form_id").notNull(),
+    roundId: uuid("round_id").notNull(),
+    source: text("source").notNull().$type<"site" | "admin">(),
+    /** The browser's key for one submission: a retried request finds its own row. */
+    submissionKey: uuid("submission_key"),
+    fullName: text("full_name").notNull(),
+    email: text("email"),
+    normalizedEmail: text("normalized_email"),
+    instagramUsername: text("instagram_username"),
+    telegramUsername: text("telegram_username"),
+    country: text("country"),
+    offerId: uuid("offer_id").references(() => productOffers.id, {
+      onDelete: "set null",
+    }),
+    locale: text("locale").$type<"ru" | "en" | "pl">(),
+    privacyPolicyVersion: text("privacy_policy_version"),
+    customerId: uuid("customer_id").references(() => customers.id, {
+      onDelete: "set null",
+    }),
+    note: text("note").notNull().default(""),
+    /** «Оплачено» set by hand (an off-site payment); a site purchase is read live. */
+    paidMarkedAt: timestamp("paid_marked_at", { withTimezone: true }),
+    submittedAt: timestamp("submitted_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: updatedAt(),
+  },
+  (table) => [
+    check("signup_answers_source_check", sql`${table.source} IN ('site', 'admin')`),
+    check(
+      "signup_answers_site_fields_check",
+      sql`${table.source} <> 'site' OR (
+        ${table.submissionKey} IS NOT NULL
+        AND ${table.normalizedEmail} IS NOT NULL
+        AND ${table.instagramUsername} IS NOT NULL
+        AND ${table.locale} IS NOT NULL
+        AND ${table.privacyPolicyVersion} IS NOT NULL
+      )`,
+    ),
+    check(
+      "signup_answers_contacts_check",
+      sql`BTRIM(${table.fullName}) <> '' AND LENGTH(${table.fullName}) <= 120
+        AND (${table.email} IS NULL) = (${table.normalizedEmail} IS NULL)
+        AND (${table.normalizedEmail} IS NULL OR ${table.normalizedEmail} = LOWER(BTRIM(${table.normalizedEmail})))
+        AND (${table.instagramUsername} IS NULL OR ${table.instagramUsername} ~ '^[a-z0-9._]{1,30}$')
+        AND (${table.telegramUsername} IS NULL OR BTRIM(${table.telegramUsername}) <> '')
+        AND (${table.country} IS NULL OR ${table.country} ~ '^[A-Z]{2}$')
+        AND (${table.locale} IS NULL OR ${table.locale} IN ('ru', 'en', 'pl'))
+        AND LENGTH(${table.note}) <= 2000`,
+    ),
+    foreignKey({
+      columns: [table.roundId, table.formId],
+      foreignColumns: [signupFormRounds.id, signupFormRounds.formId],
+      name: "signup_answers_round_form_fk",
+    }).onDelete("cascade"),
+    uniqueIndex("signup_answers_submission_key_idx").on(table.submissionKey),
+    uniqueIndex("signup_answers_round_email_idx")
+      .on(table.roundId, table.normalizedEmail)
+      .where(sql`${table.normalizedEmail} IS NOT NULL`),
+    uniqueIndex("signup_answers_round_instagram_idx")
+      .on(table.roundId, table.instagramUsername)
+      .where(sql`${table.instagramUsername} IS NOT NULL`),
+    uniqueIndex("signup_answers_id_form_idx").on(table.id, table.formId),
+    index("signup_answers_round_submitted_idx").on(table.roundId, table.submittedAt),
+    index("signup_answers_normalized_email_idx").on(table.normalizedEmail),
+    index("signup_answers_customer_idx").on(table.customerId),
+  ],
+);
+
+/** An answer to one of the form's own questions: free text, or the chosen codes. */
+export const signupAnswerValues = pgTable(
+  "signup_answer_values",
+  {
+    answerId: uuid("answer_id").notNull(),
+    questionId: uuid("question_id").notNull(),
+    formId: uuid("form_id").notNull(),
+    textValue: text("text_value"),
+    optionCodes: text("option_codes").array(),
+  },
+  (table) => [
+    primaryKey({
+      columns: [table.answerId, table.questionId],
+      name: "signup_answer_values_pk",
+    }),
+    check(
+      "signup_answer_values_value_check",
+      sql`NUM_NONNULLS(${table.textValue}, ${table.optionCodes}) = 1
+        AND (${table.textValue} IS NULL OR LENGTH(${table.textValue}) <= 2000)
+        AND (${table.optionCodes} IS NULL OR CARDINALITY(${table.optionCodes}) >= 1)`,
+    ),
+    foreignKey({
+      columns: [table.answerId, table.formId],
+      foreignColumns: [signupAnswers.id, signupAnswers.formId],
+      name: "signup_answer_values_answer_fk",
+    }).onDelete("cascade"),
+    foreignKey({
+      columns: [table.questionId, table.formId],
+      foreignColumns: [signupFormQuestions.id, signupFormQuestions.formId],
+      name: "signup_answer_values_question_fk",
+    }).onDelete("cascade"),
+    index("signup_answer_values_question_idx").on(table.questionId),
+  ],
+);
+
+/** Anna's own marks for the answers table («Связалась», «В чате»); «оплачено» is built in. */
+export const signupFormMarks = pgTable(
+  "signup_form_marks",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    formId: uuid("form_id")
+      .notNull()
+      .references(() => signupForms.id, { onDelete: "cascade" }),
+    label: text("label").notNull(),
+    position: integer("position").notNull(),
+    createdAt: createdAt(),
+  },
+  (table) => [
+    check(
+      "signup_form_marks_label_check",
+      sql`BTRIM(${table.label}) <> '' AND LENGTH(${table.label}) <= 40 AND ${table.position} >= 0`,
+    ),
+    uniqueIndex("signup_form_marks_form_label_idx").on(table.formId, table.label),
+    uniqueIndex("signup_form_marks_id_form_idx").on(table.id, table.formId),
+  ],
+);
+
+/** A ticked mark on an answer; the row's presence is the tick. */
+export const signupAnswerMarks = pgTable(
+  "signup_answer_marks",
+  {
+    answerId: uuid("answer_id").notNull(),
+    markId: uuid("mark_id").notNull(),
+    formId: uuid("form_id").notNull(),
+    markedAt: timestamp("marked_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    primaryKey({
+      columns: [table.answerId, table.markId],
+      name: "signup_answer_marks_pk",
+    }),
+    foreignKey({
+      columns: [table.answerId, table.formId],
+      foreignColumns: [signupAnswers.id, signupAnswers.formId],
+      name: "signup_answer_marks_answer_fk",
+    }).onDelete("cascade"),
+    foreignKey({
+      columns: [table.markId, table.formId],
+      foreignColumns: [signupFormMarks.id, signupFormMarks.formId],
+      name: "signup_answer_marks_mark_fk",
+    }).onDelete("cascade"),
+    index("signup_answer_marks_mark_idx").on(table.markId),
   ],
 );
