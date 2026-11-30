@@ -1144,12 +1144,16 @@ export async function deleteSignupAnswer(
   return removed.length > 0 ? { ok: true } : refuse("not_found");
 }
 
-/** The form's address, for the CSV file name. */
-export async function readSignupFormSlug(formId: string) {
+/** The form's address and titles: the answers screen's heading and the CSV file name. */
+export async function readSignupFormHead(formId: string) {
   const [row] = await getDatabase()
-    .select({ slug: signupForms.slug })
+    .select({
+      slug: signupForms.slug,
+      titleEn: signupForms.titleEn,
+      titleRu: signupForms.titleRu,
+    })
     .from(signupForms)
     .where(eq(signupForms.id, formId))
     .limit(1);
-  return row?.slug ?? null;
+  return row ?? null;
 }

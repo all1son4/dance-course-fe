@@ -16,6 +16,7 @@ import { OperationsWorkspace } from "./components/operations-workspace";
 import { OverviewWorkspace } from "./components/overview-workspace";
 import { PurchasesWorkspace } from "./components/purchases-workspace";
 import { SalesWorkspace } from "./components/sales-workspace";
+import { SignupFormsWorkspace } from "./components/signup-forms-workspace";
 import { SystemPulsePanel } from "./components/system-pulse-panel";
 import { useAdminAuth } from "./hooks/use-admin-auth";
 import { useBroadcastAdmin } from "./hooks/use-broadcast-admin";
@@ -151,6 +152,8 @@ function AdminApp() {
           onUnauthorized={onUnauthorized}
           settings={onlineGroup}
         />
+      ) : activeFeature.id === "signup-forms" ? (
+        <SignupFormsWorkspace onUnauthorized={onUnauthorized} />
       ) : activeFeature.id === "inspiration-hub" ? (
         <HubWorkspace
           failed={hub.failed}

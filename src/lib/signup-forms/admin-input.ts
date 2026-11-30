@@ -6,6 +6,7 @@ import {
   type SignupQuestionOption,
 } from "@/db/schema";
 
+import { SIGNUP_SLUG_MAX, SIGNUP_SLUG_PATTERN } from "./slug";
 import {
   normalizeSignupEmail,
   normalizeSignupFullName,
@@ -17,6 +18,8 @@ import {
   validateSignupTelegram,
 } from "./submission";
 
+export { slugFromTitle } from "./slug";
+
 /*
  * What the admin may send about a form, checked before anything reaches the
  * database: the same rules the table constraints hold, said as error codes the
@@ -26,8 +29,6 @@ import {
 
 export type AdminInputResult<T> = { ok: true; value: T } | { ok: false; error: string };
 
-export const SIGNUP_SLUG_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/u;
-export const SIGNUP_SLUG_MAX = 60;
 export const SIGNUP_TITLE_MAX = 120;
 export const SIGNUP_DESCRIPTION_MAX = 2000;
 export const SIGNUP_ROUND_LABEL_MAX = 40;
@@ -50,17 +51,6 @@ const fail = <T>(error: string): AdminInputResult<T> => ({ ok: false, error });
 
 const text = (value: unknown) => (typeof value === "string" ? value.trim() : "");
 const optionalText = (value: unknown) => text(value) || null;
-
-/** «Online Group 4.0» → «online-group-4-0»: a suggestion Anna can change. */
-export const slugFromTitle = (title: string) =>
-  title
-    .normalize("NFKD")
-    .replace(/[̀-ͯ]/gu, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/gu, "-")
-    .replace(/^-+|-+$/gu, "")
-    .slice(0, SIGNUP_SLUG_MAX)
-    .replace(/-+$/u, "");
 
 export const parseSignupSlug = (value: unknown): AdminInputResult<string> => {
   const slug = text(value).toLowerCase();

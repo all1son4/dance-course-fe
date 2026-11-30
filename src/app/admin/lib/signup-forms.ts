@@ -1,0 +1,208 @@
+// Type-only imports from the data layer are erased at build time: nothing
+// server-side reaches the admin bundle.
+import type { SignupQuestionKind } from "@/db/schema";
+import type {
+  SignupAnswerRow,
+  SignupAnswersPage,
+  SignupBindingOptions,
+  SignupBindingView,
+  SignupFormDetail,
+  SignupFormPhase,
+  SignupFormSummary,
+  SignupRoundTab,
+} from "@/db/signup-forms-admin";
+
+import { formatDayMonth, formatDayMonthTime, plural } from "./admin.utils";
+
+/** A data-layer shape as it arrives over JSON: every Date is an ISO string. */
+type Wire<T> = T extends Date
+  ? string
+  : T extends Array<infer Item>
+    ? Wire<Item>[]
+    : T extends object
+      ? { [Key in keyof T]: Wire<T[Key]> }
+      : T;
+
+export type { SignupFormPhase };
+export type SignupBinding = Wire<SignupBindingView>;
+export type SignupFormEntry = Wire<SignupFormSummary> & { previewPath: string };
+export type SignupFormFull = Wire<SignupFormDetail>;
+export type SignupBindingChoices = Wire<SignupBindingOptions>;
+export type SignupQuestion = SignupFormFull["questions"][number];
+export type SignupMark = SignupFormFull["marks"][number];
+export type SignupAnswer = Wire<SignupAnswerRow>;
+export type SignupAnswersData = Wire<SignupAnswersPage> & {
+  form: { slug: string; titleEn: string; titleRu: string | null };
+  rounds: Wire<SignupRoundTab>[];
+};
+
+export const signupFormsEndpoint = "/admin/api/signup-forms";
+export const signupFormEndpoint = (formId: string, ...rest: string[]) =>
+  [signupFormsEndpoint, formId, ...rest].join("/");
+
+export const SIGNUP_PLACE_LABELS: Record<"impro-room" | "offline-beginners", string> = {
+  "impro-room": "Офлайн · Impro Room",
+  "offline-beginners": "Офлайн · начинающая группа",
+};
+
+export const bindingLabel = (binding: SignupBinding) =>
+  binding.kind === "product"
+    ? `Продукт · ${binding.title}`
+    : binding.kind === "place"
+      ? SIGNUP_PLACE_LABELS[binding.place]
+      : "Без привязки";
+
+/** The binding as one select value: «none», «product:<id>», «place:<place>». */
+export const bindingValue = (binding: SignupBinding) =>
+  binding.kind === "product"
+    ? `product:${binding.productId}`
+    : binding.kind === "place"
+      ? `place:${binding.place}`
+      : "none";
+
+export const bindingFromValue = (value: string) => {
+  if (value.startsWith("product:")) {
+    return { kind: "product" as const, productId: value.slice("product:".length) };
+  }
+  if (value === "place:impro-room" || value === "place:offline-beginners") {
+    return {
+      kind: "place" as const,
+      place: value.slice("place:".length) as "impro-room" | "offline-beginners",
+    };
+  }
+  return { kind: "none" as const };
+};
+
+export const formTitle = (form: { titleEn: string; titleRu: string | null }) =>
+  form.titleRu || form.titleEn;
+
+/** The state as Anna reads it on a card: «Открыта · до 20 декабря, 23:59». */
+export const phaseLabel = (
+  phase: SignupFormPhase,
+  round: { closesAt: string | null } | null,
+) => {
+  switch (phase) {
+    case "open":
+      return round?.closesAt
+        ? `Открыта · до ${formatDayMonthTime(round.closesAt)}`
+        : "Открыта";
+    case "full":
+      return "Все места оплачены";
+    case "ended":
+      return round?.closesAt
+        ? `Закрылась ${formatDayMonth(round.closesAt)}`
+        : "Закрылась по дате";
+    case "closed":
+      return "Закрыта";
+    case "draft":
+      return "Черновик";
+  }
+};
+
+export const phaseTone = (phase: SignupFormPhase) =>
+  phase === "open" ? "success" : phase === "full" ? "warning" : "neutral";
+
+/** Taking answers right now, so the action is «Закрыть запись». */
+export const isTakingAnswers = (phase: SignupFormPhase) =>
+  phase === "open" || phase === "full";
+
+export const QUESTION_KIND_LABELS: Record<SignupQuestionKind, string> = {
+  long_text: "Текст · развёрнуто",
+  multi_choice: "Несколько вариантов",
+  short_text: "Текст · коротко",
+  single_choice: "Один вариант",
+};
+
+export const seatsText = (round: { paid: number; seatLimit: number | null }) =>
+  round.seatLimit === null ? String(round.paid) : `${round.paid} из ${round.seatLimit}`;
+
+export const answersCountText = (count: number) =>
+  `${count} ${plural(count, "ответ", "ответа", "ответов")}`;
+
+/*
+ * Row colours (owner, 2026-11-30): a mark tints the whole row softly, the way a
+ * conditional format does in Google Sheets. «Оплачено» is green and wins; then
+ * the first ticked mark in the form's order. A mark's tone follows its position,
+ * which only grows, so removing one mark never repaints the others.
+ */
+
+export type MarkTone = { fill: string; ink: string };
+
+export const PAID_TONE: MarkTone = { fill: "rgba(24, 112, 58, 0.08)", ink: "#18703a" };
+
+export const MARK_TONES: MarkTone[] = [
+  { fill: "rgba(43, 74, 111, 0.08)", ink: "#2b4a6f" },
+  { fill: "rgba(138, 83, 0, 0.09)", ink: "#8a5300" },
+  { fill: "rgba(98, 64, 160, 0.08)", ink: "#6240a0" },
+  { fill: "rgba(160, 40, 90, 0.07)", ink: "#a0285a" },
+  { fill: "rgba(0, 110, 120, 0.08)", ink: "#006e78" },
+  { fill: "rgba(110, 80, 40, 0.09)", ink: "#6e5028" },
+];
+
+export const markTone = (mark: { position: number }) =>
+  MARK_TONES[mark.position % MARK_TONES.length]!;
+
+export const isAnswerPaid = (
+  answer: Pick<SignupAnswer, "paidByHandAt" | "paidOnSiteAt">,
+) => Boolean(answer.paidOnSiteAt || answer.paidByHandAt);
+
+export const rowTone = (
+  answer: Pick<SignupAnswer, "markIds" | "paidByHandAt" | "paidOnSiteAt">,
+  marks: Array<Pick<SignupMark, "id" | "position">>,
+): MarkTone | null => {
+  if (isAnswerPaid(answer)) return PAID_TONE;
+  const first = [...marks]
+    .sort((left, right) => left.position - right.position)
+    .find((mark) => answer.markIds.includes(mark.id));
+  return first ? markTone(first) : null;
+};
+
+/** Error codes from the API, as Anna reads them. */
+export const SIGNUP_ERROR_TEXTS: Record<string, string> = {
+  answer_duplicate: "Этот человек уже есть в наборе: та же почта или тот же Instagram.",
+  binding_invalid: "Такой привязки нет. Обнови страницу и выбери снова.",
+  binding_locked: "На форму уже ответили, привязку не поменять.",
+  binding_taken: "У этой привязки уже есть своя форма.",
+  closes_at_invalid: "Проверь дату закрытия.",
+  closes_at_passed: "Дата закрытия уже прошла. Поменяй её в «Текущем наборе» и сохрани.",
+  country_invalid: "Страна указана неверно.",
+  description_required:
+    "Сначала заполни описание на английском: без него форму не открыть.",
+  email_invalid: "Проверь почту.",
+  fields_locked:
+    "Пока запись открыта, поля формы не меняются. Закрой запись и попробуй снова.",
+  form_has_answers: "На форму уже ответили: удалить её нельзя.",
+  full_name_invalid: "Нужно имя.",
+  instagram_invalid: "Проверь ник в Instagram.",
+  invalid_request_body: "Не получилось. Обнови страницу и попробуй ещё раз.",
+  mark_label_invalid: "Название отметки — до 40 знаков.",
+  mark_label_taken: "Такая отметка уже есть.",
+  mark_not_found: "Отметки уже нет. Обнови страницу.",
+  network_error: "Ошибка сети. Проверь интернет и попробуй ещё раз.",
+  not_found: "Не нашлось. Обнови страницу.",
+  offer_invalid: "Такого тарифа у формы нет.",
+  option_label_required: "У каждого варианта нужен текст на английском.",
+  options_required: "Добавь хотя бы один вариант.",
+  options_too_many: "Вариантов не больше 30.",
+  question_kind_invalid: "Выбери, как отвечают на вопрос.",
+  question_label_required: "Нужен текст вопроса на английском.",
+  questions_locked:
+    "Пока запись открыта, вопросы не меняются. Закрой запись и попробуй снова.",
+  rate_limited: "Слишком часто. Подожди минуту и попробуй снова.",
+  round_archived: "Этот набор уже в архиве: строки добавляются в текущий.",
+  round_label_invalid: "Название набора — до 40 знаков.",
+  round_label_taken: "Набор с таким названием уже был. Придумай другое.",
+  seat_limit_invalid: "Лимит — целое число мест больше нуля.",
+  seats_full: "Все места оплачены.",
+  slug_invalid: "Адрес — латиница, цифры и дефис, до 60 знаков.",
+  slug_locked: "На форму уже ответили, адрес не поменять.",
+  slug_taken: "Такой адрес уже занят другой формой.",
+  telegram_invalid: "Проверь ник в Telegram.",
+  text_too_long: "Слишком длинный текст.",
+  title_required: "Нужно название на английском.",
+};
+
+export const signupErrorText = (
+  code: string,
+  fallback = "Не получилось. Попробуй ещё раз.",
+) => SIGNUP_ERROR_TEXTS[code] ?? fallback;

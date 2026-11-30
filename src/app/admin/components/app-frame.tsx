@@ -1,5 +1,6 @@
 import {
   Activity,
+  ClipboardList,
   LayoutDashboard,
   LibraryBig,
   Link2,
@@ -34,6 +35,7 @@ const FEATURE_ICONS: Record<AdminFeatureId, ReactNode> = {
   overview: <LayoutDashboard aria-hidden />,
   purchases: <Receipt aria-hidden />,
   sales: <Store aria-hidden />,
+  "signup-forms": <ClipboardList aria-hidden />,
 };
 
 const Root = styled.div`

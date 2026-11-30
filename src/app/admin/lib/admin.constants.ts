@@ -47,6 +47,7 @@ export const ADMIN_FEATURES: AdminFeature[] = [
   { id: "online-group", label: "Online Group", group: "products" },
   { id: "inspiration-hub", label: "Inspiration Hub", group: "products" },
   { id: "invite-links", label: "Ссылки доступа", group: "products" },
+  { id: "signup-forms", label: "Формы записи", group: "products" },
   { id: "broadcasts", label: "Рассылки", group: "more" },
   { id: "operations", label: "Система", group: "more" },
 ];
@@ -104,5 +105,9 @@ export const ADMIN_FEATURE_COPY: Record<AdminFeatureId, { description: string }>
   sales: {
     description:
       "Какие продукты и тарифы сейчас продаются на сайте. Доступы прежних покупателей не меняются.",
+  },
+  "signup-forms": {
+    description:
+      "Свои формы вместо гугл-форм: запись открывается и закрывается здесь, ответы остаются на сайте, оплаты отмечаются сами.",
   },
 };

@@ -26,7 +26,7 @@ import {
 } from "@/lib/signup-forms/submission";
 
 import { AgreementLink } from "../../payment/page.styles";
-import { FormCard, FormCardTitle } from "./page.styles";
+import { FormCard, FormCardTitle, PreviewNote } from "./page.styles";
 import {
   ChoiceFrame,
   ChoiceInput,
@@ -246,6 +246,7 @@ export default function SignupForm({
   formTitle,
   locale,
   presetOfferId,
+  previewNote = "",
   productCode,
   rules,
   slug,
@@ -259,6 +260,8 @@ export default function SignupForm({
   formTitle: string;
   locale: SignupLocale;
   presetOfferId: string | null;
+  /** The admin's preview: the form works, nothing is sent and nothing is counted. */
+  previewNote?: string;
   productCode: string | null;
   rules: SignupFormRules;
   slug: string;
@@ -278,11 +281,13 @@ export default function SignupForm({
   const asksTariff = tariffs.length > 1 && !presetOfferId;
 
   useEffect(() => {
-    void trackAnalyticsEvent("signup_form_viewed", {
-      form_slug: slug,
-      offer_id: presetOfferId ?? undefined,
-      product_code: productCode ?? undefined,
-    });
+    if (!previewNote) {
+      void trackAnalyticsEvent("signup_form_viewed", {
+        form_slug: slug,
+        offer_id: presetOfferId ?? undefined,
+        product_code: productCode ?? undefined,
+      });
+    }
     // The draft lives for this tab only: what the person typed, back after a reload
     // or a trip out of Instagram's browser. It needs no consent: nothing leaves the tab.
     try {
@@ -299,7 +304,7 @@ export default function SignupForm({
     } catch {
       // Storage can be blocked; the form simply starts empty.
     }
-  }, [draftKey, presetOfferId, productCode, slug]);
+  }, [draftKey, presetOfferId, previewNote, productCode, slug]);
 
   useEffect(() => {
     if (status !== "idle") return;
@@ -412,6 +417,10 @@ export default function SignupForm({
     if (!validation.ok || !consent) {
       setSubmitted(true);
       focusFirstError();
+      return;
+    }
+    if (previewNote) {
+      setSubmitError(previewNote);
       return;
     }
 
@@ -640,6 +649,7 @@ export default function SignupForm({
   return (
     <FormCard>
       <FormCardTitle>{copy.cardTitle}</FormCardTitle>
+      {previewNote ? <PreviewNote>{previewNote}</PreviewNote> : null}
       <FormFields noValidate onSubmit={onSubmit}>
         {asksTariff
           ? renderChoices(

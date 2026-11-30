@@ -30,7 +30,7 @@ const settings = (overrides: Record<string, unknown> = {}) => ({
 test("a title becomes an address Anna can keep", () => {
   assert.equal(slugFromTitle("Online Group 4.0"), "online-group-4-0");
   assert.equal(slugFromTitle("  Impro Room — Grudzień "), "impro-room-grudzien");
-  assert.equal(slugFromTitle("Начинающие"), "");
+  assert.equal(slugFromTitle("Начинающие — январь"), "nachinayuschie-yanvar");
 });
 
 test("a new form needs an English title, a valid address and a binding", () => {
