@@ -8,7 +8,6 @@ import Contacts from "@/components/other/Contacts";
 import StickyCta from "@/components/other/StickyCta";
 import VideoPlayer from "@/components/other/VideoPlayer";
 import { HERO_MEDIA } from "@/constants/hero-media";
-import { ONLINE_GROUP_REGISTRATION_FORM_VIEW_URL } from "@/constants/links";
 import { PAGE_VIDEOS } from "@/constants/page-videos";
 import {
   buildCheckoutHref,
@@ -96,8 +95,7 @@ export default async function OnlineGroupPage() {
   );
   const standardOffer = product.offers.find((offer) => offer.code === "standard");
   const plusOffer = product.offers.find((offer) => offer.code === "library-access");
-  // A plan that cannot be bought right now takes sign-ups through the
-  // stream's Google Form instead, so every card always has an action.
+  // A plan that cannot be bought right now shows its price without a button.
   const getTariffAction = (offer: SellableProductOffer, placement: string) =>
     saleState === "open" && offer.salesEnabled
       ? {
@@ -114,20 +112,7 @@ export default async function OnlineGroupPage() {
           buttonPrefetch: false,
           buttonRel: "nofollow",
         }
-      : {
-          buttonText: t("tariffs.signUpButton"),
-          buttonHref: ONLINE_GROUP_REGISTRATION_FORM_VIEW_URL,
-          buttonAnalytics: {
-            id: "online_group_signup_form",
-            offer_code: offer.code,
-            offer_id: offer.id,
-            placement,
-            product_code: product.code,
-            product_id: product.id,
-          },
-          buttonRel: "noopener noreferrer",
-          buttonTarget: "_blank",
-        };
+      : {};
   const videoStructuredData = buildVideoStructuredData({
     src: ONLINE_GROUP_VIDEO_SRC,
     name: metadataT("pages.onlineGroup.video.name"),
@@ -187,8 +172,6 @@ export default async function OnlineGroupPage() {
         </ProductFact>
       </InfoBoxGroup>
 
-      {/* Every plan card always carries an action (buy, or sign up through
-        the form while sales are closed), so "choose a plan" always leads somewhere. */}
       <ButtonBox>
         <Button
           buttonText={t("tariffs.selectButton")}
