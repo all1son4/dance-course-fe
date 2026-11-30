@@ -2,6 +2,11 @@ import styled, { css } from "styled-components";
 
 import { glass } from "@/styles/mixins/glass";
 
+/* Where the section starts on a desktop, under the fixed header. The hero stays
+   right there while the form scrolls, so its own height can be the screen's. */
+const DESKTOP_TOP = "200px";
+const DESKTOP_BOTTOM_AIR = "32px";
+
 /* The checkout's frame: same width, margins and breakpoints, so a sign-up reads
    as part of the site, with the form's own hero on the left instead of an order. */
 export const SignupSection = styled.section`
@@ -11,7 +16,7 @@ export const SignupSection = styled.section`
   gap: 40px;
   width: 100%;
   max-width: 1240px;
-  margin: 200px auto 100px;
+  margin: ${DESKTOP_TOP} auto 100px;
   box-sizing: border-box;
 
   @media (max-width: 1024px) {
@@ -31,11 +36,31 @@ export const SignupSection = styled.section`
   }
 `;
 
-export const HeroColumn = styled.div`
+/* On a desktop the title, the photo and its plate fill the screen and stand still
+   beside the taller form, so the plate never drops below the fold. Being sticky
+   inside the section, the hero leaves with it and never covers the footer. */
+export const HeroColumn = styled.div<{ $hasPhoto: boolean }>`
   display: flex;
   flex-direction: column;
   gap: 20px;
   min-width: 0;
+
+  @media (min-width: 921px) {
+    position: sticky;
+    /* A ribbon above the page, when there is one, pushes the section down. */
+    top: calc(${DESKTOP_TOP} + var(--ribbon-space));
+    align-self: start;
+
+    ${({ $hasPhoto }) =>
+      $hasPhoto
+        ? css`
+            height: calc(
+              100svh - ${DESKTOP_TOP} - var(--ribbon-space) - ${DESKTOP_BOTTOM_AIR}
+            );
+            min-height: 520px;
+          `
+        : ""}
+  }
 `;
 
 export const SignupTitle = styled.h1`
@@ -67,7 +92,9 @@ export const PhotoStage = styled.div<{ $hasPhoto: boolean }>`
     $hasPhoto
       ? css`
           flex: 1 1 auto;
-          min-height: 560px;
+          /* Never shorter than the plate: a long description pushes the
+             column down rather than being cut off. */
+          min-height: auto;
           padding: 16px;
           background: rgba(72, 72, 72, 0.12);
           box-shadow: 0 10px 30px rgba(7, 10, 16, 0.1);

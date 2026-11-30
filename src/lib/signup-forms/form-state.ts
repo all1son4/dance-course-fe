@@ -27,25 +27,26 @@ export type SignupRoundSnapshot = {
 
 /**
  * `draft`: never published, the public page does not exist. `open`: answers are
- * taken. `full`: every seat is taken. `closed`: closed by hand, the date passed,
+ * taken. `full`: every seat is paid for. `closed`: closed by hand, the date passed,
  * or the current round has not been opened yet.
  */
 export type SignupRoundState = "closed" | "draft" | "full" | "open";
 
 export const getSignupRoundState = ({
-  answersCount,
   now,
   publishedAt,
   round,
+  seatsTaken,
 }: {
-  answersCount: number;
   now: Date;
   publishedAt: Date | null;
   round: SignupRoundSnapshot | null;
+  /** Paid answers: a sign-up alone does not take a seat. */
+  seatsTaken: number;
 }): SignupRoundState => {
   if (!publishedAt) return "draft";
   if (!round) return "closed";
-  const isFull = round.seatLimit !== null && answersCount >= round.seatLimit;
+  const isFull = round.seatLimit !== null && seatsTaken >= round.seatLimit;
   if (!round.isOpen) return isFull ? "full" : "closed";
   if (round.closesAt && round.closesAt.getTime() <= now.getTime()) return "closed";
   return isFull ? "full" : "open";
