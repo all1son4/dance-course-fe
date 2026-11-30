@@ -2,10 +2,7 @@ import { Fragment, type ReactNode } from "react";
 
 import type { InteractiveCardProps } from "@/components/cards/InteractiveCard";
 import { OccasionScheduleLabel } from "@/components/cards/InteractiveCard/InteractiveCard.occasion-context";
-import {
-  IMPRO_ROOM_REGISTRATION_FORM_VIEW_URL,
-  OFFLINE_BEGINNER_REGISTRATION_FORM_VIEW_URL,
-} from "@/constants/links";
+import { OFFLINE_BEGINNER_REGISTRATION_FORM_VIEW_URL } from "@/constants/links";
 import { SmallClock, SmallMap } from "@/svg";
 
 import {
@@ -158,9 +155,5 @@ export const getOfflineCoursesArray = (t: Translate): InteractiveCourseCard[] =>
       </ContentStack>
     ),
     bottomRowContent: buildPriceRow(t, "cards.impro.price", "cards.impro.priceSuffix"),
-    buttonText: t("cards.common.button"),
-    buttonHref: IMPRO_ROOM_REGISTRATION_FORM_VIEW_URL,
-    buttonTarget: "_blank",
-    buttonRel: "noopener noreferrer",
   },
 ];
