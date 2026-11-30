@@ -11,6 +11,7 @@ import { getLocalizedSellableProductOfferLabel } from "@/lib/sellable-products-l
 import { buildPageMetadata } from "@/lib/seo";
 import { buildSignupFormRules, getSignupTariffs } from "@/lib/signup-forms/form-rules";
 import { pickLocalizedText, resolveSignupLocale } from "@/lib/signup-forms/form-state";
+import { isSignupPreviewTokenValid } from "@/lib/signup-forms/preview-token";
 
 import {
   Fact,
@@ -110,7 +111,9 @@ export default async function SignupPage({ params, searchParams }: SignupPagePro
     getLocale(),
   ]);
   const page = await loadSignupForm(slug);
-  if (!page || page.state === "draft") notFound();
+  // The admin's signed preview link shows a draft or a closed form as if open.
+  const isPreview = isSignupPreviewTokenValid(slug, firstParam(search.preview));
+  if (!page || (page.state === "draft" && !isPreview)) notFound();
 
   const locale = resolveSignupLocale(rawLocale);
   const [t, paymentT] = await Promise.all([
@@ -130,7 +133,7 @@ export default async function SignupPage({ params, searchParams }: SignupPagePro
   const presetOfferId = tariffs.some((tariff) => tariff.id === requestedOffer)
     ? requestedOffer!
     : null;
-  const isOpen = page.state === "open" && page.round;
+  const isOpen = (page.state === "open" || isPreview) && page.round;
 
   const closesAt = isOpen && page.round?.closesAt ? page.round.closesAt : null;
   const seatsLeft =
@@ -275,6 +278,11 @@ export default async function SignupPage({ params, searchParams }: SignupPagePro
           formTitle={title}
           locale={locale}
           presetOfferId={presetOfferId ?? (tariffs.length === 1 ? tariffs[0].id : null)}
+          previewNote={
+            isPreview
+              ? "Предпросмотр: так форму видят на сайте. Ответ не отправится."
+              : ""
+          }
           productCode={page.product?.code ?? null}
           rules={buildSignupFormRules(page, locale)}
           slug={slug}

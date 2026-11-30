@@ -241,3 +241,11 @@ export const FormCardTitle = styled.h2`
   font-weight: 400;
   line-height: 1.2;
 `;
+
+/* The admin's preview only: says nothing will be sent. */
+export const PreviewNote = styled.p`
+  margin: -12px 0 0;
+  color: var(--ink-muted);
+  font-size: var(--text-caption);
+  line-height: 1.4;
+`;
