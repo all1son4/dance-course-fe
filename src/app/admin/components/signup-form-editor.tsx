@@ -18,12 +18,14 @@ import {
   parseWarsawDateTimeInput,
 } from "../lib/admin.utils";
 import {
+  answersCountText,
   bindingFromValue,
   bindingValue,
   formTitle,
   isTakingAnswers,
   markTone,
   PAID_TONE,
+  PHASE_WORDS,
   phaseLabel,
   phaseTone,
   QUESTION_KIND_LABELS,
@@ -551,7 +553,7 @@ export const SignupFormEditor = ({
                 {draft.limited ? (
                   <InlineRow>
                     <Input
-                      aria-label="Мест"
+                      aria-label="Лимит мест"
                       type="number"
                       inputMode="numeric"
                       min={1}
@@ -702,7 +704,7 @@ export const SignupFormEditor = ({
           <Panel title="Запись">
             <Stack $gap={14}>
               <FactGrid>
-                <Fact label="Сейчас" value={phaseLabel(form.phase, round)} />
+                <Fact label="Сейчас" value={PHASE_WORDS[form.phase]} />
                 <Fact label="Оплачено" value={round ? seatsText(round) : "0"} />
                 <Fact label="Записались" value={round?.answers ?? 0} />
                 <Fact
@@ -764,9 +766,12 @@ export const SignupFormEditor = ({
             <Panel title="Новый набор">
               <Stack $gap={12}>
                 <Meta>
-                  Адрес и вопросы остаются. Ответы набора «{round.label}» ({round.answers}
-                  ) уйдут в архив этой формы, счёт мест и проверка повторов начнутся
-                  заново. Новый набор начнётся закрытым: поставь дату и открой запись.
+                  Адрес и вопросы остаются.{" "}
+                  {round.answers
+                    ? `${answersCountText(round.answers)} набора «${round.label}» уйдут в архив этой формы`
+                    : `Набор «${round.label}» уйдёт в архив`}
+                  , счёт мест и проверка повторов начнутся заново. Новый набор начнётся
+                  закрытым: поставь дату и открой запись.
                 </Meta>
                 <ToneButton
                   $tone="info"

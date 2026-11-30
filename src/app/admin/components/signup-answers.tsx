@@ -26,13 +26,14 @@ import {
 } from "@/lib/signup-forms/answers-table";
 
 import { useSignupApi } from "../hooks/use-signup-api";
-import { formatDayMonth, formatDayMonthTime, plural } from "../lib/admin.utils";
+import { formatDayMonth, plural } from "../lib/admin.utils";
 import {
   formTitle,
   isAnswerPaid,
   markTone,
   PAID_TONE,
   rowTone,
+  shortDateTime,
   type SignupAnswer,
   type SignupAnswersData,
   signupErrorText,
@@ -660,7 +661,6 @@ export const SignupAnswersView = ({
               <thead>
                 <tr>
                   <th>Человек</th>
-                  <th>Email</th>
                   {view.showTariff ? <th>Тариф</th> : null}
                   {view.questions.map((question) => (
                     <th
@@ -691,10 +691,10 @@ export const SignupAnswersView = ({
                         {answer.instagram ? (
                           <HandleLink handle={answer.instagram} network="instagram" />
                         ) : null}
+                        {answer.email ? <span data-email>{answer.email}</span> : null}
                         {personMeta(answer) ? <small>{personMeta(answer)}</small> : null}
                       </PersonCell>
                     </td>
-                    <td>{answer.email ?? "—"}</td>
                     {view.showTariff ? <td>{answer.offerLabel ?? "—"}</td> : null}
                     {view.questions.map((question) => (
                       <td key={question.id} data-text>
@@ -725,7 +725,7 @@ export const SignupAnswersView = ({
                         onSave={(note) => saveNote(answer, note)}
                       />
                     </td>
-                    <td data-when>{formatDayMonthTime(answer.submittedAt)}</td>
+                    <td data-when>{shortDateTime(answer.submittedAt)}</td>
                     <td>
                       <IconButton
                         type="button"
