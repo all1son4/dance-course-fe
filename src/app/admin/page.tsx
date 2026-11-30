@@ -47,6 +47,13 @@ export default function AdminPage() {
 function AdminApp() {
   const deepLink = readAdminDeepLink(useSearchParams());
   const [activeId, setActiveId] = useState<AdminFeatureId>(deepLink.view || "overview");
+  // «Формы записи» keeps its own screens (list, editor, answers): choosing it in
+  // the menu again starts it over at the list.
+  const [signupFormsVisit, setSignupFormsVisit] = useState(0);
+  const navigate = (id: AdminFeatureId) => {
+    if (id === "signup-forms") setSignupFormsVisit((visit) => visit + 1);
+    setActiveId(id);
+  };
   const activeFeature =
     ADMIN_FEATURES.find((feature) => feature.id === activeId) ?? ADMIN_FEATURES[0];
 
@@ -130,7 +137,7 @@ function AdminApp() {
       isRefreshingSession={auth.isRefreshingSession}
       isSessionCheckUnavailable={auth.isSessionCheckUnavailable}
       onLogout={() => auth.logout({ onLoggedOut: inviteLinks.resetForLogout })}
-      onNavigate={setActiveId}
+      onNavigate={navigate}
       onRefreshSession={() => auth.refreshSession({ after: inviteLinks.loadJournal })}
       onSearch={openPurchase}
     >
@@ -140,7 +147,7 @@ function AdminApp() {
         <OverviewWorkspace
           failed={overview.failed}
           isLoading={overview.isLoading}
-          onNavigate={setActiveId}
+          onNavigate={navigate}
           onRefresh={overview.load}
           onUnauthorized={onUnauthorized}
           overview={overview.overview}
@@ -153,7 +160,7 @@ function AdminApp() {
           settings={onlineGroup}
         />
       ) : activeFeature.id === "signup-forms" ? (
-        <SignupFormsWorkspace onUnauthorized={onUnauthorized} />
+        <SignupFormsWorkspace key={signupFormsVisit} onUnauthorized={onUnauthorized} />
       ) : activeFeature.id === "inspiration-hub" ? (
         <HubWorkspace
           failed={hub.failed}

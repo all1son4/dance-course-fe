@@ -80,22 +80,22 @@ export const DashedToggle = styled.button`
   }
 `;
 
-/** An icon-only utility action that sits in a row of pill buttons (copy a link). */
-export const RoundIconButton = styled(IconButton)`
-  width: 40px;
-  height: 40px;
-  border-color: var(--a-border-strong);
-  background: var(--a-surface);
-  color: var(--a-ink);
+/** «Скопировать ссылку» right after the address it copies. */
+export const CopyIconButton = styled(IconButton)`
+  width: 28px;
+  height: 28px;
+  margin: -4px 0 -4px 2px;
+  vertical-align: middle;
 
   svg {
-    width: 16px;
-    height: 16px;
+    width: 15px;
+    height: 15px;
   }
 
   @media (max-width: 640px) {
-    width: 44px;
-    height: 44px;
+    width: 36px;
+    height: 36px;
+    margin: -8px 0 -8px 0;
   }
 `;
 
@@ -177,15 +177,19 @@ export const FormCard = styled.article`
   }
 `;
 
+/* The state badge sits beside the title while there is room and drops under it
+   when the card is narrow, so the title and address are never squeezed. */
 export const CardHead = styled.div`
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 12px;
+  gap: 8px 12px;
   min-width: 0;
 
   > div {
     display: grid;
+    flex: 1 1 220px;
     gap: 2px;
     min-width: 0;
   }
@@ -201,11 +205,6 @@ export const CardHead = styled.div`
 
   > span {
     flex-shrink: 0;
-  }
-
-  @container admin-content (max-width: 420px) {
-    flex-direction: column;
-    gap: 8px;
   }
 `;
 
@@ -237,13 +236,18 @@ export const CardTiles = styled.dl`
     font-size: var(--a-text-xs);
   }
 
+  /* A round name breaks between words only («Ноябрь / 2026»), never inside one. */
   dd {
     margin: 0;
     font-size: 20px;
     font-weight: 700;
     line-height: 1.2;
     font-variant-numeric: tabular-nums;
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
+
+    @container admin-content (max-width: 480px) {
+      font-size: 17px;
+    }
   }
 
   dd small {
@@ -311,7 +315,7 @@ export const EditorHeader = styled.header`
 /** Settings on the left, the round's state on the right; on narrow screens the state comes first. */
 export const EditorGrid = styled.div`
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(280px, 340px);
+  grid-template-columns: minmax(0, 1fr) minmax(300px, 390px);
   grid-template-areas: "main aside";
   align-items: start;
   gap: 20px;
@@ -548,8 +552,10 @@ export const MarkBox = styled.label<{ $ink: string }>`
   font-weight: 600;
   color: var(--a-ink-2);
 
+  /* The real checkbox lies over the whole tick, unseen, so a press lands on it. */
   input {
     position: absolute;
+    z-index: 1;
     inset: 0;
     width: 100%;
     height: 100%;
@@ -598,6 +604,10 @@ export const MarkBox = styled.label<{ $ink: string }>`
 
   input:disabled {
     cursor: default;
+  }
+
+  [data-label] {
+    white-space: nowrap;
   }
 
   [data-label] small {
@@ -670,8 +680,8 @@ export const AnswersTable = styled.table`
   }
 
   [data-text] {
-    min-width: 160px;
-    max-width: 260px;
+    min-width: 140px;
+    max-width: 240px;
     color: var(--a-ink);
     overflow-wrap: anywhere;
   }
@@ -682,10 +692,18 @@ export const AnswersTable = styled.table`
   }
 `;
 
+/* Name, Instagram, email and what else is known, one line each: the email lives
+   here rather than in a column of its own, so a usual form fits without scrolling. */
 export const PersonCell = styled.div`
   display: grid;
   gap: 1px;
-  min-width: 150px;
+  min-width: 170px;
+
+  [data-email] {
+    color: var(--a-ink-2);
+    font-size: var(--a-text-sm);
+    overflow-wrap: anywhere;
+  }
 
   strong {
     font-size: var(--a-text);
@@ -714,7 +732,7 @@ export const LangTag = styled.span`
 
 export const NoteInput = styled.input`
   width: 100%;
-  min-width: 140px;
+  min-width: 180px;
   height: 32px;
   padding: 0 10px;
   border: 1px solid transparent;

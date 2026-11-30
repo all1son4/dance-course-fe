@@ -99,6 +99,15 @@ export const phaseLabel = (
   }
 };
 
+/** The state in one word, where the dates are shown next to it. */
+export const PHASE_WORDS: Record<SignupFormPhase, string> = {
+  closed: "закрыта",
+  draft: "черновик",
+  ended: "закрылась по дате",
+  full: "все места оплачены",
+  open: "открыта",
+};
+
 export const phaseTone = (phase: SignupFormPhase) =>
   phase === "open" ? "success" : phase === "full" ? "warning" : "neutral";
 
@@ -115,6 +124,16 @@ export const QUESTION_KIND_LABELS: Record<SignupQuestionKind, string> = {
 
 export const seatsText = (round: { paid: number; seatLimit: number | null }) =>
   round.seatLimit === null ? String(round.paid) : `${round.paid} из ${round.seatLimit}`;
+
+/** «30 нояб., 23:48» in Warsaw time: short enough for a table column. */
+export const shortDateTime = (value: string) =>
+  new Intl.DateTimeFormat("ru-RU", {
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    month: "short",
+    timeZone: "Europe/Warsaw",
+  }).format(new Date(value));
 
 export const answersCountText = (count: number) =>
   `${count} ${plural(count, "ответ", "ответа", "ответов")}`;

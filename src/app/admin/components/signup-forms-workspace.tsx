@@ -31,10 +31,10 @@ import {
   BindingLine,
   CardHead,
   CardTiles,
+  CopyIconButton,
   CountPill,
   FormCard,
   FormCards,
-  RoundIconButton,
   SlugField,
   SlugText,
   ToneButton,
@@ -134,7 +134,19 @@ const FormCardView = ({
       <CardHead>
         <div>
           <h2>{formTitle(form)}</h2>
-          <SlugText>/signup/{form.slug}</SlugText>
+          <SlugText>
+            /signup/{form.slug}
+            {isDraft ? null : (
+              <CopyIconButton
+                type="button"
+                aria-label="Скопировать ссылку на форму"
+                title="Скопировать ссылку"
+                onClick={() => void copy(`https://${host}/signup/${form.slug}`)}
+              >
+                <Copy aria-hidden />
+              </CopyIconButton>
+            )}
+          </SlugText>
         </div>
         <Badge $tone={phaseTone(form.phase)}>{phaseLabel(form.phase, round)}</Badge>
       </CardHead>
@@ -193,16 +205,7 @@ const FormCardView = ({
           >
             Предпросмотр
           </AdminButton>
-        ) : (
-          <RoundIconButton
-            type="button"
-            aria-label="Скопировать ссылку на форму"
-            title="Скопировать ссылку"
-            onClick={() => void copy(`https://${host}/signup/${form.slug}`)}
-          >
-            <Copy aria-hidden />
-          </RoundIconButton>
-        )}
+        ) : null}
       </Actions>
       {opener.dialog}
     </FormCard>
