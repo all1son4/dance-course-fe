@@ -357,8 +357,8 @@
           "1": "Format regularnych treningów dla osób, które chcą dalej się rozwijać, utrzymywać formę i pracować z ciałem.",
           "2": "Jeśli nie możesz uczestniczyć w moich zajęciach offline, możesz zdobywać nową wiedzę, ćwiczyć w domu i pozostawać ze mną w kontakcie, gdziekolwiek jesteś."
         },
-        "startLabel": "Cykl już trwa",
-        "startValue": "Od 23 listopada"
+        "startLabel": "Start kolejnego cyklu",
+        "startValue": "Luty"
       },
       "choreo": {
         "title": "Tutoriale moich choreografii",
@@ -563,8 +563,8 @@
         "1": "W grupie online trenujemy w wygodnym formacie, pracujemy nad techniką, plastyką, siłą, improwizacją i muzykalnością oraz uczymy się choreografii. Pozostajesz w procesie, dostajesz nowe zadania, ćwiczysz w domu i czujesz ze mną więź, gdziekolwiek jesteś.",
         "2": "Dla poziomu średniozaawansowanego i zaawansowanego."
       },
-      "startLabel": "Cykl już trwa",
-      "startDate": "Od 23 listopada",
+      "startLabel": "Start kolejnego cyklu",
+      "startDate": "Luty",
       "joinNote": "Wciąż możesz dołączyć.",
       "priceLabel": "Cena dla nowych uczestników",
       "buyButton": "Kup swoje miejsce",
@@ -585,7 +585,6 @@
       "selectButton": "Wybierz pakiet",
       "priceLabel": "Cena",
       "buyButton": "Kup",
-      "signUpButton": "Zapisz się",
       "standard": {
         "title": "Standard",
         "subtitle": "Grupa online",
