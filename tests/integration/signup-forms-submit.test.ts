@@ -12,8 +12,9 @@ import { getRequiredTestDatabaseUrl } from "../helpers/test-database";
 /*
  * Taking an answer: accepted once, the same submission replayed returns the same
  * row, a repeat by email or Instagram inside the round is refused, a closed round
- * takes nothing, the last seat goes to exactly one of two racing people and closes
- * the round, and a buyer is recognised even when two customers share an email.
+ * takes nothing, seats are taken by payments (Anna's tick or a site purchase after
+ * the round opened), not by sign-ups, and a buyer is recognised even when two
+ * customers share an email.
  * Every form carries this run's slug prefix and is deleted afterwards.
  */
 
@@ -34,10 +35,11 @@ after(async () => {
 const createOpenForm = async (
   name: string,
   round: { seatLimit?: number | null; closesAt?: Date | null } = {},
+  productId: string | null = null,
 ) => {
   const [form] = await client<{ id: string }[]>`
-    INSERT INTO signup_forms (slug, title_en, description_en, published_at)
-    VALUES (${`t${run}-${name}`}, 'Test form', 'A form for tests.', now())
+    INSERT INTO signup_forms (slug, title_en, description_en, published_at, product_id)
+    VALUES (${`t${run}-${name}`}, 'Test form', 'A form for tests.', now(), ${productId})
     RETURNING id`;
   const [openRound] = await client<{ id: string }[]>`
     INSERT INTO signup_form_rounds (form_id, label, is_open, opened_at, seat_limit, closes_at)
@@ -92,7 +94,7 @@ test("an answer is stored once, and the same submission replayed returns it", as
   const second = await submit(target, value, key);
 
   assert.equal(first.status, "accepted");
-  assert.deepEqual(second, { ...first, closedNow: false });
+  assert.deepEqual(second, first);
   const [stored] = await client<{ codes: string[]; total: number }[]>`
     SELECT
       (SELECT count(*)::int FROM signup_answers WHERE round_id = ${target.roundId}) AS total,
@@ -128,21 +130,42 @@ test("a round past its closing date takes nothing", async () => {
   assert.deepEqual(result, { status: "closed" });
 });
 
-test("the last seat goes to exactly one of two racing people and closes the round", async () => {
-  const target = await createOpenForm("last-seat", { seatLimit: 1 });
+test("sign-ups beyond the limit are taken until the seats are paid for by hand", async () => {
+  const target = await createOpenForm("paid-by-hand", { seatLimit: 1 });
 
-  const results = await Promise.all([
-    submit(target, answer("racer-a")),
-    submit(target, answer("racer-b")),
-  ]);
+  assert.equal((await submit(target, answer("first-hand"))).status, "accepted");
+  assert.equal((await submit(target, answer("second-hand"))).status, "accepted");
 
-  assert.deepEqual(results.map((result) => result.status).sort(), ["accepted", "closed"]);
-  const accepted = results.find((result) => result.status === "accepted");
-  assert.equal(accepted && "closedNow" in accepted && accepted.closedNow, true);
-  const [round] = await client<{ isOpen: boolean; total: number }[]>`
-    SELECT r.is_open AS "isOpen", (SELECT count(*)::int FROM signup_answers a WHERE a.round_id = r.id) AS total
-    FROM signup_form_rounds r WHERE r.id = ${target.roundId}`;
-  assert.deepEqual(round, { isOpen: false, total: 1 });
+  await client`
+    UPDATE signup_answers SET paid_marked_at = now()
+    WHERE round_id = ${target.roundId} AND normalized_email = ${`first-hand@${run}.test`}`;
+  assert.deepEqual(await submit(target, answer("third-hand")), { status: "closed" });
+});
+
+test("a site purchase of the bound product after the round opened takes a seat", async () => {
+  const code = `test-${run}-seat`;
+  const [product] = await client<{ id: string }[]>`
+    INSERT INTO products (code, external_product_id, slug, type, title, description, description_keys)
+    VALUES (${code}, ${`prd_${code}`}, ${code}, 'course', 'Seat test', '[]'::jsonb, '[]'::jsonb)
+    RETURNING id`;
+  const target = await createOpenForm("paid-on-site", { seatLimit: 1 }, product.id);
+  const buyer = answer("buyer-seat");
+  assert.equal((await submit(target, buyer)).status, "accepted");
+
+  // Bought before the round opened: an earlier cycle, not this seat.
+  await client`
+    INSERT INTO purchases (payment_intent_id, product_id, customer_email_snapshot, amount_minor, currency, stripe_status, outcome, source, succeeded_at)
+    VALUES (${`pi_${run}_old`}, ${product.id}, ${buyer.email.toUpperCase()}, 5000, 'pln', 'succeeded', 'succeeded', 'stripe', '2020-01-01T00:00:00Z')`;
+  assert.equal((await submit(target, answer("still-open"))).status, "accepted");
+
+  await client`
+    INSERT INTO purchases (payment_intent_id, product_id, customer_instagram_username_snapshot, amount_minor, currency, stripe_status, outcome, source, succeeded_at)
+    VALUES (${`pi_${run}_new`}, ${product.id}, ${buyer.instagram}, 5000, 'pln', 'succeeded', 'succeeded', 'stripe', now())`;
+  assert.deepEqual(await submit(target, answer("too-late")), { status: "closed" });
+
+  await client`DELETE FROM purchases WHERE payment_intent_id LIKE ${`pi_${run}_%`}`;
+  await client`DELETE FROM signup_forms WHERE product_id = ${product.id}`;
+  await client`DELETE FROM products WHERE id = ${product.id}`;
 });
 
 test("a buyer is recognised by email, the one with the latest purchase when two share it", async () => {

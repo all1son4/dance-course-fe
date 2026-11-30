@@ -156,7 +156,7 @@ test("Anna's texts fall back to English when a language is left empty", () => {
   assert.equal(pickLocalizedText({ en: "Only English" }, "ru"), "Only English");
 });
 
-test("a round is open only while published, opened, before its date and not full", () => {
+test("a round is open only while published, opened, before its date and not paid out", () => {
   const now = new Date("2026-12-10T12:00:00Z");
   const round: SignupRoundSnapshot = {
     closesAt: new Date("2026-12-20T23:59:00Z"),
@@ -166,11 +166,11 @@ test("a round is open only while published, opened, before its date and not full
   };
   const state = (
     overrides: Partial<typeof round>,
-    answersCount = 0,
+    seatsTaken = 0,
     publishedAt: Date | null = now,
   ) =>
     getSignupRoundState({
-      answersCount,
+      seatsTaken,
       now,
       publishedAt,
       round: { ...round, ...overrides },
@@ -184,7 +184,7 @@ test("a round is open only while published, opened, before its date and not full
   assert.equal(state({ isOpen: false }, 20), "full");
   assert.equal(state({ closesAt: null, seatLimit: null }, 500), "open");
   assert.equal(
-    getSignupRoundState({ answersCount: 0, now, publishedAt: now, round: null }),
+    getSignupRoundState({ seatsTaken: 0, now, publishedAt: now, round: null }),
     "closed",
   );
 });

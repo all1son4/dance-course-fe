@@ -22,29 +22,66 @@ import type { DatabaseTransaction } from "./transaction";
 
 /*
  * The sign-up forms on the public side: one read for the page and one write for
- * an answer. The write locks the round, so two people racing for the last seat
- * are served one after the other; the unique indexes refuse a repeat by email or
- * Instagram, and the submission key turns a retried request into the same answer.
+ * an answer. A seat is taken by a paid answer, not by a sign-up: once as many
+ * answers are paid as there are seats, the round takes no more. The write locks
+ * the round, the unique indexes refuse a repeat by email or Instagram, and the
+ * submission key turns a retried request into the same answer.
  */
 
 export type SignupFormPageData = {
-  answersCount: number;
   form: typeof signupForms.$inferSelect;
   offers: Array<{ code: string; externalOfferId: string; id: string }>;
   product: { code: string; externalProductId: string } | null;
   questions: Array<typeof signupFormQuestions.$inferSelect>;
   round: typeof signupFormRounds.$inferSelect | null;
+  /** Answers paid for: the seats taken. */
+  seatsTaken: number;
   state: SignupRoundState;
 };
 
-const countRoundAnswers = async (
+/**
+ * «Оплачено» for an answer: Anna ticked it, or the same email or Instagram bought
+ * the form's product on the site after the round opened. A form bound to a place
+ * (offline) is paid only by her tick.
+ */
+export const signupAnswerIsPaid = ({
+  openedAt,
+  productId,
+}: {
+  openedAt: Date | null;
+  productId: string | null;
+}) => {
+  const purchased =
+    productId && openedAt
+      ? sql`EXISTS (
+          SELECT 1 FROM ${purchases} p
+          WHERE p.product_id = ${productId}
+            AND p.source = 'stripe'
+            AND p.outcome = 'succeeded'
+            AND coalesce(p.succeeded_at, p.first_seen_at) >= ${openedAt.toISOString()}::timestamptz
+            AND (
+              lower(btrim(p.customer_email_snapshot)) = ${signupAnswers.normalizedEmail}
+              OR p.customer_instagram_username_snapshot = ${signupAnswers.instagramUsername}
+            )
+        )`
+      : sql`false`;
+  return sql<boolean>`(${signupAnswers.paidMarkedAt} IS NOT NULL OR ${purchased})`;
+};
+
+const countPaidAnswers = async (
   executor: Pick<ReturnType<typeof getDatabase>, "select">,
-  roundId: string,
+  round: { id: string; openedAt: Date | null },
+  productId: string | null,
 ) => {
   const [row] = await executor
     .select({ total: count() })
     .from(signupAnswers)
-    .where(eq(signupAnswers.roundId, roundId));
+    .where(
+      and(
+        eq(signupAnswers.roundId, round.id),
+        signupAnswerIsPaid({ openedAt: round.openedAt, productId }),
+      ),
+    );
   return row?.total ?? 0;
 };
 
@@ -104,20 +141,20 @@ export async function readSignupFormPage(
       : Promise.resolve([]),
   ]);
 
-  const answersCount = round ? await countRoundAnswers(database, round.id) : 0;
+  const seatsTaken = round ? await countPaidAnswers(database, round, form.productId) : 0;
 
   return {
-    answersCount,
     form,
     offers,
     product,
     questions,
     round: round ?? null,
+    seatsTaken,
     state: getSignupRoundState({
-      answersCount,
       now,
       publishedAt: form.publishedAt,
       round: round ?? null,
+      seatsTaken,
     }),
   };
 }
@@ -150,7 +187,7 @@ const findKnownCustomer = async (
 };
 
 export type SignupSubmitResult =
-  | { status: "accepted"; answerId: string; closedNow: boolean }
+  | { status: "accepted"; answerId: string }
   | { status: "closed" | "duplicate" | "not_found" };
 
 export async function submitSignupAnswer({
@@ -190,19 +227,18 @@ export async function submitSignupAnswer({
       return existing?.id ?? null;
     };
     const replayedId = await findReplay();
-    if (replayedId) return { status: "accepted", answerId: replayedId, closedNow: false };
+    if (replayedId) return { status: "accepted", answerId: replayedId };
 
     const [form] = await tx
-      .select({ publishedAt: signupForms.publishedAt })
+      .select({ productId: signupForms.productId, publishedAt: signupForms.publishedAt })
       .from(signupForms)
       .where(eq(signupForms.id, formId))
       .limit(1);
-    const answersCount = await countRoundAnswers(tx, round.id);
     const state = getSignupRoundState({
-      answersCount,
       now,
       publishedAt: form?.publishedAt ?? null,
       round: round.archivedAt ? null : round,
+      seatsTaken: await countPaidAnswers(tx, round, form?.productId ?? null),
     });
     if (state === "draft") return { status: "not_found" };
     if (state !== "open") return { status: "closed" };
@@ -233,7 +269,7 @@ export async function submitSignupAnswer({
     if (!inserted) {
       const sameSubmission = await findReplay();
       return sameSubmission
-        ? { status: "accepted", answerId: sameSubmission, closedNow: false }
+        ? { status: "accepted", answerId: sameSubmission }
         : { status: "duplicate" };
     }
 
@@ -249,15 +285,6 @@ export async function submitSignupAnswer({
       );
     }
 
-    // The last seat closes the round in the same transaction that took it.
-    const closedNow = round.seatLimit !== null && answersCount + 1 >= round.seatLimit;
-    if (closedNow) {
-      await tx
-        .update(signupFormRounds)
-        .set({ closedAt: now, isOpen: false })
-        .where(eq(signupFormRounds.id, round.id));
-    }
-
-    return { status: "accepted", answerId: inserted.id, closedNow };
+    return { status: "accepted", answerId: inserted.id };
   });
 }

@@ -135,7 +135,7 @@ export default async function SignupPage({ params, searchParams }: SignupPagePro
   const closesAt = isOpen && page.round?.closesAt ? page.round.closesAt : null;
   const seatsLeft =
     isOpen && page.round?.seatLimit
-      ? Math.max(page.round.seatLimit - page.answersCount, 0)
+      ? Math.max(page.round.seatLimit - page.seatsTaken, 0)
       : null;
   const presetTariff =
     tariffs.length > 1
@@ -216,7 +216,7 @@ export default async function SignupPage({ params, searchParams }: SignupPagePro
 
   return (
     <SignupSection>
-      <HeroColumn>
+      <HeroColumn $hasPhoto={Boolean(binding.heroAsset)}>
         <SignupTitle>{title}</SignupTitle>
         <PhotoStage $hasPhoto={Boolean(binding.heroAsset)}>
           {binding.heroAsset ? (
