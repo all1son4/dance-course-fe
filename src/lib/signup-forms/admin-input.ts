@@ -346,7 +346,8 @@ export const parseSignupManualAnswer = (
     note,
     offerId,
     paid: body.paid === true,
-    telegram: telegram || null,
+    // «@» alone is an empty field, as on the public form.
+    telegram: telegram && telegram !== "@" ? telegram : null,
   });
 };
 

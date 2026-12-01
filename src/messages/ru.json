@@ -1740,7 +1740,7 @@
     "fields": {
       "fullName": {
         "label": "Имя и фамилия",
-        "placeholder": "Как к тебе обращаться"
+        "placeholder": "Анна Ковальская"
       },
       "email": {
         "label": "Email",
@@ -1766,6 +1766,7 @@
       "textPlaceholder": "Пара слов"
     },
     "errors": {
+      "formChanged": "Анкета изменилась. Проверь ответы и отправь ещё раз.",
       "fullNameRequired": "Напиши имя",
       "emailRequired": "Напиши email",
       "emailInvalid": "Проверь адрес почты",

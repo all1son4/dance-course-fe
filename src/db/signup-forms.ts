@@ -303,7 +303,12 @@ export async function submitSignupAnswer({
       const [existing] = await tx
         .select({ id: signupAnswers.id })
         .from(signupAnswers)
-        .where(eq(signupAnswers.submissionKey, submissionKey))
+        .where(
+          and(
+            eq(signupAnswers.submissionKey, submissionKey),
+            eq(signupAnswers.formId, formId),
+          ),
+        )
         .limit(1);
       return existing?.id ?? null;
     };

@@ -34,6 +34,14 @@ export const SignupSection = styled.section`
     padding: 0 16px;
     margin: 100px auto 60px;
   }
+
+  /* A result (accepted, already answered, closed) fits one phone screen: on a
+     single column the photo and its plate step aside for it. */
+  @media (max-width: 920px) {
+    &:has([data-signup-result]) [data-signup-stage] {
+      display: none;
+    }
+  }
 `;
 
 /* On a desktop the title, the photo and its plate fill the screen and stand still
@@ -231,6 +239,12 @@ export const FormCard = styled.div`
     gap: 22px;
     padding: 28px 18px;
     --glass-radius: var(--radius-panel);
+  }
+
+  @media (max-width: 767px) {
+    &[data-signup-result] {
+      padding: 22px 18px;
+    }
   }
 `;
 

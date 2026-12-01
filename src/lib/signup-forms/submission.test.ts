@@ -51,6 +51,39 @@ test("missing and malformed standard fields are reported by code", () => {
   });
 });
 
+test("a pasted t.me link becomes the Telegram handle", () => {
+  for (const pasted of ["https://t.me/anna_strok", "t.me/anna_strok", "@anna_strok"]) {
+    const result = validateSignupAnswer(
+      { ...base, telegram: pasted },
+      rules({ asksTelegram: true }),
+    );
+    assert.equal(result.ok && result.value.telegram, "@anna_strok", pasted);
+  }
+});
+
+test("a choice answer holds only the chosen codes", () => {
+  const questions: SignupFormRules["questions"] = [
+    {
+      id: "likes",
+      isRequired: false,
+      kind: "multi_choice",
+      label: "Likes",
+      options: [{ code: "x", label: "X" }],
+    },
+  ];
+  for (const raw of [["x", null], ["x", 5], "x", { 0: "x" }]) {
+    const result = validateSignupAnswer(
+      { ...base, answers: { likes: raw } },
+      rules({ questions }),
+    );
+    assert.deepEqual(
+      !result.ok && result.errors,
+      { likes: "invalid" },
+      JSON.stringify(raw),
+    );
+  }
+});
+
 test("Telegram and country are read only when the form asks for them", () => {
   const ignored = validateSignupAnswer(
     { ...base, country: "PL", telegram: "@x y" },
@@ -181,7 +214,8 @@ test("a round is open only while published, opened, before its date and not paid
   assert.equal(state({ isOpen: false }), "closed");
   assert.equal(state({ closesAt: new Date("2026-12-09T00:00:00Z") }), "closed");
   assert.equal(state({}, 20), "full");
-  assert.equal(state({ isOpen: false }, 20), "full");
+  // Closed by hand is closed, however many seats are paid.
+  assert.equal(state({ isOpen: false }, 20), "closed");
   assert.equal(state({ closesAt: null, seatLimit: null }, 500), "open");
   assert.equal(
     getSignupRoundState({ seatsTaken: 0, now, publishedAt: now, round: null }),

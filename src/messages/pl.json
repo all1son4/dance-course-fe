@@ -1726,10 +1726,10 @@
     "fields": {
       "fullName": {
         "label": "Imię i nazwisko",
-        "placeholder": "Jak się do Ciebie zwracać"
+        "placeholder": "Anna Kowalska"
       },
       "email": {
-        "label": "Email",
+        "label": "E-mail",
         "placeholder": "name@gmail.com",
         "hint": "Tylko do kontaktu, bez newsletterów",
         "suggestion": "Czy chodziło o"
@@ -1752,6 +1752,7 @@
       "textPlaceholder": "Kilka słów"
     },
     "errors": {
+      "formChanged": "Formularz się zmienił. Sprawdź odpowiedzi i wyślij ponownie.",
       "fullNameRequired": "Wpisz imię",
       "emailRequired": "Wpisz e-mail",
       "emailInvalid": "Sprawdź adres e-mail",
@@ -1770,18 +1771,18 @@
     "sending": "Wysyłamy",
     "accepted": {
       "title": "Odpowiedź przyjęta",
-      "text": "Dzięki, {name}! Jesteś na liście: {form}.",
+      "text": "Dzięki, {name}! Jesteś na liście: „{form}”.",
       "back": "Wróć na stronę"
     },
     "duplicate": {
       "title": "Odpowiedź już jest",
-      "text": "Na {form} zapisała się już osoba z tym adresem e-mail lub nickiem na Instagramie. Nie trzeba wysyłać ponownie.",
+      "text": "Na „{form}” zapisała się już osoba z tym adresem e-mail lub nickiem na Instagramie. Nie trzeba wysyłać ponownie.",
       "contact": "Napisz na Telegramie",
       "back": "Wróć na stronę"
     },
     "closed": {
       "title": "Zapisy zamknięte",
-      "text": "Zapisy na {form} są teraz zamknięte.",
+      "text": "Zapisy na „{form}” są teraz zamknięte.",
       "back": "Wróć na stronę"
     }
   }

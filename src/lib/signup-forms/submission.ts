@@ -64,8 +64,12 @@ export const normalizeSignupFullName = (value: string) =>
 export const normalizeSignupEmail = (value: string) => value.trim();
 export const normalizeSignupInstagram = (value: string) =>
   normalizePaymentCustomerFieldValue("instagram", value);
+/** A pasted t.me link becomes its handle; the checkout's rule does the rest. */
 export const normalizeSignupTelegram = (value: string) =>
-  normalizePaymentCustomerFieldValue("nickname", value);
+  normalizePaymentCustomerFieldValue(
+    "nickname",
+    value.trim().replace(/^(?:https?:\/\/)?(?:www\.)?(?:t\.me|telegram\.me)\//iu, ""),
+  );
 
 export const validateSignupFullName = (value: string): SignupFieldError | null => {
   const name = normalizeSignupFullName(value);
@@ -105,12 +109,16 @@ export const validateSignupQuestion = (
     return answer.length > textLimit(question) ? "too_long" : null;
   }
 
-  const codes = Array.isArray(value)
-    ? value.filter((code) => typeof code === "string")
-    : [];
+  if (value !== undefined && value !== null && !Array.isArray(value)) return "invalid";
+  const codes = (value ?? []) as unknown[];
+  // Only the chosen codes themselves: anything else in the list is not an answer.
+  if (codes.some((code) => typeof code !== "string")) return "invalid";
   if (codes.length === 0) return question.isRequired ? "required" : null;
   const known = new Set(question.options.map((option) => option.code));
-  if (codes.some((code) => !known.has(code)) || new Set(codes).size !== codes.length) {
+  if (
+    codes.some((code) => !known.has(code as string)) ||
+    new Set(codes).size !== codes.length
+  ) {
     return "invalid";
   }
   return question.kind === "single_choice" && codes.length > 1 ? "invalid" : null;

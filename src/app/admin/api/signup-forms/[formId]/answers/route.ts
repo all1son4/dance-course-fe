@@ -62,8 +62,9 @@ const answersCsv = (page: SignupAnswersPage) => {
   const rows = page.answers.map((answer) => [
     answer.fullName,
     answer.email,
-    answer.instagram ? `@${answer.instagram}` : "",
-    answer.telegram,
+    // Handles without «@»: a spreadsheet would otherwise take them for formulas.
+    answer.instagram,
+    answer.telegram?.replace(/^@+/u, ""),
     answer.country,
     answer.offerLabel,
     ...questions.map((question) =>

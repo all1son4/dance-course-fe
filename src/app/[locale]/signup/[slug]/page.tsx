@@ -221,7 +221,7 @@ export default async function SignupPage({ params, searchParams }: SignupPagePro
     <SignupSection>
       <HeroColumn $hasPhoto={Boolean(binding.heroAsset)}>
         <SignupTitle>{title}</SignupTitle>
-        <PhotoStage $hasPhoto={Boolean(binding.heroAsset)}>
+        <PhotoStage data-signup-stage $hasPhoto={Boolean(binding.heroAsset)}>
           {binding.heroAsset ? (
             <StagePhoto
               src={binding.heroAsset.src}

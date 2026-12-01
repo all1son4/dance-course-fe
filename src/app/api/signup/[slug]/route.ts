@@ -9,6 +9,7 @@ import {
 } from "@/lib/http-security";
 import { consumeRequestRateLimit } from "@/lib/rate-limit";
 import { logSafeError } from "@/lib/safe-error-log";
+import { isUuid } from "@/lib/signup-forms/admin-input";
 import { buildSignupFormRules, getSignupTariffs } from "@/lib/signup-forms/form-rules";
 import { resolveSignupLocale } from "@/lib/signup-forms/form-state";
 import {
@@ -19,8 +20,6 @@ import {
 export const runtime = "nodejs";
 
 const MAX_SIGNUP_BODY_BYTES = 32 * 1024;
-const UUID_PATTERN =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
 
 type SignupRequestBody = SignupAnswerInput & {
   consentAccepted?: unknown;
@@ -42,9 +41,10 @@ export async function POST(
   const requestError = getBrowserJsonRequestErrorResponse(request, MAX_SIGNUP_BODY_BYTES);
   if (requestError) return requestError;
 
+  // A whole class may sign up from the studio's Wi-Fi, behind one address.
   const rateLimit = await consumeRequestRateLimit({
     keyPrefix: "signup-form",
-    limit: 12,
+    limit: 40,
     request,
     windowMs: 10 * 60_000,
   });
@@ -63,7 +63,7 @@ export async function POST(
   }
 
   const submissionKey = typeof body.submissionKey === "string" ? body.submissionKey : "";
-  if (!UUID_PATTERN.test(submissionKey)) {
+  if (!isUuid(submissionKey)) {
     return jsonErrorNoStore("invalid_submission_key", { status: 400 });
   }
 
@@ -75,7 +75,10 @@ export async function POST(
     if (!page || page.state === "draft") {
       return jsonErrorNoStore("not_found", { status: 404 });
     }
-    if (page.state !== "open" || !page.round) {
+    // «Closed» is decided by submitSignupAnswer under the round's lock, after it
+    // looks for this submission: a retry whose first answer was stored just before
+    // the round closed still gets «accepted».
+    if (!page.round) {
       return jsonNoStore({ status: "closed" }, { status: 409 });
     }
 

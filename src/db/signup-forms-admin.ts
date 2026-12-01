@@ -505,6 +505,7 @@ const sameBinding = (form: FormRow, binding: SignupBindingInput) => {
 export async function saveSignupForm(
   formId: string,
   input: SignupFormSettingsInput,
+  now = new Date(),
 ): Promise<SignupAdminResult> {
   return withUniqueRefusals(() =>
     getDatabase().transaction(async (tx) => {
@@ -526,6 +527,16 @@ export async function saveSignupForm(
         return refuse("fields_locked");
       }
       if (form.publishedAt && !input.descriptionEn) return refuse("description_required");
+      // A new closing date in the past is a slip (a wrong year): it would close the
+      // round at once and start the 12-month clock on its answers back then.
+      const closesAt = input.round.closesAt;
+      if (
+        closesAt &&
+        closesAt.getTime() <= now.getTime() &&
+        closesAt.getTime() !== round?.closesAt?.getTime()
+      ) {
+        return refuse("closes_at_in_past");
+      }
       if (bindingChanged && input.binding.kind === "product") {
         if (!(await productExists(tx, input.binding.productId))) {
           return refuse("binding_invalid");
@@ -612,6 +623,9 @@ export async function closeSignupForm(
   return getDatabase().transaction(async (tx) => {
     const locked = await lockForm(tx, formId);
     if (!locked || !locked.round) return refuse("not_found");
+    // Closing a closed round (a second tab, a double click) keeps the first moment,
+    // which is where its answers' 12 months start.
+    if (!locked.round.isOpen) return { ok: true as const };
     await tx
       .update(signupFormRounds)
       .set({ closedAt: now, isOpen: false })
