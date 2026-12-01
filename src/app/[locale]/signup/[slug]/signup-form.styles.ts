@@ -244,6 +244,12 @@ export const ResultBox = styled.div`
   padding: 36px 0 12px;
   text-align: center;
 
+  /* On a phone the whole result fits one screen, the tallest one too. */
+  @media (max-width: 767px) {
+    gap: 12px;
+    padding: 0;
+  }
+
   @media (prefers-reduced-motion: no-preference) {
     & > * {
       animation: ${rise} 420ms var(--ease-standard, ease) both;
@@ -279,6 +285,16 @@ export const ResultIcon = styled.span<{ $tone: "success" | "info" | "muted" }>`
     width: 44px;
     height: 44px;
   }
+
+  @media (max-width: 767px) {
+    width: 56px;
+    height: 56px;
+
+    & svg {
+      width: 28px;
+      height: 28px;
+    }
+  }
 `;
 
 export const ResultTitle = styled.h2`
@@ -287,6 +303,11 @@ export const ResultTitle = styled.h2`
   font-size: var(--text-card);
   font-weight: 400;
   line-height: 1.2;
+
+  /* It takes the focus only to be read out, never to be typed into. */
+  &:focus {
+    outline: none;
+  }
 `;
 
 export const ResultText = styled.p`
@@ -296,6 +317,10 @@ export const ResultText = styled.p`
   font-size: var(--text-body-sm);
   font-weight: var(--weight-text);
   line-height: 1.55;
+
+  @media (max-width: 767px) {
+    line-height: 1.45;
+  }
 `;
 
 export const ResultActions = styled.div`
@@ -304,4 +329,9 @@ export const ResultActions = styled.div`
   justify-content: center;
   gap: 10px;
   margin-top: 6px;
+
+  @media (max-width: 767px) {
+    gap: 8px;
+    margin-top: 2px;
+  }
 `;

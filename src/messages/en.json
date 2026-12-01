@@ -1722,11 +1722,11 @@
       "tariff": "Plan"
     },
     "optional": "optional",
-    "severalOptions": "pick any",
+    "severalOptions": "you can choose several",
     "fields": {
       "fullName": {
         "label": "Full name",
-        "placeholder": "What should we call you"
+        "placeholder": "Anna Kowalska"
       },
       "email": {
         "label": "Email",
@@ -1744,7 +1744,7 @@
       },
       "country": {
         "label": "Country",
-        "placeholder": "Choose your country"
+        "placeholder": "Select a country"
       },
       "tariff": {
         "label": "Plan"
@@ -1752,6 +1752,7 @@
       "textPlaceholder": "A few words"
     },
     "errors": {
+      "formChanged": "The form has changed. Please check your answers and send it again.",
       "fullNameRequired": "Enter your name",
       "emailRequired": "Enter your email",
       "emailInvalid": "Check the email address",
@@ -1770,18 +1771,18 @@
     "sending": "Sending",
     "accepted": {
       "title": "Answer received",
-      "text": "Thank you, {name}! You're on the list for {form}.",
+      "text": "Thank you, {name}! You're on the list for “{form}”.",
       "back": "Back to the site"
     },
     "duplicate": {
       "title": "Already answered",
-      "text": "Someone with this email or Instagram username has already signed up for {form}. There's no need to send it again.",
+      "text": "Someone with this email or Instagram username has already signed up for “{form}”. There's no need to send it again.",
       "contact": "Message on Telegram",
       "back": "Back to the site"
     },
     "closed": {
       "title": "Sign-up is closed",
-      "text": "Sign-up for {form} is closed right now.",
+      "text": "Sign-up for “{form}” is closed right now.",
       "back": "Back to the site"
     }
   }

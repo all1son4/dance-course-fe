@@ -130,6 +130,49 @@ test("a round past its closing date takes nothing", async () => {
   assert.deepEqual(result, { status: "closed" });
 });
 
+test("a retry whose first answer was stored before the round closed is still accepted", async () => {
+  const target = await createOpenForm("retry-after-close", {
+    closesAt: new Date("2030-01-01T00:00:00Z"),
+  });
+  const key = randomUUID();
+  const value = answer("retry-after-close");
+  const first = await submit(target, value, key, new Date("2029-12-31T23:59:58Z"));
+  assert.equal(first.status, "accepted");
+  // The response was lost; the browser sends the same submission after midnight.
+  assert.deepEqual(
+    await submit(target, value, key, new Date("2030-01-01T00:00:05Z")),
+    first,
+  );
+  // A new submission after the date is refused.
+  assert.deepEqual(
+    await submit(
+      target,
+      answer("after-close"),
+      randomUUID(),
+      new Date("2030-01-01T00:00:05Z"),
+    ),
+    { status: "closed" },
+  );
+});
+
+test("a round closed by hand or archived takes nothing; another form's round is not found", async () => {
+  const closed = await createOpenForm("closed-by-hand");
+  await client`UPDATE signup_form_rounds SET is_open = false, closed_at = now() WHERE id = ${closed.roundId}`;
+  assert.deepEqual(await submit(closed, answer("by-hand")), { status: "closed" });
+
+  const archived = await createOpenForm("archived-round");
+  await client`
+    UPDATE signup_form_rounds SET is_open = false, closed_at = now(), archived_at = now()
+    WHERE id = ${archived.roundId}`;
+  assert.deepEqual(await submit(archived, answer("archived")), { status: "closed" });
+
+  const other = await createOpenForm("other-form");
+  assert.deepEqual(
+    await submit({ formId: other.formId, roundId: closed.roundId }, answer("mixed")),
+    { status: "not_found" },
+  );
+});
+
 test("sign-ups beyond the limit are taken until the seats are paid for by hand", async () => {
   const target = await createOpenForm("paid-by-hand", { seatLimit: 1 });
 

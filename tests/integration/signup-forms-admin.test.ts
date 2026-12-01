@@ -133,21 +133,23 @@ test("opening refuses an empty description, a past date and a full limit", async
   await client`UPDATE signup_forms SET description_en = '' WHERE id = ${formId}`;
   assert.equal((await openSignupForm(formId)).ok, false);
 
-  assert.equal(
-    (
-      await saveSignupForm(
-        formId,
-        settings("open", {
-          round: {
-            closesAt: new Date("2020-01-01T00:00:00Z"),
-            label: "Ноябрь 2026",
-            seatLimit: 1,
-          },
-        }),
-      )
-    ).ok,
-    true,
+  // The editor refuses a new date in the past (a slip of the year)…
+  assert.deepEqual(
+    await saveSignupForm(
+      formId,
+      settings("open", {
+        round: {
+          closesAt: new Date("2020-01-01T00:00:00Z"),
+          label: "Ноябрь 2026",
+          seatLimit: 1,
+        },
+      }),
+    ),
+    { details: undefined, error: "closes_at_in_past", ok: false },
   );
+  // …but a date that passed on its own still stops the round from opening.
+  await client`UPDATE signup_forms SET description_en = 'A form for tests.' WHERE id = ${formId}`;
+  await client`UPDATE signup_form_rounds SET closes_at = '2020-01-01T00:00:00Z' WHERE form_id = ${formId}`;
   assert.deepEqual(await openSignupForm(formId), {
     details: undefined,
     error: "closes_at_passed",
@@ -686,4 +688,65 @@ test("answers stay 12 months after their round stopped taking answers, then go",
   assert.equal(total, 5);
 
   await client`DELETE FROM signup_forms WHERE id IN ${client(formIds)}`;
+});
+
+test("one form's ids never touch another form's rows", async () => {
+  const {
+    addSignupMark,
+    changeSignupAnswer,
+    deleteSignupAnswer,
+    openSignupForm,
+    readSignupAnswers,
+    removeSignupMark,
+  } = await admin();
+  const mine = await createDraft("scope-mine");
+  const theirs = await createDraft("scope-theirs");
+  assert.equal((await openSignupForm(theirs)).ok, true);
+  const answer = await siteAnswer(theirs, "scope");
+  const mark = await addSignupMark(theirs, "Связалась");
+  const markId = mark.ok ? mark.markId : "";
+  const refused = { details: undefined, error: "not_found", ok: false };
+
+  assert.deepEqual(
+    await changeSignupAnswer(mine, answer.id, { kind: "paid", paid: true }),
+    refused,
+  );
+  assert.deepEqual(
+    await changeSignupAnswer(mine, answer.id, { kind: "note", note: "x" }),
+    refused,
+  );
+  assert.deepEqual(await deleteSignupAnswer(mine, answer.id), refused);
+  assert.deepEqual(await removeSignupMark(mine, markId), refused);
+  assert.equal(await readSignupAnswers(mine, answer.roundId), null);
+
+  const [row] = await client<{ paid: Date | null; note: string }[]>`
+    SELECT paid_marked_at AS paid, note FROM signup_answers WHERE id = ${answer.id}`;
+  assert.deepEqual(row, { note: "", paid: null });
+  await client`DELETE FROM signup_forms WHERE id IN (${mine}, ${theirs})`;
+});
+
+test("closing twice keeps the first moment; reopening starts the retention clock over", async () => {
+  const { closeSignupForm, openSignupForm, readSignupAnswers } = await admin();
+  const formId = await createDraft("close-twice");
+  assert.equal((await openSignupForm(formId)).ok, true);
+  const answer = await siteAnswer(formId, "close-twice");
+  assert.equal(
+    (await closeSignupForm(formId, new Date("2027-01-10T00:00:00Z"))).ok,
+    true,
+  );
+  assert.equal(
+    (await closeSignupForm(formId, new Date("2027-03-01T00:00:00Z"))).ok,
+    true,
+  );
+  const closed = await readSignupAnswers(
+    formId,
+    answer.roundId,
+    new Date("2027-04-01T00:00:00Z"),
+  );
+  assert.equal(closed?.round.eraseAfter?.toISOString(), "2028-01-10T00:00:00.000Z");
+
+  assert.equal((await openSignupForm(formId)).ok, true);
+  const reopened = await readSignupAnswers(formId, answer.roundId);
+  assert.equal(reopened?.round.eraseAfter, null);
+  await client`DELETE FROM signup_forms WHERE id = ${formId}`;
 });

@@ -4,6 +4,7 @@ import {
   type ChangeEvent,
   type FormEvent,
   type ReactNode,
+  type RefObject,
   useEffect,
   useRef,
   useState,
@@ -19,6 +20,8 @@ import { getEmailSuggestion } from "@/lib/email-suggestion";
 import { trackAnalyticsEvent } from "@/lib/mixpanel-analytics";
 import type { SignupLocale, SignupQuestionView } from "@/lib/signup-forms/form-state";
 import {
+  normalizeSignupInstagram,
+  normalizeSignupTelegram,
   SIGNUP_LONG_TEXT_MAX,
   type SignupFieldError,
   type SignupFormRules,
@@ -164,16 +167,21 @@ const LockIcon = () => (
 export const SignupClosedCard = ({
   backPath,
   copy,
+  titleRef,
 }: {
   backPath: string;
   copy: SignupFormCopy["closed"];
+  /** Given when the card replaces a sent form: the result then takes the focus. */
+  titleRef?: RefObject<HTMLHeadingElement | null>;
 }) => (
-  <FormCard>
+  <FormCard data-signup-result>
     <ResultBox>
       <ResultIcon $tone="muted">
         <LockIcon />
       </ResultIcon>
-      <ResultTitle>{copy.title}</ResultTitle>
+      <ResultTitle ref={titleRef} tabIndex={titleRef ? -1 : undefined}>
+        {copy.title}
+      </ResultTitle>
       <ResultText>{copy.text}</ResultText>
       <ResultActions>
         <Button buttonText={copy.back} href={backPath} variant="secondary" size="sm" />
@@ -276,6 +284,7 @@ export default function SignupForm({
   const [status, setStatus] = useState<Status>("idle");
   const [submitError, setSubmitError] = useState("");
   const submissionKey = useRef<string | null>(null);
+  const resultTitleRef = useRef<HTMLHeadingElement>(null);
   const trapRef = useRef<HTMLInputElement>(null);
   const draftKey = `signup-form-draft:${DRAFT_VERSION}:${slug}`;
   const asksTariff = tariffs.length > 1 && !presetOfferId;
@@ -320,6 +329,15 @@ export default function SignupForm({
     }, 300);
     return () => window.clearTimeout(timer);
   }, [draftKey, status, values]);
+
+  // A result replaces the form while the page is scrolled down to the button:
+  // back to the top, where the whole result fits one phone screen, and the
+  // result's title takes the focus so a screen reader says it.
+  useEffect(() => {
+    if (status !== "accepted" && status !== "duplicate" && status !== "closed") return;
+    window.scrollTo({ top: 0 });
+    resultTitleRef.current?.focus({ preventScroll: true });
+  }, [status]);
 
   const validation = validateSignupAnswer(values, rules);
   const errors: Record<string, SignupFieldError> = validation.ok ? {} : validation.errors;
@@ -371,9 +389,23 @@ export default function SignupForm({
     (event: ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
       setValues((current) => ({ ...current, [field]: event.target.value }));
 
+  // Like the checkout, a handle settles into its canonical form when the field is
+  // left: a pasted profile link becomes the nickname the person will see sent.
   const blur = (field: string) => () => {
     setFocusedField(null);
     setTouched((current) => ({ ...current, [field]: true }));
+    const settle =
+      field === "instagram"
+        ? normalizeSignupInstagram
+        : field === "telegram"
+          ? normalizeSignupTelegram
+          : null;
+    if (!settle) return;
+    setValues((current) => {
+      const raw = current[field as "instagram" | "telegram"];
+      const settled = raw.trim() ? settle(raw) : raw;
+      return settled === raw ? current : { ...current, [field]: settled };
+    });
   };
 
   const setAnswer = (questionId: string, value: string | string[]) =>
@@ -474,18 +506,24 @@ export default function SignupForm({
   };
 
   if (status === "closed")
-    return <SignupClosedCard backPath={backPath} copy={copy.closed} />;
+    return (
+      <SignupClosedCard
+        backPath={backPath}
+        copy={copy.closed}
+        titleRef={resultTitleRef}
+      />
+    );
 
   if (status === "accepted" || status === "duplicate") {
     const firstName = values.fullName.trim().split(/\s+/u)[0] ?? "";
     const isAccepted = status === "accepted";
     return (
-      <FormCard>
+      <FormCard data-signup-result>
         <ResultBox>
           <ResultIcon $tone={isAccepted ? "success" : "info"}>
             {isAccepted ? <CheckIcon /> : <ListIcon />}
           </ResultIcon>
-          <ResultTitle>
+          <ResultTitle ref={resultTitleRef} tabIndex={-1}>
             {isAccepted ? copy.accepted.title : copy.duplicate.title}
           </ResultTitle>
           <ResultText>
