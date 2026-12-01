@@ -76,6 +76,15 @@ import {
  * Ticks and notes save at once and show the change before the answer arrives.
  */
 
+/** «1 декабря 2027» in Warsaw time. */
+const fullDate = (value: string) =>
+  new Intl.DateTimeFormat("ru-RU", {
+    day: "numeric",
+    month: "long",
+    timeZone: "Europe/Warsaw",
+    year: "numeric",
+  }).format(new Date(value));
+
 const rowStyle = (answer: SignupAnswer, marks: SignupMark[]) =>
   ({ "--row-fill": rowTone(answer, marks)?.fill ?? "transparent" }) as CSSProperties;
 
@@ -818,7 +827,10 @@ export const SignupAnswersView = ({
       <Callout tone="neutral">
         «Оплачено» ставится само, когда человек с той же почтой или Instagram покупает
         продукт формы на сайте после открытия набора. За оплату вне сайта ставь галочку
-        вручную. Место в лимите занимает только оплата.
+        вручную. Место в лимите занимает только оплата.{" "}
+        {round.eraseAfter
+          ? `Ответы этого набора хранятся до ${fullDate(round.eraseAfter)} (12 месяцев после закрытия набора), потом удаляются сами.`
+          : "Ответы хранятся 12 месяцев после закрытия набора, потом удаляются сами."}
       </Callout>
 
       {isCurrent ? (
