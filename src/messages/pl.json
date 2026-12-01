@@ -411,7 +411,8 @@
         "schedule": "Grafik",
         "location": "Miejsce",
         "locationValue": "Warszawa, Mikołaja Drygały 5",
-        "button": "Zapisz się"
+        "button": "Zapisz się",
+        "closedButton": "Zapisy zamknięte"
       },
       "fromZero": {
         "title": "Grupa dla początkujących",

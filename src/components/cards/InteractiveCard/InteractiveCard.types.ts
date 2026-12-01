@@ -32,6 +32,8 @@ export type InteractiveCardProps = {
   buttonPrefetch?: boolean;
   buttonTarget?: HTMLAttributeAnchorTarget;
   buttonRel?: AnchorHTMLAttributes<HTMLAnchorElement>["rel"];
+  /** An inactive button with no link («Запись закрыта»): the card says why, nothing happens on press. */
+  buttonDisabled?: boolean;
   isTopRowCollapsible?: boolean;
   defaultCollapseTopRow?: boolean;
 };
