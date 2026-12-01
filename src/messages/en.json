@@ -411,7 +411,8 @@
         "schedule": "Schedule",
         "location": "Location",
         "locationValue": "Warsaw, Mikołaja Drygały 5",
-        "button": "Join"
+        "button": "Join",
+        "closedButton": "Sign-up closed"
       },
       "fromZero": {
         "title": "Beginner group",

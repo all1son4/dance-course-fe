@@ -91,7 +91,7 @@ test("[BEH-ENTRY-01] First Touch entry remains a lead dialog instead of direct c
   ).toBeVisible();
 });
 
-test("[BEH-ENTRY-02] Online Group entry follows the authoritative sales switch", async ({
+test("[BEH-ENTRY-02] Online Group entry follows the authoritative sales switch and its sign-up form", async ({
   page,
 }) => {
   const product = SELLABLE_PRODUCTS["online-group-anna-strok"];
@@ -115,10 +115,37 @@ test("[BEH-ENTRY-02] Online Group entry follows the authoritative sales switch",
   // so screen readers can tell the two apart.
   const purchaseLinks = page.getByRole("link", { name: /^Buy(?: — .+)?$/u });
 
+  // A plan that cannot be bought leads to the cohort's open sign-up form, with
+  // its tariff, or shows its price without any action.
+  const planOfferIds =
+    catalogProduct?.offers
+      .filter((offer) => offer.code === "standard" || offer.code === "library-access")
+      .map((offer) => offer.id) ?? [];
+  const offerOf = (href: string) =>
+    new URL(href, "https://site.invalid").searchParams.get("offer") ?? "";
+  const hrefsOf = (name: RegExp) =>
+    page
+      .getByRole("link", { name })
+      .evaluateAll((links) => links.map((link) => link.getAttribute("href") ?? ""));
+  const signupHrefs = await hrefsOf(/^Sign up — .+$/u);
+  const buyOfferIds = (await hrefsOf(/^Buy(?: — .+)?$/u)).map(offerOf);
+  for (const href of signupHrefs) {
+    expect(href, href).toMatch(/^\/signup\/[a-z0-9-]+\?offer=/u);
+    expect(planOfferIds, href).toContain(offerOf(href));
+    // A plan is either bought or signed up for, never both.
+    expect(buyOfferIds, href).not.toContain(offerOf(href));
+  }
+
   if (!catalogProduct?.salesEnabled || expectedOfferIds.length === 0) {
-    // Closed plans show their price without any action.
     await expect(purchaseLinks).toHaveCount(0);
     await expect(page.locator('a[href*="/payment?"]')).toHaveCount(0);
+
+    if (signupHrefs[0]) {
+      const response = await page.goto(signupHrefs[0]);
+
+      expect(response?.status()).toBe(200);
+      await expect(page.getByRole("heading", { name: "Sign-up form" })).toBeVisible();
+    }
     return;
   }
 

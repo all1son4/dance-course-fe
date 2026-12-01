@@ -411,7 +411,8 @@
         "schedule": "Расписание",
         "location": "Место проведения",
         "locationValue": "Варшава, Mikołaja Drygały 5",
-        "button": "Записаться"
+        "button": "Записаться",
+        "closedButton": "Запись закрыта"
       },
       "fromZero": {
         "title": "Начинающая группа",

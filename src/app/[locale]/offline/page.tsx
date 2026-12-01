@@ -1,4 +1,4 @@
-import { useTranslations } from "next-intl";
+import { getTranslations } from "next-intl/server";
 
 import HeroMedia from "@/app/[locale]/_shared/hero-media";
 import InteractiveCard from "@/components/cards/InteractiveCard";
@@ -9,6 +9,7 @@ import OnlinePromoCard from "@/components/other/OnlinePromoCard";
 import { HERO_MEDIA } from "@/constants/hero-media";
 import { buildLocalizedPageMetadata } from "@/lib/page-metadata";
 import { buildBreadcrumbStructuredData } from "@/lib/seo";
+import { getPublicSignupLinks } from "@/lib/signup-forms/public-links";
 
 import ProductHero from "../online/_shared/product-hero";
 import { getOfflineCoursesArray } from "./constants";
@@ -33,10 +34,14 @@ import {
 export const generateMetadata = () =>
   buildLocalizedPageMetadata({ pageKey: "offline", path: "/offline" });
 
-export default function Offline() {
-  const t = useTranslations("OfflinePage");
-  const metadataT = useTranslations("Metadata");
-  const offlineCoursesArray = getOfflineCoursesArray((key) => t(key));
+export default async function Offline() {
+  // The cards' sign-up buttons follow the forms Anna opens and closes in the admin.
+  const [t, metadataT, signupLinks] = await Promise.all([
+    getTranslations("OfflinePage"),
+    getTranslations("Metadata"),
+    getPublicSignupLinks(),
+  ]);
+  const offlineCoursesArray = getOfflineCoursesArray((key) => t(key), signupLinks);
 
   return (
     <>
