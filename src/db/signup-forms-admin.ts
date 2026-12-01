@@ -9,6 +9,7 @@ import type {
   SignupManualAnswerInput,
   SignupQuestionDraft,
 } from "@/lib/signup-forms/admin-input";
+import { SIGNUP_ANSWERS_RETENTION_MONTHS } from "@/lib/signup-forms/retention";
 import {
   type SignupRoundLabelKind,
   suggestFirstRoundLabel,
@@ -817,6 +818,43 @@ export async function removeSignupMark(
   return removed.length > 0 ? { ok: true } : refuse("not_found");
 }
 
+/* ---------- Retention ---------- */
+
+/**
+ * When a round stopped taking answers: closed by hand, archived or past its
+ * date, whichever came first; null while it still takes them. Reopening clears
+ * `closedAt`, so a reopened round counts from its next closing.
+ */
+const roundClosedAt = (now: Date) => sql`LEAST(
+  ${signupFormRounds.closedAt},
+  ${signupFormRounds.archivedAt},
+  CASE WHEN ${signupFormRounds.closesAt} <= ${now.toISOString()}::timestamptz
+    THEN ${signupFormRounds.closesAt} END
+)`;
+
+const retentionInterval = sql`make_interval(months => ${SIGNUP_ANSWERS_RETENTION_MONTHS}::int)`;
+
+/** The moment a round's answers are deleted, or null while the round is open. */
+const roundEraseAfter = (now: Date) =>
+  sql<string | null>`(${roundClosedAt(now)} + ${retentionInterval})`;
+
+/**
+ * Nightly: deletes the answers (with their values and ticks) of every round
+ * that stopped taking answers 12 months ago. Forms, rounds and questions stay.
+ */
+export async function deleteExpiredSignupAnswers(now = new Date()): Promise<number> {
+  const database = getDatabase();
+  const expiredRounds = database
+    .select({ id: signupFormRounds.id })
+    .from(signupFormRounds)
+    .where(sql`${roundEraseAfter(now)} <= ${now.toISOString()}::timestamptz`);
+  const deleted = await database
+    .delete(signupAnswers)
+    .where(inArray(signupAnswers.roundId, expiredRounds))
+    .returning({ id: signupAnswers.id });
+  return deleted.length;
+}
+
 /* ---------- Answers ---------- */
 
 export type SignupRoundTab = {
@@ -875,7 +913,11 @@ export type SignupAnswersPage = {
   /** Every question the form ever had: retired ones keep their old answers readable. */
   questions: SignupQuestionRow[];
   marks: SignupMarkRow[];
-  round: SignupRoundView & { archivedAt: Date | null };
+  round: SignupRoundView & {
+    archivedAt: Date | null;
+    /** When these answers are deleted; null while the round still takes answers. */
+    eraseAfter: Date | null;
+  };
   /** The form's tariffs by public id, for the row Anna adds by hand. */
   tariffs: Array<{ id: string; label: string }>;
 };
@@ -883,6 +925,7 @@ export type SignupAnswersPage = {
 export async function readSignupAnswers(
   formId: string,
   roundId: string,
+  now = new Date(),
 ): Promise<SignupAnswersPage | null> {
   const database = getDatabase();
   const [form] = await database
@@ -891,12 +934,13 @@ export async function readSignupAnswers(
     .where(eq(signupForms.id, formId))
     .limit(1);
   if (!form) return null;
-  const [round] = await database
-    .select()
+  const [roundRow] = await database
+    .select({ eraseAfter: roundEraseAfter(now), round: signupFormRounds })
     .from(signupFormRounds)
     .where(and(eq(signupFormRounds.id, roundId), eq(signupFormRounds.formId, formId)))
     .limit(1);
-  if (!round) return null;
+  if (!roundRow) return null;
+  const { round } = roundRow;
 
   const payment = { openedAt: round.openedAt, productId: form.productId };
   const customerPurchases = sql<number>`(
@@ -992,6 +1036,8 @@ export async function readSignupAnswers(
     round: {
       ...toRoundView(round, { answers: answers.length, paid }),
       archivedAt: round.archivedAt,
+      // A raw timestamp from an expression arrives as text.
+      eraseAfter: roundRow.eraseAfter ? new Date(roundRow.eraseAfter) : null,
     },
     tariffs,
   };

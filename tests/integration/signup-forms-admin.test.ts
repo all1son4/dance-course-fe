@@ -604,3 +604,86 @@ test("the site's cards see published bound forms with their state now", async ()
 
   await client`DELETE FROM signup_forms WHERE id IN (${bound}, ${unbound})`;
 });
+
+test("answers stay 12 months after their round stopped taking answers, then go", async () => {
+  const { deleteExpiredSignupAnswers, readSignupAnswers } = await admin();
+  const now = new Date("2027-12-15T03:00:00Z");
+
+  // One form per case (a form has one current round): label, is_open,
+  // opened_at, closed_at, closes_at, archived_at.
+  const cases = [
+    [
+      "archived-old",
+      false,
+      "2026-10-01T00:00:00Z",
+      "2026-11-20T00:00:00Z",
+      null,
+      "2026-11-30T00:00:00Z",
+    ],
+    ["closed-recent", false, "2026-11-01T00:00:00Z", "2027-01-10T00:00:00Z", null, null],
+    ["date-passed", true, "2026-09-01T00:00:00Z", null, "2026-12-01T00:00:00Z", null],
+    ["open-endless", true, "2026-09-01T00:00:00Z", null, null, null],
+    ["date-ahead", true, "2027-11-01T00:00:00Z", null, "2028-01-31T00:00:00Z", null],
+  ] as const;
+  const rounds = new Map<string, { formId: string; roundId: string }>();
+  for (const [label, isOpen, openedAt, closedAt, closesAt, archivedAt] of cases) {
+    const formId = await createDraft(`retention-${label}`);
+    await client`UPDATE signup_forms SET published_at = '2026-01-01T00:00:00Z' WHERE id = ${formId}`;
+    await client`DELETE FROM signup_form_rounds WHERE form_id = ${formId}`;
+    const [round] = await client<{ id: string }[]>`
+      INSERT INTO signup_form_rounds (form_id, label, is_open, opened_at, closed_at, closes_at, archived_at)
+      VALUES (${formId}, ${label}, ${isOpen}, ${openedAt}, ${closedAt}, ${closesAt}, ${archivedAt})
+      RETURNING id`;
+    const [answer] = await client<{ id: string }[]>`
+      INSERT INTO signup_answers (form_id, round_id, source, full_name)
+      VALUES (${formId}, ${round!.id}, 'admin', ${`Person ${label}`})
+      RETURNING id`;
+    const [mark] = await client<{ id: string }[]>`
+      INSERT INTO signup_form_marks (form_id, label, position) VALUES (${formId}, 'Связалась', 0)
+      RETURNING id`;
+    await client`
+      INSERT INTO signup_answer_marks (answer_id, mark_id, form_id)
+      VALUES (${answer!.id}, ${mark!.id}, ${formId})`;
+    rounds.set(label, { formId, roundId: round!.id });
+  }
+  const formIds = [...rounds.values()].map((round) => round.formId);
+  const read = (label: string, at: Date) =>
+    readSignupAnswers(rounds.get(label)!.formId, rounds.get(label)!.roundId, at);
+
+  // Closed by hand on 20 Nov 2026 and archived later: kept until 20 Nov 2027.
+  assert.equal(
+    (await read("archived-old", now))?.round.eraseAfter?.toISOString(),
+    "2027-11-20T00:00:00.000Z",
+  );
+  assert.equal((await read("open-endless", now))?.round.eraseAfter, null);
+  assert.equal((await read("date-ahead", now))?.round.eraseAfter, null);
+
+  // The night before the date-passed round's 12 months only the old archive goes;
+  // a night later the date-passed round follows. Other runs' rounds are not ours to
+  // count, so only this test's forms are checked.
+  const remaining = async () =>
+    (
+      await client<{ label: string }[]>`
+        SELECT r.label FROM signup_answers a JOIN signup_form_rounds r ON r.id = a.round_id
+        WHERE a.form_id IN ${client(formIds)} ORDER BY r.label`
+    ).map((row) => row.label);
+  await deleteExpiredSignupAnswers(new Date("2027-11-30T23:00:00Z"));
+  assert.deepEqual(await remaining(), [
+    "closed-recent",
+    "date-ahead",
+    "date-passed",
+    "open-endless",
+  ]);
+  await deleteExpiredSignupAnswers(now);
+  assert.deepEqual(await remaining(), ["closed-recent", "date-ahead", "open-endless"]);
+
+  const [{ ticks }] = await client<{ ticks: number }[]>`
+    SELECT count(*)::int AS ticks FROM signup_answer_marks WHERE form_id IN ${client(formIds)}`;
+  assert.equal(ticks, 3);
+  // Every form and round stays.
+  const [{ total }] = await client<{ total: number }[]>`
+    SELECT count(*)::int AS total FROM signup_form_rounds WHERE form_id IN ${client(formIds)}`;
+  assert.equal(total, 5);
+
+  await client`DELETE FROM signup_forms WHERE id IN ${client(formIds)}`;
+});
