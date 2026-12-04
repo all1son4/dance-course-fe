@@ -177,7 +177,7 @@
     "items": {
       "1": {
         "question": "Czy Frame Up jest dla mnie, jeśli nie mam doświadczenia w tańcu?",
-        "answer": "Tak, ten styl jest odpowiedni dla początkujących. W grupie dla początkujących w Warszawie doświadczenie taneczne nie jest potrzebne: start 4 grudnia, zajęcia w piątki 18:00–19:00 na Woli. Szczegóły i formularz zapisów znajdziesz na stronie „Offline”. Możesz też zacząć od kursu online dla początkujących „First Touch”. Najważniejsze są chęć próbowania i radość z procesu."
+        "answer": "Tak, ten styl jest odpowiedni dla początkujących. W grupie dla początkujących w Warszawie doświadczenie taneczne nie jest potrzebne: można dołączyć od stycznia, zajęcia w piątki 18:00–19:00 na Woli. Szczegóły i formularz zapisów znajdziesz na stronie „Offline”. Możesz też zacząć od kursu online dla początkujących „First Touch”. Najważniejsze są chęć próbowania i radość z procesu."
       },
       "2": {
         "question": "Co zabrać na trening?",
@@ -197,7 +197,7 @@
       },
       "6": {
         "question": "Jakie poziomy zaawansowania są dostępne?",
-        "answer": "<strong>W Warszawie</strong> jest grupa dla początkujących od zera: start 4 grudnia, zajęcia w piątki 18:00–19:00. Odbywają się też spotkania Impro Room z praktyką improwizacji. Zajęcia indywidualne są odpowiednie dla każdego poziomu.\n\n<strong>Online</strong> dla początkujących dostępny jest kurs First Touch. Grupa online i materiały wideo z nauką choreografii są przeznaczone dla osób na poziomie średniozaawansowanym i wyższym."
+        "answer": "<strong>W Warszawie</strong> jest grupa dla początkujących od zera: można dołączyć od stycznia, zajęcia w piątki 18:00–19:00. Odbywają się też spotkania Impro Room z praktyką improwizacji. Zajęcia indywidualne są odpowiednie dla każdego poziomu.\n\n<strong>Online</strong> dla początkujących dostępny jest kurs First Touch. Grupa online i materiały wideo z nauką choreografii są przeznaczone dla osób na poziomie średniozaawansowanym i wyższym."
       },
       "7": {
         "question": "Czy mogę ćwiczyć, jeśli brakuje mi plastyki ruchu?",
@@ -394,7 +394,7 @@
       "paragraphs": {
         "1": "W studiu czujesz energię ludzi obok, szybciej łapiesz rytm i odważniej się otwierasz. Każdy ruch staje się pewniejszy, gdy obok masz grupę, która Cię wspiera, inspiruje i idzie z Tobą w tym samym tempie.",
         "2": "Zajęcia offline pomagają głębiej poczuć ciało, poprawić technikę i dostać emocjonalny impuls, którego często brakuje online. Tutaj nie tylko powtarzasz ruch — przeżywasz taniec.",
-        "3": "Zacznij od grupy dla początkujących w Warszawie: start 4 grudnia, piątki 18:00–19:00 na Woli. Doświadczenie taneczne nie jest potrzebne. Na praktykę improwizacji zapraszam do Impro Room."
+        "3": "Zacznij od grupy dla początkujących w Warszawie: można dołączyć od stycznia, piątki 18:00–19:00 na Woli. Doświadczenie taneczne nie jest potrzebne. Na praktykę improwizacji zapraszam do Impro Room."
       },
       "button": "Więcej o grupach",
       "imageAlt": "Zdjęcie ze studia"
@@ -416,8 +416,8 @@
       "fromZero": {
         "title": "Grupa dla początkujących",
         "description": "Grupa dla osób, które zaczynają tańczyć Frame Up Strip od zera. Doświadczenie taneczne nie jest potrzebne.",
-        "startLabel": "Start",
-        "startValue": "4 grudnia",
+        "startLabel": "Dołączenie",
+        "startValue": "Od stycznia",
         "schedule": {
           "1": "Piątek 18:00–19:00"
         },
