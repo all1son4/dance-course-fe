@@ -1,5 +1,6 @@
 "use client";
 
+import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
 
 import Button from "@/components/common/Button";
@@ -51,6 +52,7 @@ type ConsentCategoryKey = (typeof CONSENT_CATEGORY_KEYS)[number];
 
 export default function CookieConsentBanner() {
   const t = useTranslations("CookieConsent");
+  const pathname = usePathname();
   const {
     selection,
     isReady,
@@ -71,7 +73,10 @@ export default function CookieConsentBanner() {
     cookies: (chunks) => <BannerLink href="/cookie-policy">{chunks}</BannerLink>,
   });
 
-  const shouldRenderPanel = isBannerVisible || isSettingsOpen;
+  // A sign-up form asks for nothing optional, like a Google Form: the first-visit
+  // prompt waits for the next page, while the footer's settings still open here.
+  const isQuietPage = pathname?.startsWith("/signup/") ?? false;
+  const shouldRenderPanel = (isBannerVisible && !isQuietPage) || isSettingsOpen;
   const functionalEnabled = selection.functional;
   const analyticsEnabled = selection.analytics;
 

@@ -411,7 +411,9 @@
         "schedule": "Schedule",
         "location": "Location",
         "locationValue": "Warsaw, Mikołaja Drygały 5",
-        "button": "Join"
+        "button": "Join",
+        "closedButton": "Sign-up closed",
+        "fullButton": "No places left"
       },
       "fromZero": {
         "title": "Beginner group",
@@ -585,6 +587,7 @@
       "selectButton": "Choose a plan",
       "priceLabel": "Price",
       "buyButton": "Buy",
+      "signupButton": "Sign up",
       "standard": {
         "title": "Standard",
         "subtitle": "Online Group",
@@ -1708,6 +1711,85 @@
     },
     "myAccess": {
       "chip": "Black Friday"
+    }
+  },
+  "SignupFormPage": {
+    "cardTitle": "Sign-up form",
+    "lead": "Sign-up is open",
+    "facts": {
+      "closesAt": "Sign up by",
+      "seats": "Places left",
+      "seatsValue": "{left} of {total}",
+      "tariff": "Plan"
+    },
+    "optional": "optional",
+    "severalOptions": "you can choose several",
+    "fields": {
+      "fullName": {
+        "label": "Full name",
+        "placeholder": "Anna Kowalska"
+      },
+      "email": {
+        "label": "Email",
+        "placeholder": "name@gmail.com",
+        "hint": "Only to reach you, no newsletters",
+        "suggestion": "Did you mean"
+      },
+      "instagram": {
+        "label": "Instagram username",
+        "placeholder": "yournickname"
+      },
+      "telegram": {
+        "label": "Telegram username",
+        "placeholder": "username"
+      },
+      "country": {
+        "label": "Country",
+        "placeholder": "Select a country"
+      },
+      "tariff": {
+        "label": "Plan"
+      },
+      "textPlaceholder": "A few words"
+    },
+    "errors": {
+      "formChanged": "The form has changed. Please check your answers and send it again.",
+      "fullNameRequired": "Enter your name",
+      "emailRequired": "Enter your email",
+      "emailInvalid": "Check the email address",
+      "instagramRequired": "Enter your Instagram username",
+      "instagramInvalid": "Latin letters, numbers, dots and _ only (max 30)",
+      "telegramInvalid": "Latin letters, numbers and _ only",
+      "countryInvalid": "Choose a country from the list",
+      "choiceRequired": "Choose an option",
+      "textRequired": "Write an answer",
+      "tooLong": "That answer is too long",
+      "consent": "Please confirm you have read the policy",
+      "network": "Couldn't send it. Check your connection and try again.",
+      "rateLimited": "Too many attempts. Wait a little and try again."
+    },
+    "submit": "Sign up",
+    "sending": "Sending",
+    "accepted": {
+      "title": "Answer received",
+      "text": "Thank you, {name}! You're on the list for “{form}”. Anna will message you on Instagram, and your place is secured once you pay.",
+      "back": "Back to the site"
+    },
+    "duplicate": {
+      "title": "Already answered",
+      "text": "Someone with this email or Instagram username has already signed up for “{form}”. There's no need to send it again.",
+      "contact": "Message on Telegram",
+      "back": "Back to the site"
+    },
+    "closed": {
+      "title": "Sign-up is closed",
+      "text": "Sign-up for “{form}” is closed right now.",
+      "back": "Back to the site"
+    },
+    "full": {
+      "title": "No places left",
+      "text": "All places for “{form}” are taken.",
+      "back": "Back to the site"
     }
   }
 }

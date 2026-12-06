@@ -43,6 +43,7 @@ export const Input: FC<TInput> = ({
   hint,
   isComplete = false,
   prefix,
+  isHandle = false,
 }) => {
   const hasError = Boolean(errorMessage);
   // The message stays in the collapsing row while it closes, so the text does
@@ -81,6 +82,9 @@ export const Input: FC<TInput> = ({
     inputMode,
     placeholder: label ? placeholder : undefined,
     type,
+    ...(isHandle
+      ? { autoCapitalize: "none", autoCorrect: "off", spellCheck: false }
+      : {}),
   };
 
   return (

@@ -16,6 +16,7 @@ import { OperationsWorkspace } from "./components/operations-workspace";
 import { OverviewWorkspace } from "./components/overview-workspace";
 import { PurchasesWorkspace } from "./components/purchases-workspace";
 import { SalesWorkspace } from "./components/sales-workspace";
+import { SignupFormsWorkspace } from "./components/signup-forms-workspace";
 import { SystemPulsePanel } from "./components/system-pulse-panel";
 import { useAdminAuth } from "./hooks/use-admin-auth";
 import { useBroadcastAdmin } from "./hooks/use-broadcast-admin";
@@ -31,7 +32,7 @@ import { ADMIN_FEATURE_COPY, ADMIN_FEATURES } from "./lib/admin.constants";
 import type { AdminFeatureId } from "./lib/admin.types";
 import { readAdminDeepLink } from "./lib/admin-deep-link";
 import { WorkspaceGrid, WorkspacePrimary, WorkspaceSecondary } from "./page.styles";
-import { ToastProvider } from "./ui/feedback";
+import { ConfirmDialog, ToastProvider } from "./ui/feedback";
 import { StatusCallout } from "./ui/forms";
 import { PageHeader, Stack } from "./ui/primitives";
 
@@ -46,6 +47,21 @@ export default function AdminPage() {
 function AdminApp() {
   const deepLink = readAdminDeepLink(useSearchParams());
   const [activeId, setActiveId] = useState<AdminFeatureId>(deepLink.view || "overview");
+  // «Формы записи» keeps its own screens (list, editor, answers): choosing it in
+  // the menu again starts it over at the list.
+  const [signupFormsVisit, setSignupFormsVisit] = useState(0);
+  // A form with unsaved edits: leaving it from the menu or the search asks first.
+  const [formUnsaved, setFormUnsaved] = useState(false);
+  const [pendingLeave, setPendingLeave] = useState<(() => void) | null>(null);
+  const leaveFormThen = (next: () => void) => {
+    if (activeId === "signup-forms" && formUnsaved) setPendingLeave(() => next);
+    else next();
+  };
+  const navigate = (id: AdminFeatureId) =>
+    leaveFormThen(() => {
+      if (id === "signup-forms") setSignupFormsVisit((visit) => visit + 1);
+      setActiveId(id);
+    });
   const activeFeature =
     ADMIN_FEATURES.find((feature) => feature.id === activeId) ?? ADMIN_FEATURES[0];
 
@@ -108,10 +124,11 @@ function AdminApp() {
 
   const refreshOverview = () => void overview.load();
 
-  const openPurchase = (query: string) => {
-    setActiveId("purchases");
-    void purchases.searchFor(query);
-  };
+  const openPurchase = (query: string) =>
+    leaveFormThen(() => {
+      setActiveId("purchases");
+      void purchases.searchFor(query);
+    });
 
   const handleGenerateSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -129,7 +146,7 @@ function AdminApp() {
       isRefreshingSession={auth.isRefreshingSession}
       isSessionCheckUnavailable={auth.isSessionCheckUnavailable}
       onLogout={() => auth.logout({ onLoggedOut: inviteLinks.resetForLogout })}
-      onNavigate={setActiveId}
+      onNavigate={navigate}
       onRefreshSession={() => auth.refreshSession({ after: inviteLinks.loadJournal })}
       onSearch={openPurchase}
     >
@@ -139,7 +156,7 @@ function AdminApp() {
         <OverviewWorkspace
           failed={overview.failed}
           isLoading={overview.isLoading}
-          onNavigate={setActiveId}
+          onNavigate={navigate}
           onRefresh={overview.load}
           onUnauthorized={onUnauthorized}
           overview={overview.overview}
@@ -150,6 +167,12 @@ function AdminApp() {
           onProblemsChanged={refreshOverview}
           onUnauthorized={onUnauthorized}
           settings={onlineGroup}
+        />
+      ) : activeFeature.id === "signup-forms" ? (
+        <SignupFormsWorkspace
+          key={signupFormsVisit}
+          onUnauthorized={onUnauthorized}
+          onUnsavedChange={setFormUnsaved}
         />
       ) : activeFeature.id === "inspiration-hub" ? (
         <HubWorkspace
@@ -289,6 +312,21 @@ function AdminApp() {
           ) : null}
         </Stack>
       )}
+
+      <ConfirmDialog
+        confirmLabel="Уйти без сохранения"
+        description="Изменения в форме записи не сохранены."
+        onCancel={() => setPendingLeave(null)}
+        onConfirm={() => {
+          const next = pendingLeave;
+          setPendingLeave(null);
+          setFormUnsaved(false);
+          next?.();
+        }}
+        open={pendingLeave !== null}
+        title="Уйти без сохранения?"
+        tone="danger"
+      />
     </AdminFrame>
   );
 }

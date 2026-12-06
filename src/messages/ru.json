@@ -411,7 +411,9 @@
         "schedule": "Расписание",
         "location": "Место проведения",
         "locationValue": "Варшава, Mikołaja Drygały 5",
-        "button": "Записаться"
+        "button": "Записаться",
+        "closedButton": "Запись закрыта",
+        "fullButton": "Мест нет"
       },
       "fromZero": {
         "title": "Начинающая группа",
@@ -585,6 +587,7 @@
       "selectButton": "Выбрать тариф",
       "priceLabel": "Стоимость",
       "buyButton": "Купить",
+      "signupButton": "Записаться",
       "standard": {
         "title": "Standard",
         "subtitle": "Онлайн-группа",
@@ -1722,6 +1725,85 @@
     },
     "myAccess": {
       "chip": "Black Friday"
+    }
+  },
+  "SignupFormPage": {
+    "cardTitle": "Анкета",
+    "lead": "Запись открыта",
+    "facts": {
+      "closesAt": "Запись до",
+      "seats": "Свободных мест",
+      "seatsValue": "{left} из {total}",
+      "tariff": "Тариф"
+    },
+    "optional": "по желанию",
+    "severalOptions": "можно несколько",
+    "fields": {
+      "fullName": {
+        "label": "Имя и фамилия",
+        "placeholder": "Анна Ковальская"
+      },
+      "email": {
+        "label": "Email",
+        "placeholder": "name@gmail.com",
+        "hint": "Только для связи, рассылок не будет",
+        "suggestion": "Возможно, имелось в виду"
+      },
+      "instagram": {
+        "label": "Ник в Instagram",
+        "placeholder": "yournickname"
+      },
+      "telegram": {
+        "label": "Ник в Telegram",
+        "placeholder": "username"
+      },
+      "country": {
+        "label": "Страна",
+        "placeholder": "Выбери страну"
+      },
+      "tariff": {
+        "label": "Тариф"
+      },
+      "textPlaceholder": "Пара слов"
+    },
+    "errors": {
+      "formChanged": "Анкета изменилась. Проверь ответы и отправь ещё раз.",
+      "fullNameRequired": "Напиши имя",
+      "emailRequired": "Напиши email",
+      "emailInvalid": "Проверь адрес почты",
+      "instagramRequired": "Напиши ник в Instagram",
+      "instagramInvalid": "Только латиница, цифры, точка и _, до 30 символов",
+      "telegramInvalid": "Только латиница, цифры и _",
+      "countryInvalid": "Выбери страну из списка",
+      "choiceRequired": "Выбери вариант",
+      "textRequired": "Напиши ответ",
+      "tooLong": "Слишком длинный ответ",
+      "consent": "Нужно подтвердить ознакомление с политикой",
+      "network": "Не получилось отправить. Проверь соединение и попробуй ещё раз.",
+      "rateLimited": "Слишком много попыток. Подожди немного и попробуй снова."
+    },
+    "submit": "Записаться",
+    "sending": "Отправляем",
+    "accepted": {
+      "title": "Ответ принят",
+      "text": "Спасибо, {name}! Ты в списке на «{form}». Анна напишет тебе в Instagram, а место закрепится после оплаты.",
+      "back": "Вернуться на сайт"
+    },
+    "duplicate": {
+      "title": "Ответ уже есть",
+      "text": "С этой почтой или ником в Instagram на «{form}» уже записались. Второй раз отправлять не нужно.",
+      "contact": "Написать в Telegram",
+      "back": "Вернуться на сайт"
+    },
+    "closed": {
+      "title": "Запись закрыта",
+      "text": "Запись на «{form}» сейчас закрыта.",
+      "back": "Вернуться на сайт"
+    },
+    "full": {
+      "title": "Места закончились",
+      "text": "Все места на «{form}» уже заняты.",
+      "back": "Вернуться на сайт"
     }
   }
 }
