@@ -73,6 +73,14 @@ export const bindingFromValue = (value: string) => {
   return { kind: "none" as const };
 };
 
+/** The language tabs of the texts Anna writes: English is required, the others fall back to it. */
+export type SignupLang = "en" | "pl" | "ru";
+export const SIGNUP_LANG_TABS: Array<{ id: SignupLang; label: string }> = [
+  { id: "en", label: "EN · обязательно" },
+  { id: "ru", label: "RU" },
+  { id: "pl", label: "PL" },
+];
+
 export const formTitle = (form: { titleEn: string; titleRu: string | null }) =>
   form.titleRu || form.titleEn;
 

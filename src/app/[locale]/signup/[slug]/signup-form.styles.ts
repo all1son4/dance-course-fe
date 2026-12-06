@@ -250,6 +250,10 @@ export const ResultBox = styled.div`
     padding: 0;
   }
 
+  @media (max-width: 359px) {
+    gap: 10px;
+  }
+
   @media (prefers-reduced-motion: no-preference) {
     & > * {
       animation: ${rise} 420ms var(--ease-standard, ease) both;

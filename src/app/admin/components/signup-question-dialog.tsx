@@ -3,8 +3,10 @@ import { useEffect, useId, useState } from "react";
 
 import { useSignupApi } from "../hooks/use-signup-api";
 import {
+  SIGNUP_LANG_TABS,
   signupErrorText,
   signupFormEndpoint,
+  type SignupLang,
   type SignupQuestion,
 } from "../lib/signup-forms";
 import { DangerText, OptionRows } from "../styles/signup-forms.styles";
@@ -27,8 +29,7 @@ import {
  * travel with the options, so an edit never re-points old answers.
  */
 
-type Lang = "en" | "pl" | "ru";
-type Texts = Record<Lang, string>;
+type Texts = Record<SignupLang, string>;
 type OptionDraft = { code?: string; key: string; labels: Texts };
 
 type Draft = {
@@ -92,12 +93,6 @@ const kindOf = (draft: Draft) =>
       ? "multi_choice"
       : "single_choice";
 
-const LANG_TABS: Array<{ id: Lang; label: string }> = [
-  { id: "en", label: "EN · обязательно" },
-  { id: "ru", label: "RU" },
-  { id: "pl", label: "PL" },
-];
-
 export const SignupQuestionDialog = ({
   formId,
   onClose,
@@ -117,7 +112,7 @@ export const SignupQuestionDialog = ({
   const { call, done } = useSignupApi(onUnauthorized);
   const ids = useId();
   const [draft, setDraft] = useState<Draft>(() => draftOf(question));
-  const [lang, setLang] = useState<Lang>("en");
+  const [lang, setLang] = useState<SignupLang>("en");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -195,164 +190,168 @@ export const SignupQuestionDialog = ({
   ].filter(Boolean);
   const note = notes.length ? ` (${notes.join(", ")})` : "";
 
+  // The confirmation is a sibling, not a child: Escape in it must not reach the
+  // sheet's own cancel and close the question as well.
   return (
-    <SheetDialog
-      open={open}
-      onClose={onClose}
-      title={question ? "Вопрос" : "Новый вопрос"}
-      footer={
-        <AdminButton variant="primary" loading={busy} onClick={() => void save()}>
-          Сохранить
-        </AdminButton>
-      }
-    >
-      <Stack $gap={16}>
-        <SegmentedTabs
-          items={LANG_TABS}
-          label="Язык текста"
-          onChange={setLang}
-          value={lang}
-        />
-        <Field
-          htmlFor={`${ids}-label`}
-          label="Текст вопроса"
-          hint={
-            lang === "en"
-              ? undefined
-              : "Пусто — на этом языке покажется английский текст."
-          }
-        >
-          <Input
-            id={`${ids}-label`}
-            value={draft.label[lang]}
-            maxLength={300}
-            onChange={(event) =>
-              update({ label: { ...draft.label, [lang]: event.target.value } })
-            }
+    <>
+      <SheetDialog
+        open={open}
+        onClose={onClose}
+        title={question ? "Вопрос" : "Новый вопрос"}
+        footer={
+          <AdminButton variant="primary" loading={busy} onClick={() => void save()}>
+            Сохранить
+          </AdminButton>
+        }
+      >
+        <Stack $gap={16}>
+          <SegmentedTabs
+            items={SIGNUP_LANG_TABS}
+            label="Язык текста"
+            onChange={setLang}
+            value={lang}
           />
-        </Field>
-
-        <Field label="Как отвечают">
-          <SegmentedChoice
-            label="Как отвечают"
-            name={`${ids}-answer`}
-            onChange={(answer) => update({ answer })}
-            options={[
-              { label: "Текстом", value: "text" },
-              { label: "Выбором", value: "choice" },
-            ]}
-            value={draft.answer}
-          />
-        </Field>
-
-        {draft.answer === "text" ? (
           <Field
-            label="Сколько текста ждём"
+            htmlFor={`${ids}-label`}
+            label="Текст вопроса"
             hint={
-              draft.size === "short"
-                ? "Одна строка: город, пара слов. До 200 знаков."
-                : "Большое поле, растёт вместе с текстом. До 1000 знаков."
+              lang === "en"
+                ? undefined
+                : "Пусто — на этом языке покажется английский текст."
             }
           >
-            <SegmentedChoice
-              label="Сколько текста ждём"
-              name={`${ids}-size`}
-              onChange={(size) => update({ size })}
-              options={[
-                { label: "Немного — одна строка", value: "short" },
-                { label: "Много — большое поле", value: "long" },
-              ]}
-              value={draft.size}
+            <Input
+              id={`${ids}-label`}
+              value={draft.label[lang]}
+              maxLength={300}
+              onChange={(event) =>
+                update({ label: { ...draft.label, [lang]: event.target.value } })
+              }
             />
           </Field>
-        ) : (
-          <>
-            <Field label="Сколько можно выбрать">
+
+          <Field label="Как отвечают">
+            <SegmentedChoice
+              label="Как отвечают"
+              name={`${ids}-answer`}
+              onChange={(answer) => update({ answer })}
+              options={[
+                { label: "Текстом", value: "text" },
+                { label: "Выбором", value: "choice" },
+              ]}
+              value={draft.answer}
+            />
+          </Field>
+
+          {draft.answer === "text" ? (
+            <Field
+              label="Сколько текста ждём"
+              hint={
+                draft.size === "short"
+                  ? "Одна строка: город, пара слов. До 200 знаков."
+                  : "Большое поле, растёт вместе с текстом. До 1000 знаков."
+              }
+            >
               <SegmentedChoice
-                label="Сколько можно выбрать"
-                name={`${ids}-count`}
-                onChange={(count) => update({ count })}
+                label="Сколько текста ждём"
+                name={`${ids}-size`}
+                onChange={(size) => update({ size })}
                 options={[
-                  { label: "Один вариант", value: "one" },
-                  { label: "Несколько", value: "many" },
+                  { label: "Немного — одна строка", value: "short" },
+                  { label: "Много — большое поле", value: "long" },
                 ]}
-                value={draft.count}
+                value={draft.size}
               />
             </Field>
-            <Field
-              label="Варианты"
-              hint="Переводы вариантов — во вкладках RU и PL. В ответах варианты видны по-русски, даже если человек выбирал по-польски."
+          ) : (
+            <>
+              <Field label="Сколько можно выбрать">
+                <SegmentedChoice
+                  label="Сколько можно выбрать"
+                  name={`${ids}-count`}
+                  onChange={(count) => update({ count })}
+                  options={[
+                    { label: "Один вариант", value: "one" },
+                    { label: "Несколько", value: "many" },
+                  ]}
+                  value={draft.count}
+                />
+              </Field>
+              <Field
+                label="Варианты"
+                hint="Переводы вариантов — во вкладках RU и PL. В ответах варианты видны по-русски, даже если человек выбирал по-польски."
+              >
+                <OptionRows>
+                  {draft.options.map((option, index) => (
+                    <div key={option.key}>
+                      <Input
+                        aria-label={`Вариант ${index + 1}`}
+                        value={option.labels[lang]}
+                        placeholder={lang === "en" ? "" : option.labels.en}
+                        maxLength={120}
+                        onChange={(event) => setOption(option.key, event.target.value)}
+                      />
+                      <IconButton
+                        type="button"
+                        aria-label={`Убрать вариант ${index + 1}`}
+                        disabled={draft.options.length <= 1}
+                        onClick={() =>
+                          update({
+                            options: draft.options.filter(
+                              (candidate) => candidate.key !== option.key,
+                            ),
+                          })
+                        }
+                      >
+                        <X aria-hidden />
+                      </IconButton>
+                    </div>
+                  ))}
+                  <AdminButton
+                    size="sm"
+                    icon={<Plus aria-hidden />}
+                    disabled={draft.options.length >= 30}
+                    onClick={() => update({ options: [...draft.options, newOption()] })}
+                    style={{ justifySelf: "start" }}
+                  >
+                    Вариант
+                  </AdminButton>
+                </OptionRows>
+              </Field>
+            </>
+          )}
+
+          <Row $justify="space-between" $wrap={false}>
+            <span style={{ fontWeight: 600 }}>Обязательный вопрос</span>
+            <Switch
+              checked={draft.isRequired}
+              label="Обязательный вопрос"
+              onChange={(isRequired) => update({ isRequired })}
+            />
+          </Row>
+
+          <Callout tone="neutral" title="В анкете">
+            {shownLabel}
+            {note}
+          </Callout>
+
+          <FieldNote>
+            Если на вопрос уже отвечали, прежние ответы сохранят старую формулировку.
+          </FieldNote>
+
+          {error ? <Callout tone="danger">{error}</Callout> : null}
+
+          {question ? (
+            <DangerText
+              type="button"
+              disabled={busy}
+              onClick={() => setConfirmDelete(true)}
             >
-              <OptionRows>
-                {draft.options.map((option, index) => (
-                  <div key={option.key}>
-                    <Input
-                      aria-label={`Вариант ${index + 1}`}
-                      value={option.labels[lang]}
-                      placeholder={lang === "en" ? "" : option.labels.en}
-                      maxLength={120}
-                      onChange={(event) => setOption(option.key, event.target.value)}
-                    />
-                    <IconButton
-                      type="button"
-                      aria-label={`Убрать вариант ${index + 1}`}
-                      disabled={draft.options.length <= 1}
-                      onClick={() =>
-                        update({
-                          options: draft.options.filter(
-                            (candidate) => candidate.key !== option.key,
-                          ),
-                        })
-                      }
-                    >
-                      <X aria-hidden />
-                    </IconButton>
-                  </div>
-                ))}
-                <AdminButton
-                  size="sm"
-                  icon={<Plus aria-hidden />}
-                  disabled={draft.options.length >= 30}
-                  onClick={() => update({ options: [...draft.options, newOption()] })}
-                  style={{ justifySelf: "start" }}
-                >
-                  Вариант
-                </AdminButton>
-              </OptionRows>
-            </Field>
-          </>
-        )}
-
-        <Row $justify="space-between" $wrap={false}>
-          <span style={{ fontWeight: 600 }}>Обязательный вопрос</span>
-          <Switch
-            checked={draft.isRequired}
-            label="Обязательный вопрос"
-            onChange={(isRequired) => update({ isRequired })}
-          />
-        </Row>
-
-        <Callout tone="neutral" title="В анкете">
-          {shownLabel}
-          {note}
-        </Callout>
-
-        <FieldNote>
-          Если на вопрос уже отвечали, прежние ответы сохранят старую формулировку.
-        </FieldNote>
-
-        {error ? <Callout tone="danger">{error}</Callout> : null}
-
-        {question ? (
-          <DangerText
-            type="button"
-            disabled={busy}
-            onClick={() => setConfirmDelete(true)}
-          >
-            Удалить вопрос
-          </DangerText>
-        ) : null}
-      </Stack>
+              Удалить вопрос
+            </DangerText>
+          ) : null}
+        </Stack>
+      </SheetDialog>
 
       <ConfirmDialog
         busy={busy}
@@ -364,6 +363,6 @@ export const SignupQuestionDialog = ({
         title="Удалить вопрос?"
         tone="danger"
       />
-    </SheetDialog>
+    </>
   );
 };

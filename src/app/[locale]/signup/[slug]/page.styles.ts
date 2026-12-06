@@ -62,10 +62,12 @@ export const HeroColumn = styled.div<{ $hasPhoto: boolean }>`
     ${({ $hasPhoto }) =>
       $hasPhoto
         ? css`
-            height: calc(
-              100svh - ${DESKTOP_TOP} - var(--ribbon-space) - ${DESKTOP_BOTTOM_AIR}
+            /* At least the screen; a long description makes it taller rather
+               than spilling over the footer. */
+            min-height: max(
+              520px,
+              calc(100svh - ${DESKTOP_TOP} - var(--ribbon-space) - ${DESKTOP_BOTTOM_AIR})
             );
-            min-height: 520px;
           `
         : ""}
   }

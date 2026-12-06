@@ -144,7 +144,11 @@ test("[BEH-ENTRY-02] Online Group entry follows the authoritative sales switch a
       const response = await page.goto(signupHrefs[0]);
 
       expect(response?.status()).toBe(200);
-      await expect(page.getByRole("heading", { name: "Sign-up form" })).toBeVisible();
+      // The plan cards are cached for 30 seconds: a round closed meanwhile shows
+      // «Sign-up is closed» instead of the questionnaire.
+      await expect(
+        page.getByRole("heading", { name: /^(Sign-up form|Sign-up is closed)$/u }),
+      ).toBeVisible();
     }
     return;
   }

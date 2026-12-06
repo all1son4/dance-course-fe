@@ -66,12 +66,15 @@ import { BindingSelect, useOpenRound } from "./signup-forms-shared";
 type View =
   | { kind: "list" }
   | { kind: "editor"; formId: string }
-  | { kind: "answers"; formId: string };
+  | { kind: "answers"; formId: string; from: "editor" | "list" };
 
 export const SignupFormsWorkspace = ({
   onUnauthorized,
+  onUnsavedChange,
 }: {
   onUnauthorized: () => void;
+  /** The editor has unsaved edits: the page asks before the menu leaves them. */
+  onUnsavedChange: (unsaved: boolean) => void;
 }) => {
   const [view, setView] = useState<View>({ kind: "list" });
   const go = useCallback((next: View) => {
@@ -83,9 +86,10 @@ export const SignupFormsWorkspace = ({
     return (
       <SignupFormEditor
         formId={view.formId}
-        onAnswers={() => go({ formId: view.formId, kind: "answers" })}
+        onAnswers={() => go({ formId: view.formId, from: "editor", kind: "answers" })}
         onBack={() => go({ kind: "list" })}
         onDeleted={() => go({ kind: "list" })}
+        onDirtyChange={onUnsavedChange}
         onUnauthorized={onUnauthorized}
       />
     );
@@ -93,15 +97,22 @@ export const SignupFormsWorkspace = ({
   if (view.kind === "answers") {
     return (
       <SignupAnswersView
+        backTo={view.from}
         formId={view.formId}
-        onBack={() => go({ formId: view.formId, kind: "editor" })}
+        onBack={() =>
+          go(
+            view.from === "list"
+              ? { kind: "list" }
+              : { formId: view.formId, kind: "editor" },
+          )
+        }
         onUnauthorized={onUnauthorized}
       />
     );
   }
   return (
     <SignupFormsList
-      onAnswers={(formId) => go({ formId, kind: "answers" })}
+      onAnswers={(formId) => go({ formId, from: "list", kind: "answers" })}
       onEdit={(formId) => go({ formId, kind: "editor" })}
       onUnauthorized={onUnauthorized}
     />
@@ -227,6 +238,7 @@ const NewFormDialog = ({
 }) => {
   const { call, done } = useSignupApi(onUnauthorized);
   const ids = useId();
+  const host = useSiteHost();
   const [title, setTitle] = useState("");
   const [slug, setSlug] = useState("");
   const [slugTouched, setSlugTouched] = useState(false);
@@ -301,7 +313,7 @@ const NewFormDialog = ({
         hint="Латиница, цифры и дефис. После первого ответа адрес не меняется."
       >
         <SlugField>
-          <span>annastrok.com/signup/</span>
+          <span>{host || "annastrok.com"}/signup/</span>
           <Input
             id={`${ids}-slug`}
             value={slug}
