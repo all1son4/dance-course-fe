@@ -30,9 +30,12 @@ import {
   phaseTone,
   QUESTION_KIND_LABELS,
   seatsText,
+  SIGNUP_LANG_TABS,
   type SignupBindingChoices,
+  signupErrorText,
   signupFormEndpoint,
   type SignupFormFull,
+  type SignupLang,
   type SignupMark,
   type SignupQuestion,
 } from "../lib/signup-forms";
@@ -70,6 +73,7 @@ import {
   IconButton,
   Meta,
   Panel,
+  Row,
   SegmentedTabs,
   Skeleton,
   Stack,
@@ -84,8 +88,6 @@ import { SignupQuestionDialog } from "./signup-question-dialog";
  * «Сохранить»; questions, marks and the round's open/close act at once. A round
  * action with unsaved edits saves them first, so what opens is what Anna sees.
  */
-
-type Lang = "en" | "pl" | "ru";
 
 type Draft = {
   asksCountry: boolean;
@@ -123,12 +125,6 @@ const draftOf = (form: SignupFormFull): Draft => ({
   untilDate: Boolean(form.round?.closesAt),
 });
 
-const LANG_TABS: Array<{ id: Lang; label: string }> = [
-  { id: "en", label: "EN · обязательно" },
-  { id: "ru", label: "RU" },
-  { id: "pl", label: "PL" },
-];
-
 const TEXT_KEYS = {
   en: { description: "descriptionEn", title: "titleEn" },
   pl: { description: "descriptionPl", title: "titlePl" },
@@ -159,12 +155,15 @@ export const SignupFormEditor = ({
   onAnswers,
   onBack,
   onDeleted,
+  onDirtyChange,
   onUnauthorized,
 }: {
   formId: string;
   onAnswers: () => void;
   onBack: () => void;
   onDeleted: () => void;
+  /** Tells the page there are unsaved edits, so the menu asks before leaving. */
+  onDirtyChange: (dirty: boolean) => void;
   onUnauthorized: () => void;
 }) => {
   const { call, done, fail } = useSignupApi(onUnauthorized);
@@ -173,9 +172,11 @@ export const SignupFormEditor = ({
   const [data, setData] = useState<Loaded | null>(null);
   const [failed, setFailed] = useState(false);
   const [draft, setDraft] = useState<Draft | null>(null);
-  const [lang, setLang] = useState<Lang>("en");
+  const [lang, setLang] = useState<SignupLang>("en");
   const [saving, setSaving] = useState(false);
   const [acting, setActing] = useState(false);
+  /** The round button that is waiting, through its save-first step as well. */
+  const [roundAction, setRoundAction] = useState<"close" | "open" | null>(null);
   const [question, setQuestion] = useState<{
     open: boolean;
     value: SignupQuestion | null;
@@ -187,21 +188,30 @@ export const SignupFormEditor = ({
   const [addingMark, setAddingMark] = useState(false);
   const [removingMark, setRemovingMark] = useState<SignupMark | null>(null);
   const [nextRound, setNextRound] = useState<string | null>(null);
+  const [nextRoundError, setNextRoundError] = useState("");
   const [deleting, setDeleting] = useState(false);
   const [leaving, setLeaving] = useState<(() => void) | null>(null);
 
-  const load = useCallback(async () => {
-    const result = await call<Partial<Loaded>>(signupFormEndpoint(formId));
-    if (result.unauthorized) return;
-    if (!result.ok || !result.data.form || !result.data.bindings) {
-      setFailed(true);
-      return;
-    }
-    const loaded = result.data as Loaded;
-    setFailed(false);
-    setData(loaded);
-    setDraft(draftOf(loaded.form));
-  }, [call, formId]);
+  /**
+   * Reads the form again. After a question or a mark, which save on their own,
+   * the texts being edited stay as they are: only a save or a round action
+   * brings the draft back to what is stored.
+   */
+  const load = useCallback(
+    async ({ keepDraft = false }: { keepDraft?: boolean } = {}) => {
+      const result = await call<Partial<Loaded>>(signupFormEndpoint(formId));
+      if (result.unauthorized) return;
+      if (!result.ok || !result.data.form || !result.data.bindings) {
+        setFailed(true);
+        return;
+      }
+      const loaded = result.data as Loaded;
+      setFailed(false);
+      setData(loaded);
+      setDraft((current) => (keepDraft && current ? current : draftOf(loaded.form)));
+    },
+    [call, formId],
+  );
 
   useEffect(() => {
     void load();
@@ -215,6 +225,17 @@ export const SignupFormEditor = ({
       Boolean(form && draft && JSON.stringify(draftOf(form)) !== JSON.stringify(draft)),
     [draft, form],
   );
+
+  useEffect(() => {
+    onDirtyChange(dirty);
+    if (!dirty) return;
+    // Closing or reloading the tab with unsaved edits asks first.
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty, onDirtyChange]);
+
+  useEffect(() => () => onDirtyChange(false), [onDirtyChange]);
 
   if (failed) {
     return (
@@ -244,16 +265,15 @@ export const SignupFormEditor = ({
     setDraft((current) => (current ? { ...current, ...patch } : current));
   const leave = (next: () => void) => (dirty ? setLeaving(() => next) : next());
 
-  const save = async () => {
+  /** Saves the draft; the error code comes back for the caller to show. */
+  const persist = async (): Promise<string | null> => {
     const closesAt = draft.untilDate ? parseWarsawDateTimeInput(draft.closesAt) : null;
     if (draft.untilDate && !closesAt) {
-      fail("closes_at_invalid", "Укажи дату и время закрытия.");
-      return false;
+      return draft.closesAt ? "closes_at_invalid" : "closes_at_required";
     }
     const seatLimit = draft.limited ? Number(draft.seatLimit) : null;
     if (seatLimit !== null && (!Number.isInteger(seatLimit) || seatLimit < 1)) {
-      fail("seat_limit_invalid");
-      return false;
+      return "seat_limit_invalid";
     }
     setSaving(true);
     const result = await call(signupFormEndpoint(formId), {
@@ -273,39 +293,54 @@ export const SignupFormEditor = ({
       method: "PATCH",
     });
     setSaving(false);
-    if (result.unauthorized) return false;
-    if (!result.ok) {
-      fail(result.errorCode);
-      return false;
-    }
+    if (result.unauthorized) return "unauthorized";
+    if (!result.ok) return result.errorCode;
     done("Сохранено");
     await load();
-    return true;
+    return null;
+  };
+
+  const save = async () => {
+    const error = await persist();
+    if (error && error !== "unauthorized") fail(error);
+    return error === null;
   };
 
   /** Round actions apply to the saved form: unsaved edits are saved first. */
   const savedFirst = async () => (dirty ? save() : true);
 
   const close = async () => {
-    if (!(await savedFirst())) return;
-    setActing(true);
-    const result = await call(signupFormEndpoint(formId), {
-      body: { action: "close" },
-      method: "POST",
-    });
-    setActing(false);
-    if (result.unauthorized) return;
-    if (!result.ok) {
-      fail(result.errorCode);
-      return;
+    setRoundAction("close");
+    if (await savedFirst()) {
+      const result = await call(signupFormEndpoint(formId), {
+        body: { action: "close" },
+        method: "POST",
+      });
+      if (result.ok) {
+        done("Запись закрыта");
+        await load();
+      } else if (!result.unauthorized) {
+        fail(result.errorCode);
+      }
     }
-    done("Запись закрыта");
-    await load();
+    setRoundAction(null);
   };
 
+  const openRound = async () => {
+    setRoundAction("open");
+    if (await savedFirst()) await opener.open();
+    setRoundAction(null);
+  };
+
+  /** Errors stay inside the dialog: a toast would sit under its backdrop. */
   const startNextRound = async () => {
     if (nextRound === null) return;
-    if (!(await savedFirst())) return;
+    setNextRoundError("");
+    const saveError = dirty ? await persist() : null;
+    if (saveError) {
+      if (saveError !== "unauthorized") setNextRoundError(signupErrorText(saveError));
+      return;
+    }
     setActing(true);
     const result = await call(signupFormEndpoint(formId), {
       body: { action: "next-round", label: nextRound },
@@ -314,7 +349,7 @@ export const SignupFormEditor = ({
     setActing(false);
     if (result.unauthorized) return;
     if (!result.ok) {
-      fail(result.errorCode);
+      setNextRoundError(signupErrorText(result.errorCode));
       return;
     }
     setNextRound(null);
@@ -323,7 +358,7 @@ export const SignupFormEditor = ({
   };
 
   const addMark = async () => {
-    if (!markLabel.trim()) return;
+    if (!markLabel.trim() || addingMark) return;
     setAddingMark(true);
     const result = await call(signupFormEndpoint(formId, "marks"), {
       body: { label: markLabel },
@@ -336,7 +371,7 @@ export const SignupFormEditor = ({
       return;
     }
     setMarkLabel("");
-    await load();
+    await load({ keepDraft: true });
   };
 
   const removeMark = async () => {
@@ -350,7 +385,7 @@ export const SignupFormEditor = ({
     if (!result.ok) fail(result.errorCode);
     else done(`Отметка «${removingMark.label}» убрана`);
     setRemovingMark(null);
-    await load();
+    await load({ keepDraft: true });
   };
 
   const deleteForm = async () => {
@@ -367,7 +402,8 @@ export const SignupFormEditor = ({
     onDeleted();
   };
 
-  const publicUrl = `https://${host || "annastrok.com"}/signup/${form.slug}`;
+  const siteHost = host || "annastrok.com";
+  const publicUrl = `https://${siteHost}/signup/${form.slug}`;
   const textKeys = TEXT_KEYS[lang];
 
   return (
@@ -382,7 +418,7 @@ export const SignupFormEditor = ({
           <h1>{formTitle(form)}</h1>
           <Badge $tone={phaseTone(form.phase)}>{phaseLabel(form.phase, round)}</Badge>
         </div>
-        <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+        <Row>
           {form.publishedAt ? (
             <ToneButton
               $tone="accent"
@@ -401,7 +437,7 @@ export const SignupFormEditor = ({
           >
             Сохранить
           </AdminButton>
-        </div>
+        </Row>
       </EditorHeader>
 
       <EditorGrid>
@@ -410,7 +446,7 @@ export const SignupFormEditor = ({
             title="Тексты"
             actions={
               <SegmentedTabs
-                items={LANG_TABS}
+                items={SIGNUP_LANG_TABS}
                 label="Язык текстов"
                 onChange={setLang}
                 value={lang}
@@ -458,7 +494,7 @@ export const SignupFormEditor = ({
                 }
               >
                 <SlugField>
-                  <span>annastrok.com/signup/</span>
+                  <span>{siteHost}/signup/</span>
                   <Input
                     id={`${ids}-slug`}
                     value={draft.slug}
@@ -725,12 +761,12 @@ export const SignupFormEditor = ({
                 </Callout>
               ) : null}
               {form.publishedAt ? <CopyField label="Ссылка" value={publicUrl} /> : null}
-              <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+              <Row>
                 {taking ? (
                   <ToneButton
                     $tone="warning"
                     icon={<Lock aria-hidden />}
-                    loading={acting}
+                    loading={roundAction === "close"}
                     onClick={() => void close()}
                   >
                     Закрыть запись
@@ -739,10 +775,8 @@ export const SignupFormEditor = ({
                   <ToneButton
                     $tone="success"
                     icon={<LockOpen aria-hidden />}
-                    loading={opener.busy || saving}
-                    onClick={async () => {
-                      if (await savedFirst()) await opener.open();
-                    }}
+                    loading={roundAction === "open" || opener.busy}
+                    onClick={() => void openRound()}
                   >
                     Открыть запись
                   </ToneButton>
@@ -753,12 +787,14 @@ export const SignupFormEditor = ({
                 >
                   Предпросмотр
                 </AdminButton>
-              </div>
-              {dirty ? (
-                <FieldNote>
-                  Есть несохранённые изменения: кнопка записи сначала сохранит их.
-                </FieldNote>
-              ) : null}
+              </Row>
+              {/* Its place is kept, so the panel does not jump on the first keystroke. */}
+              <FieldNote
+                aria-hidden={!dirty}
+                style={{ visibility: dirty ? "visible" : "hidden" }}
+              >
+                Есть несохранённые изменения: кнопка записи сначала сохранит их.
+              </FieldNote>
             </Stack>
           </Panel>
 
@@ -776,7 +812,10 @@ export const SignupFormEditor = ({
                 <ToneButton
                   $tone="info"
                   icon={<RotateCw aria-hidden />}
-                  onClick={() => setNextRound(form.nextRoundLabel)}
+                  onClick={() => {
+                    setNextRoundError("");
+                    setNextRound(form.nextRoundLabel);
+                  }}
                   style={{ justifySelf: "start" }}
                 >
                   Начать набор «{form.nextRoundLabel}»…
@@ -800,7 +839,7 @@ export const SignupFormEditor = ({
         onClose={() => setQuestion({ open: false, value: question.value })}
         onSaved={() => {
           setQuestion({ open: false, value: null });
-          void load();
+          void load({ keepDraft: true });
         }}
         onUnauthorized={onUnauthorized}
       />
@@ -808,7 +847,7 @@ export const SignupFormEditor = ({
       {opener.dialog}
 
       <ConfirmDialog
-        busy={acting}
+        busy={acting || saving}
         confirmDisabled={!nextRound?.trim()}
         confirmLabel="Начать набор"
         description={
@@ -829,6 +868,7 @@ export const SignupFormEditor = ({
             onChange={(event) => setNextRound(event.target.value)}
           />
         </Field>
+        {nextRoundError ? <Callout tone="danger">{nextRoundError}</Callout> : null}
       </ConfirmDialog>
 
       <ConfirmDialog

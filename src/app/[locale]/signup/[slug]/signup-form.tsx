@@ -1,11 +1,15 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import {
   type ChangeEvent,
+  type ComponentProps,
   type FormEvent,
+  type KeyboardEvent,
   type ReactNode,
   type RefObject,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
 } from "react";
@@ -73,6 +77,7 @@ export type SignupFormCopy = {
     | "countryInvalid"
     | "emailInvalid"
     | "emailRequired"
+    | "formChanged"
     | "fullNameRequired"
     | "instagramInvalid"
     | "instagramRequired"
@@ -190,6 +195,53 @@ export const SignupClosedCard = ({
   </FormCard>
 );
 
+/** A large field that fits its text, a draft brought back after a reload included. */
+const GrowingTextArea = (props: ComponentProps<typeof TextAreaField>) => {
+  const ref = useRef<HTMLTextAreaElement>(null);
+  useLayoutEffect(() => {
+    const element = ref.current;
+    if (!element) return;
+    element.style.height = "auto";
+    element.style.height = `${element.scrollHeight + 2}px`;
+  }, [props.value]);
+  return <TextAreaField ref={ref} {...props} />;
+};
+
+/** Option codes the question still has: a draft may carry one since removed. */
+const knownCodes = (question: SignupQuestionView, codes: string[]) =>
+  codes.filter((code) => question.options.some((option) => option.code === code));
+
+/*
+ * Enter walks to the next field, as in the checkout: a phone's «Далее» must not
+ * send the whole form and paint every empty field red. A choice question is one
+ * stop, its first option; from the last field Enter sends the form.
+ */
+const moveToNextField = (event: KeyboardEvent<HTMLFormElement>) => {
+  const target = event.target;
+  if (
+    event.key !== "Enter" ||
+    event.nativeEvent.isComposing ||
+    !(target instanceof HTMLInputElement) ||
+    target.type === "checkbox" ||
+    target.type === "radio"
+  ) {
+    return;
+  }
+  const stops = [
+    ...event.currentTarget.querySelectorAll<HTMLElement>("input, select, textarea"),
+  ].filter((element) => {
+    if (element.tabIndex < 0) return false;
+    if (!(element instanceof HTMLInputElement)) return true;
+    if (element.type !== "checkbox" && element.type !== "radio") return true;
+    const group = element.closest('[role="group"], [role="radiogroup"]');
+    return group?.querySelector("input") === element;
+  });
+  const next = stops[stops.indexOf(target) + 1];
+  if (!next) return;
+  event.preventDefault();
+  next.focus();
+};
+
 const ErrorLine = ({ id, message }: { id: string; message: string }) => {
   const [shown, setShown] = useState(message);
   if (message && shown !== message) setShown(message);
@@ -276,6 +328,7 @@ export default function SignupForm({
   /** Shown as a question only when the link did not bring the tariff. */
   tariffs: Array<{ id: string; label: string }>;
 }) {
+  const router = useRouter();
   const [values, setValues] = useState<Values>(() => emptyValues(presetOfferId));
   const [consent, setConsent] = useState(false);
   const [touched, setTouched] = useState<Record<string, boolean>>({});
@@ -303,9 +356,15 @@ export default function SignupForm({
       const saved = sessionStorage.getItem(draftKey);
       if (saved) {
         const draft = JSON.parse(saved) as { key?: string; values?: Partial<Values> };
+        const answers = { ...draft.values?.answers };
+        for (const question of rules.questions) {
+          const value = answers[question.id];
+          if (Array.isArray(value)) answers[question.id] = knownCodes(question, value);
+        }
         setValues((current) => ({
           ...current,
           ...draft.values,
+          answers,
           offerId: presetOfferId ?? draft.values?.offerId ?? current.offerId,
         }));
         submissionKey.current = draft.key ?? null;
@@ -313,6 +372,8 @@ export default function SignupForm({
     } catch {
       // Storage can be blocked; the form simply starts empty.
     }
+    // Only on arrival: a refresh that brings new questions keeps what is typed.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [draftKey, presetOfferId, previewNote, productCode, slug]);
 
   useEffect(() => {
@@ -420,7 +481,7 @@ export default function SignupForm({
       return;
     }
     const chosen = Array.isArray(values.answers[question.id])
-      ? (values.answers[question.id] as string[])
+      ? knownCodes(question, values.answers[question.id] as string[])
       : [];
     setAnswer(
       question.id,
@@ -438,8 +499,15 @@ export default function SignupForm({
     if (!first) return;
     window.setTimeout(() => {
       const element = document.getElementById(`signup-${first}`);
+      // A choice question is a block: its chosen or first option takes the focus.
+      const target =
+        element && !element.matches("input, select, textarea")
+          ? (element.querySelector<HTMLElement>("input:checked") ??
+            element.querySelector<HTMLElement>("input") ??
+            element)
+          : element;
       element?.scrollIntoView({ behavior: "smooth", block: "center" });
-      element?.focus({ preventScroll: true });
+      target?.focus({ preventScroll: true });
     }, 30);
   };
 
@@ -475,8 +543,12 @@ export default function SignupForm({
       const body = (await response.json().catch(() => ({}))) as { status?: string };
       if (response.ok && (body.status === "accepted" || body.status === "duplicate")) {
         result = body.status;
-      } else if (response.status === 409) {
+      } else if (response.status === 404 || response.status === 409) {
+        // Closed, unpublished or gone since the page opened: the person sees that
+        // sign-up is closed. A closed round also refreshes the page around the
+        // card, so the plate no longer says it is open.
         result = "closed";
+        if (response.status === 409) router.refresh();
       } else if (response.status === 422) {
         result = "invalid";
       } else if (response.status === 429) {
@@ -501,7 +573,14 @@ export default function SignupForm({
     setStatus("idle");
     if (result === "invalid") {
       setSubmitted(true);
-      focusFirstError();
+      // The server's rules differ from the ones on the page only when Anna
+      // changed the form meanwhile: the page reloads them and says so.
+      if (validation.ok && consent) {
+        setSubmitError(copy.errors.formChanged);
+        router.refresh();
+      } else {
+        focusFirstError();
+      }
     }
   };
 
@@ -527,9 +606,10 @@ export default function SignupForm({
             {isAccepted ? copy.accepted.title : copy.duplicate.title}
           </ResultTitle>
           <ResultText>
+            {/* Replacer functions: a «$» in a name is not a pattern. */}
             {(isAccepted ? copy.accepted.text : copy.duplicate.text)
-              .replace("{name}", firstName)
-              .replace("{form}", formTitle)}
+              .replace("{name}", () => firstName)
+              .replace("{form}", () => formTitle)}
           </ResultText>
           <ResultActions>
             {isAccepted ? null : (
@@ -655,7 +735,7 @@ export default function SignupForm({
         <GroupLabel as="label" htmlFor={`signup-${question.id}`}>
           {groupLabel(question.label, [mark])}
         </GroupLabel>
-        <TextAreaField
+        <GrowingTextArea
           id={`signup-${question.id}`}
           name={`signup-${question.id}`}
           rows={4}
@@ -664,12 +744,7 @@ export default function SignupForm({
           value={value}
           aria-invalid={message ? true : undefined}
           aria-describedby={message ? `signup-${question.id}-error` : undefined}
-          onChange={(event) => {
-            const element = event.target;
-            element.style.height = "auto";
-            element.style.height = `${element.scrollHeight + 2}px`;
-            setAnswer(question.id, element.value);
-          }}
+          onChange={(event) => setAnswer(question.id, event.target.value)}
           onBlur={blur(question.id)}
           $hasError={Boolean(message)}
           $variant="primary"
@@ -688,7 +763,12 @@ export default function SignupForm({
     <FormCard>
       <FormCardTitle>{copy.cardTitle}</FormCardTitle>
       {previewNote ? <PreviewNote>{previewNote}</PreviewNote> : null}
-      <FormFields noValidate onSubmit={onSubmit}>
+      <FormFields
+        method="post"
+        noValidate
+        onKeyDown={moveToNextField}
+        onSubmit={onSubmit}
+      >
         {asksTariff
           ? renderChoices(
               "offerId",
@@ -750,8 +830,9 @@ export default function SignupForm({
             label={copy.fields.instagram.label}
             placeholder={copy.fields.instagram.placeholder}
             prefix="@"
-            value={values.instagram}
+            value={values.instagram.replace(/^@+/u, "")}
             autoComplete="off"
+            isHandle
             enterKeyHint="next"
             errorMessage={fieldMessage("instagram")}
             isComplete={isComplete("instagram")}
@@ -767,6 +848,7 @@ export default function SignupForm({
               prefix="@"
               value={values.telegram.replace(/^@+/u, "")}
               autoComplete="off"
+              isHandle
               enterKeyHint="next"
               errorMessage={fieldMessage("telegram")}
               isComplete={isComplete("telegram")}

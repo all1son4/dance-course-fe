@@ -9,6 +9,7 @@ import { SELLABLE_PRODUCTS_LIST } from "@/constants/sellable-products";
 import { readSignupFormPage } from "@/db/signup-forms";
 import { getLocalizedSellableProductOfferLabel } from "@/lib/sellable-products-localization";
 import { buildPageMetadata } from "@/lib/seo";
+import { formatSignupClosesAt } from "@/lib/signup-forms/closing-date";
 import { buildSignupFormRules, getSignupTariffs } from "@/lib/signup-forms/form-rules";
 import { pickLocalizedText, resolveSignupLocale } from "@/lib/signup-forms/form-state";
 import { isSignupPreviewTokenValid } from "@/lib/signup-forms/preview-token";
@@ -170,6 +171,7 @@ export default async function SignupPage({ params, searchParams }: SignupPagePro
       countryInvalid: t("errors.countryInvalid"),
       emailInvalid: t("errors.emailInvalid"),
       emailRequired: t("errors.emailRequired"),
+      formChanged: t("errors.formChanged"),
       fullNameRequired: t("errors.fullNameRequired"),
       instagramInvalid: t("errors.instagramInvalid"),
       instagramRequired: t("errors.instagramRequired"),
@@ -211,12 +213,6 @@ export default async function SignupPage({ params, searchParams }: SignupPagePro
     submit: t("submit"),
   };
 
-  const dateFormat = new Intl.DateTimeFormat(locale, {
-    day: "numeric",
-    month: "long",
-    timeZone: "Europe/Warsaw",
-  });
-
   return (
     <SignupSection>
       <HeroColumn $hasPhoto={Boolean(binding.heroAsset)}>
@@ -242,7 +238,7 @@ export default async function SignupPage({ params, searchParams }: SignupPagePro
                   {closesAt ? (
                     <Fact>
                       <FactLabel>{t("facts.closesAt")}</FactLabel>
-                      <FactValue>{dateFormat.format(closesAt)}</FactValue>
+                      <FactValue>{formatSignupClosesAt(closesAt, locale)}</FactValue>
                     </Fact>
                   ) : null}
                   {seatsLeft !== null && page.round?.seatLimit ? (

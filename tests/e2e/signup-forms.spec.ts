@@ -9,12 +9,16 @@ import { expect, type Page, test } from "@playwright/test";
 const NO_SUCH_FORM = "/signup/e2e-no-such-form";
 const ANY_ID = "00000000-0000-4000-8000-000000000000";
 
-/** A sign-up link the site gave: the form answers and shows the questionnaire. */
-const expectOpenForm = async (page: Page, href: string) => {
+/**
+ * A sign-up link the site gave answers with the questionnaire, or with «Sign-up
+ * is closed» when the round closed within the cards' 30-second cache.
+ */
+const expectSignupPage = async (page: Page, href: string) => {
   const response = await page.goto(href);
   expect(response?.status(), href).toBe(200);
-  await expect(page.getByRole("heading", { name: "Sign-up form" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Sign up", exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: /^(Sign-up form|Sign-up is closed)$/u }),
+  ).toBeVisible();
 };
 
 test("[BEH-FORMS-01] an unknown sign-up address is not found, with or without a preview key", async ({
@@ -66,6 +70,6 @@ test("[BEH-FORMS-03] offline cards lead to a site form, the old Google form, or 
   }
 
   for (const href of hrefs.filter((candidate) => candidate.startsWith("/signup/"))) {
-    await expectOpenForm(page, href);
+    await expectSignupPage(page, href);
   }
 });

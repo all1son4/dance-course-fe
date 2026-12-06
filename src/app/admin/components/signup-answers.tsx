@@ -15,6 +15,7 @@ import {
   useEffect,
   useId,
   useMemo,
+  useRef,
   useState,
 } from "react";
 
@@ -63,6 +64,7 @@ import {
   HandleLink,
   IconButton,
   Meta,
+  PageHeader,
   SegmentedTabs,
   Skeleton,
   Stack,
@@ -89,6 +91,7 @@ const rowStyle = (answer: SignupAnswer, marks: SignupMark[]) =>
   ({ "--row-fill": rowTone(answer, marks)?.fill ?? "transparent" }) as CSSProperties;
 
 const Tick = ({
+  ariaLabel,
   checked,
   disabled = false,
   ink,
@@ -96,6 +99,8 @@ const Tick = ({
   onChange,
   showLabel,
 }: {
+  /** What a screen reader hears: the mark and whose row it is. */
+  ariaLabel: string;
   checked: boolean;
   disabled?: boolean;
   ink: string;
@@ -109,7 +114,7 @@ const Tick = ({
       type="checkbox"
       checked={checked}
       disabled={disabled}
-      aria-label={typeof label === "string" ? label : undefined}
+      aria-label={ariaLabel}
       onChange={(event) => onChange?.(event.target.checked)}
     />
     <span data-box aria-hidden>
@@ -129,9 +134,11 @@ const PaidTick = ({
   onToggle: (paid: boolean) => void;
   showLabel: boolean;
 }) => {
+  const ariaLabel = `Оплачено: ${answer.fullName}`;
   if (answer.paidOnSiteAt) {
     return (
       <Tick
+        ariaLabel={ariaLabel}
         checked
         disabled
         ink={PAID_TONE.ink}
@@ -148,6 +155,7 @@ const PaidTick = ({
   const byHand = answer.paidByHandAt;
   return (
     <Tick
+      ariaLabel={ariaLabel}
       checked={Boolean(byHand)}
       ink={PAID_TONE.ink}
       onChange={onToggle}
@@ -175,6 +183,8 @@ const NoteField = ({
   onSave: (note: string) => void;
 }) => {
   const [value, setValue] = useState(answer.note);
+  // Escape leaves the field too: the blur it causes must not save what it undid.
+  const cancelled = useRef(false);
   useEffect(() => setValue(answer.note), [answer.note]);
   return (
     <NoteInput
@@ -184,11 +194,13 @@ const NoteField = ({
       maxLength={2000}
       onChange={(event) => setValue(event.target.value)}
       onBlur={() => {
-        if (value.trim() !== answer.note) onSave(value);
+        if (cancelled.current) cancelled.current = false;
+        else if (value.trim() !== answer.note) onSave(value);
       }}
       onKeyDown={(event) => {
         if (event.key === "Enter") event.currentTarget.blur();
         if (event.key === "Escape") {
+          cancelled.current = true;
           setValue(answer.note);
           event.currentTarget.blur();
         }
@@ -386,10 +398,13 @@ const ManualRowDialog = ({
 /* ---------- The answers ---------- */
 
 export const SignupAnswersView = ({
+  backTo,
   formId,
   onBack,
   onUnauthorized,
 }: {
+  /** Where «назад» leads: the list of forms or this form's settings. */
+  backTo: "editor" | "list";
   formId: string;
   onBack: () => void;
   onUnauthorized: () => void;
@@ -433,11 +448,14 @@ export const SignupAnswersView = ({
     }
   };
 
+  // Only the latest read lands: a slow answer for a tab left behind is dropped.
+  const latestLoad = useRef(0);
   const load = useCallback(async () => {
+    const ticket = (latestLoad.current += 1);
     const result = await call<Partial<SignupAnswersData>>(
       `${signupFormEndpoint(formId, "answers")}${roundId ? `?round=${roundId}` : ""}`,
     );
-    if (result.unauthorized) return;
+    if (ticket !== latestLoad.current || result.unauthorized) return;
     if (!result.ok || !result.data.round) {
       setFailed(true);
       return;
@@ -465,17 +483,27 @@ export const SignupAnswersView = ({
         : current,
     );
 
-  /** Shows the change at once; a refusal brings the row back as the server has it. */
+  /*
+   * Shows the change at once; a refusal brings the row back as the server has it.
+   * One field of a row has one request at a time: a second press while the first
+   * is on its way is ignored, so two quick ticks cannot land in the wrong order.
+   */
+  const inFlight = useRef(new Set<string>());
   const patch = async (
     answer: SignupAnswer,
+    field: string,
     body: Record<string, unknown>,
     change: (answer: SignupAnswer) => SignupAnswer,
   ) => {
+    const key = `${answer.id}:${field}`;
+    if (inFlight.current.has(key)) return;
+    inFlight.current.add(key);
     replaceAnswer(answer.id, change);
     const result = await call(signupFormEndpoint(formId, "answers", answer.id), {
       body,
       method: "PATCH",
     });
+    inFlight.current.delete(key);
     if (result.unauthorized) return;
     if (!result.ok) {
       fail(result.errorCode);
@@ -484,13 +512,13 @@ export const SignupAnswersView = ({
   };
 
   const togglePaid = (answer: SignupAnswer, paid: boolean) =>
-    void patch(answer, { paid }, (current) => ({
+    void patch(answer, "paid", { paid }, (current) => ({
       ...current,
       paidByHandAt: paid ? new Date().toISOString() : null,
     }));
 
   const toggleMark = (answer: SignupAnswer, mark: SignupMark, on: boolean) =>
-    void patch(answer, { markId: mark.id, on }, (current) => ({
+    void patch(answer, mark.id, { markId: mark.id, on }, (current) => ({
       ...current,
       markIds: on
         ? [...current.markIds, mark.id]
@@ -498,7 +526,10 @@ export const SignupAnswersView = ({
     }));
 
   const saveNote = (answer: SignupAnswer, note: string) =>
-    void patch(answer, { note }, (current) => ({ ...current, note: note.trim() }));
+    void patch(answer, "note", { note }, (current) => ({
+      ...current,
+      note: note.trim(),
+    }));
 
   const remove = async () => {
     if (!deleting) return;
@@ -529,13 +560,19 @@ export const SignupAnswersView = ({
     };
   }, [data, onlyUnpaid, query]);
 
+  const backLabel =
+    backTo === "list" ? "Формы записи" : data ? formTitle(data.form) : "Назад";
+  const backLink = (
+    <BackLink type="button" onClick={onBack}>
+      <ChevronLeft aria-hidden />
+      {backLabel}
+    </BackLink>
+  );
+
   if (failed) {
     return (
       <Stack $gap={16}>
-        <BackLink type="button" onClick={onBack}>
-          <ChevronLeft aria-hidden />
-          Назад
-        </BackLink>
+        {backLink}
         <Callout tone="danger" title="Не удалось загрузить ответы">
           Проверь интернет и обнови страницу.
         </Callout>
@@ -582,22 +619,13 @@ export const SignupAnswersView = ({
 
   return (
     <Stack $gap={18}>
-      <BackLink type="button" onClick={onBack}>
-        <ChevronLeft aria-hidden />
-        {formTitle(data.form)}
-      </BackLink>
+      {backLink}
 
       <Stack $gap={10}>
-        <h1
-          style={{
-            margin: 0,
-            fontSize: "var(--a-text-2xl)",
-            fontWeight: 700,
-            letterSpacing: "-0.02em",
-          }}
-        >
-          Ответы
-        </h1>
+        <PageHeader
+          title="Ответы"
+          description={backTo === "list" ? formTitle(data.form) : undefined}
+        />
         {tabs.length > 1 ? (
           <SegmentedTabs
             items={tabs}
@@ -680,7 +708,7 @@ export const SignupAnswersView = ({
                       {question.retiredAt ? " (убран)" : ""}
                     </th>
                   ))}
-                  <th>Оплачено</th>
+                  <th data-paid>Оплачено</th>
                   {marks.map((mark) => (
                     <th key={mark.id} data-center>
                       {mark.label}
@@ -710,7 +738,7 @@ export const SignupAnswersView = ({
                         {cell(answer, question.id, question)}
                       </td>
                     ))}
-                    <td>
+                    <td data-paid>
                       <PaidTick
                         answer={answer}
                         onToggle={(paid) => togglePaid(answer, paid)}
@@ -720,9 +748,10 @@ export const SignupAnswersView = ({
                     {marks.map((mark) => (
                       <td key={mark.id} data-center>
                         <Tick
+                          ariaLabel={`${mark.label}: ${answer.fullName}`}
                           checked={answer.markIds.includes(mark.id)}
                           ink={markTone(mark).ink}
-                          label={`${mark.label}: ${answer.fullName}`}
+                          label={mark.label}
                           onChange={(on) => toggleMark(answer, mark, on)}
                           showLabel={false}
                         />
@@ -800,6 +829,7 @@ export const SignupAnswersView = ({
                   {marks.map((mark) => (
                     <Tick
                       key={mark.id}
+                      ariaLabel={`${mark.label}: ${answer.fullName}`}
                       checked={answer.markIds.includes(mark.id)}
                       ink={markTone(mark).ink}
                       label={mark.label}

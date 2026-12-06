@@ -419,9 +419,9 @@ export const FieldChip = styled.span<{ $ink?: string; $fill?: string }>`
   button {
     display: inline-grid;
     place-items: center;
-    width: 22px;
-    height: 22px;
-    margin-right: -6px;
+    width: 24px;
+    height: 24px;
+    margin-right: -7px;
     padding: 0;
     border: 0;
     border-radius: 999px;
@@ -638,9 +638,6 @@ export const AnswersTable = styled.table`
   font-size: var(--a-text-sm);
 
   th {
-    position: sticky;
-    top: 0;
-    z-index: 1;
     padding: 10px 12px;
     border-bottom: 1px solid var(--a-border);
     background: var(--a-surface-sunken);
@@ -689,6 +686,11 @@ export const AnswersTable = styled.table`
   [data-when] {
     color: var(--a-ink-3);
     white-space: nowrap;
+  }
+
+  /* Wide enough for «вручную» with its date, so a tick never moves the columns. */
+  [data-paid] {
+    min-width: 116px;
   }
 `;
 
