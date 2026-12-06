@@ -552,6 +552,48 @@ test("the answers table reads site payments, hand ticks, marks and hand-added ro
   await client`DELETE FROM signup_forms WHERE id = ${formId}`;
 });
 
+test("a site purchase pays a seat only while its round is current, «@» or capitals aside", async () => {
+  const { openSignupForm, readSignupAnswers, startNextSignupRound } = await admin();
+  const [product] = await client<{ id: string }[]>`
+    INSERT INTO products (code, external_product_id, slug, type, title, description, description_keys)
+    VALUES (${slug("window")}, ${`prd_window_${run}`}, ${slug("window")}, 'course', 'Window test', '[]'::jsonb, '[]'::jsonb)
+    RETURNING id`;
+  const formId = await createDraft("window", { kind: "product", productId: product!.id });
+  assert.equal((await openSignupForm(formId)).ok, true);
+
+  const byHandle = await siteAnswer(formId, "handle");
+  const later = await siteAnswer(formId, "later");
+  const buy = (key: string, email: string | null, instagram: string | null, at: string) =>
+    client`
+      INSERT INTO purchases (payment_intent_id, product_id, customer_email_snapshot,
+        customer_instagram_username_snapshot, amount_minor, currency, stripe_status, outcome,
+        source, succeeded_at)
+      VALUES (${`pi_${run}_${key}`}, ${product!.id}, ${email}, ${instagram}, 5000, 'pln',
+        'succeeded', 'succeeded', 'stripe', ${at}::timestamptz)`;
+  // Another email, the same handle written with «@» and capitals.
+  await buy(
+    "handle",
+    `other@${run}.test`,
+    `@${byHandle.instagram.toUpperCase()}`,
+    "now()",
+  );
+
+  const current = await readSignupAnswers(formId, byHandle.roundId);
+  assert.equal(current?.round.paid, 1);
+
+  // The round goes to the archive; a purchase made after that belongs to the next one.
+  assert.equal((await startNextSignupRound(formId, "Next")).ok, true);
+  await buy("later", later.email, null, new Date(Date.now() + 60_000).toISOString());
+  const archived = await readSignupAnswers(formId, byHandle.roundId);
+  const byName = new Map(archived?.answers.map((answer) => [answer.fullName, answer]));
+  assert.ok(byName.get("Person handle")?.paidOnSiteAt instanceof Date);
+  assert.equal(byName.get("Person later")?.paidOnSiteAt, null);
+  assert.equal(archived?.round.paid, 1);
+
+  await client`DELETE FROM purchases WHERE payment_intent_id IN (${`pi_${run}_handle`}, ${`pi_${run}_later`})`;
+  await client`DELETE FROM signup_forms WHERE id = ${formId}`;
+});
+
 test("the site's cards see published bound forms with their state now", async () => {
   const { openSignupForm, closeSignupForm, saveSignupForm } = await admin();
   const { readPublishedSignupForms } = await import("@/db/signup-forms");

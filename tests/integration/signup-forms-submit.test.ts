@@ -182,7 +182,7 @@ test("sign-ups beyond the limit are taken until the seats are paid for by hand",
   await client`
     UPDATE signup_answers SET paid_marked_at = now()
     WHERE round_id = ${target.roundId} AND normalized_email = ${`first-hand@${run}.test`}`;
-  assert.deepEqual(await submit(target, answer("third-hand")), { status: "closed" });
+  assert.deepEqual(await submit(target, answer("third-hand")), { status: "full" });
 });
 
 test("a site purchase of the bound product after the round opened takes a seat", async () => {
@@ -204,7 +204,7 @@ test("a site purchase of the bound product after the round opened takes a seat",
   await client`
     INSERT INTO purchases (payment_intent_id, product_id, customer_instagram_username_snapshot, amount_minor, currency, stripe_status, outcome, source, succeeded_at)
     VALUES (${`pi_${run}_new`}, ${product.id}, ${buyer.instagram}, 5000, 'pln', 'succeeded', 'succeeded', 'stripe', now())`;
-  assert.deepEqual(await submit(target, answer("too-late")), { status: "closed" });
+  assert.deepEqual(await submit(target, answer("too-late")), { status: "full" });
 
   await client`DELETE FROM purchases WHERE payment_intent_id LIKE ${`pi_${run}_%`}`;
   await client`DELETE FROM signup_forms WHERE product_id = ${product.id}`;

@@ -31,7 +31,8 @@ type SignupRequestBody = SignupAnswerInput & {
 
 /**
  * One answer to a sign-up form. Replies: 200 `accepted` or `duplicate` (the same
- * email or Instagram already answered this round), 409 `closed`, 404 for an
+ * email or Instagram already answered this round), 409 `closed` or `full` (every
+ * seat is paid for), 404 for an
  * unknown or unpublished form, 422 with field error codes.
  */
 export async function POST(
@@ -105,8 +106,8 @@ export async function POST(
     if (result.status === "not_found") {
       return jsonErrorNoStore("not_found", { status: 404 });
     }
-    if (result.status === "closed") {
-      return jsonNoStore({ status: "closed" }, { status: 409 });
+    if (result.status === "closed" || result.status === "full") {
+      return jsonNoStore({ status: result.status }, { status: 409 });
     }
     return jsonNoStore({ status: result.status });
   } catch (error) {

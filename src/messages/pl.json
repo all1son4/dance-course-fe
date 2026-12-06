@@ -412,7 +412,8 @@
         "location": "Miejsce",
         "locationValue": "Warszawa, Mikołaja Drygały 5",
         "button": "Zapisz się",
-        "closedButton": "Zapisy zamknięte"
+        "closedButton": "Zapisy zamknięte",
+        "fullButton": "Brak miejsc"
       },
       "fromZero": {
         "title": "Grupa dla początkujących",
@@ -1771,7 +1772,7 @@
     "sending": "Wysyłamy",
     "accepted": {
       "title": "Odpowiedź przyjęta",
-      "text": "Dzięki, {name}! Jesteś na liście: „{form}”.",
+      "text": "Dzięki, {name}! Jesteś na liście: „{form}”. Anna napisze do Ciebie na Instagramie, a miejsce będzie Twoje po opłaceniu.",
       "back": "Wróć na stronę"
     },
     "duplicate": {
@@ -1783,6 +1784,11 @@
     "closed": {
       "title": "Zapisy zamknięte",
       "text": "Zapisy na „{form}” są teraz zamknięte.",
+      "back": "Wróć na stronę"
+    },
+    "full": {
+      "title": "Brak miejsc",
+      "text": "Wszystkie miejsca na „{form}” są już zajęte.",
       "back": "Wróć na stronę"
     }
   }

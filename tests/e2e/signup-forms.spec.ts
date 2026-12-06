@@ -11,13 +11,16 @@ const ANY_ID = "00000000-0000-4000-8000-000000000000";
 
 /**
  * A sign-up link the site gave answers with the questionnaire, or with «Sign-up
- * is closed» when the round closed within the cards' 30-second cache.
+ * is closed» / «No places left» when the round closed or filled up within the
+ * cards' 30-second cache.
  */
 const expectSignupPage = async (page: Page, href: string) => {
   const response = await page.goto(href);
   expect(response?.status(), href).toBe(200);
   await expect(
-    page.getByRole("heading", { name: /^(Sign-up form|Sign-up is closed)$/u }),
+    page.getByRole("heading", {
+      name: /^(Sign-up form|Sign-up is closed|No places left)$/u,
+    }),
   ).toBeVisible();
 };
 
@@ -46,7 +49,7 @@ test("[BEH-FORMS-02] the forms admin API answers only a signed-in admin", async 
   }
 });
 
-test("[BEH-FORMS-03] offline cards lead to a site form, the old Google form, or an inactive «Sign-up closed»", async ({
+test("[BEH-FORMS-03] offline cards lead to a site form, the old Google form, or an inactive «Sign-up closed» / «No places left»", async ({
   page,
 }) => {
   await page.goto("/offline");
@@ -64,7 +67,9 @@ test("[BEH-FORMS-03] offline cards lead to a site form, the old Google form, or 
     ).toBe(true);
   }
 
-  const closedButtons = page.getByRole("button", { name: /^Sign-up closed — /u });
+  const closedButtons = page.getByRole("button", {
+    name: /^(Sign-up closed|No places left) — /u,
+  });
   for (const button of await closedButtons.all()) {
     await expect(button).toBeDisabled();
   }

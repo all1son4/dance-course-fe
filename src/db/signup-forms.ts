@@ -40,23 +40,35 @@ export type SignupFormPageData = {
   state: SignupRoundState;
 };
 
-type SignupRoundPayment = { openedAt: Date | null; productId: string | null };
+type SignupRoundPayment = {
+  archivedAt: Date | null;
+  openedAt: Date | null;
+  productId: string | null;
+};
 
 /**
  * The site purchases that pay for an answer's seat: the form's product, bought on
- * the site by the same email or Instagram after the round opened. Null when the
- * form has no product (offline places are paid only by Anna's tick).
+ * the site by the same email or Instagram while the round was the current one
+ * (from its opening until it went to the archive, so a later cohort's purchase
+ * never shows as paid in an older round). Null when the form has no product
+ * (offline places are paid only by Anna's tick). The purchase's handle is
+ * compared the way the form stores one: lower case, no «@».
  */
-const sitePurchasesOfAnswer = ({ openedAt, productId }: SignupRoundPayment) =>
+const sitePurchasesOfAnswer = ({
+  archivedAt,
+  openedAt,
+  productId,
+}: SignupRoundPayment) =>
   productId && openedAt
     ? sql`FROM ${purchases} p
         WHERE p.product_id = ${productId}
           AND p.source = 'stripe'
           AND p.outcome = 'succeeded'
           AND coalesce(p.succeeded_at, p.first_seen_at) >= ${openedAt.toISOString()}::timestamptz
+          ${archivedAt ? sql`AND coalesce(p.succeeded_at, p.first_seen_at) < ${archivedAt.toISOString()}::timestamptz` : sql``}
           AND (
             lower(btrim(p.customer_email_snapshot)) = ${signupAnswers.normalizedEmail}
-            OR p.customer_instagram_username_snapshot = ${signupAnswers.instagramUsername}
+            OR ltrim(lower(btrim(p.customer_instagram_username_snapshot)), '@') = ${signupAnswers.instagramUsername}
           )`
     : null;
 
@@ -83,7 +95,7 @@ export const signupAnswerSitePaidAt = (round: SignupRoundPayment) => {
 
 const countPaidAnswers = async (
   executor: Pick<ReturnType<typeof getDatabase>, "select">,
-  round: { id: string; openedAt: Date | null },
+  round: { archivedAt: Date | null; id: string; openedAt: Date | null },
   productId: string | null,
 ) => {
   const [row] = await executor
@@ -92,7 +104,11 @@ const countPaidAnswers = async (
     .where(
       and(
         eq(signupAnswers.roundId, round.id),
-        signupAnswerIsPaid({ openedAt: round.openedAt, productId }),
+        signupAnswerIsPaid({
+          archivedAt: round.archivedAt,
+          openedAt: round.openedAt,
+          productId,
+        }),
       ),
     );
   return row?.total ?? 0;
@@ -269,7 +285,7 @@ export const findKnownCustomer = async (
 
 export type SignupSubmitResult =
   | { status: "accepted"; answerId: string }
-  | { status: "closed" | "duplicate" | "not_found" };
+  | { status: "closed" | "duplicate" | "full" | "not_found" };
 
 export async function submitSignupAnswer({
   answer,
@@ -327,6 +343,7 @@ export async function submitSignupAnswer({
       seatsTaken: await countPaidAnswers(tx, round, form?.productId ?? null),
     });
     if (state === "draft") return { status: "not_found" };
+    if (state === "full") return { status: "full" };
     if (state !== "open") return { status: "closed" };
 
     const customerId = await findKnownCustomer(tx, answer);
