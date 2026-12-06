@@ -256,6 +256,17 @@ export type AnalyticsEventProperties = {
   signup_submitted: {
     course_id: string;
   };
+  /** The site's own sign-up form opened (`/signup/<slug>`). */
+  signup_form_viewed: {
+    form_slug: string;
+    offer_id?: string;
+    product_code?: string;
+  };
+  /** What a sign-up form submission ended with. */
+  signup_form_result: {
+    form_slug: string;
+    result: "accepted" | "closed" | "duplicate" | "error" | "full" | "invalid";
+  };
   signup_succeeded: {
     course_id: string;
   };
@@ -316,13 +327,15 @@ export const shouldTrackMixpanelPath = (pathname: string) =>
   !hasRouteSegment(pathname, "admin");
 
 /**
- * Checkout and result URLs can contain Stripe/order identifiers. They still get
- * a sanitized page-view event, but never a DOM/session recording.
+ * Checkout and result URLs can contain Stripe/order identifiers, and sign-up forms
+ * collect personal data. They still get a sanitized page-view event, but never a
+ * DOM/session recording.
  */
 export const shouldRecordMixpanelPath = (pathname: string) =>
   shouldTrackMixpanelPath(pathname) &&
   !hasRouteSegment(pathname, "payment") &&
-  !hasRouteSegment(pathname, "access");
+  !hasRouteSegment(pathname, "access") &&
+  !hasRouteSegment(pathname, "signup");
 
 export const shouldRecordMixpanelLocation = (pathname: string, search: string) =>
   shouldRecordMixpanelPath(pathname) && search.length === 0;

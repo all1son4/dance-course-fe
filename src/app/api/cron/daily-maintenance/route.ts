@@ -1,6 +1,7 @@
 import { runStripeBackgroundJobs } from "@/app/api/stripe/webhook/_lib/background-jobs";
 import { deleteOldOperationalEvents } from "@/db/operational-events";
 import { countOutstandingPolishTerminalSales } from "@/db/polish-terminal-sales";
+import { deleteExpiredSignupAnswers } from "@/db/signup-forms-admin";
 import { eraseSpentTelegramAccessTokenValues } from "@/db/telegram-access-token-records";
 import {
   enqueuePolishTerminalReminder,
@@ -224,6 +225,16 @@ export async function GET(request: Request) {
     oldEventsError = "delete_old_operational_events_failed";
   }
 
+  // Sign-up answers keep 12 months after their round stopped taking answers.
+  let signupAnswersError: string | null = null;
+  let signupAnswersDeleted: number | null = null;
+  try {
+    signupAnswersDeleted = await deleteExpiredSignupAnswers(now);
+  } catch (error) {
+    logSafeError("Daily maintenance: failed to delete expired sign-up answers", error);
+    signupAnswersError = "delete_expired_signup_answers_failed";
+  }
+
   const hasFailure = Boolean(
     accessRevocationError ||
     choreoRemindersError ||
@@ -235,7 +246,8 @@ export async function GET(request: Request) {
     polishTerminalReminderError ||
     paymentJobsError ||
     spentInviteLinksError ||
-    oldEventsError,
+    oldEventsError ||
+    signupAnswersError,
   );
 
   return jsonNoStore(
@@ -260,6 +272,8 @@ export async function GET(request: Request) {
       spentInviteLinksResult,
       oldEventsError,
       oldEventsDeleted,
+      signupAnswersError,
+      signupAnswersDeleted,
       polishTerminalReminderError,
       polishTerminalReminderResult,
       ok: !hasFailure,

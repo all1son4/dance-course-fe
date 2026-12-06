@@ -24,6 +24,7 @@ export type AdminFeatureId =
   | "online-group"
   | "inspiration-hub"
   | "invite-links"
+  | "signup-forms"
   | "broadcasts"
   | "operations";
 export type AdminFeatureGroup = "home" | "sales" | "products" | "more";

@@ -3,6 +3,10 @@ import { Fragment, type ReactNode } from "react";
 import type { InteractiveCardProps } from "@/components/cards/InteractiveCard";
 import { OccasionScheduleLabel } from "@/components/cards/InteractiveCard/InteractiveCard.occasion-context";
 import { OFFLINE_BEGINNER_REGISTRATION_FORM_VIEW_URL } from "@/constants/links";
+import {
+  type PublicSignupLinks,
+  resolveOfflineCardAction,
+} from "@/lib/signup-forms/card-action";
 import { SmallClock, SmallMap } from "@/svg";
 
 import {
@@ -82,7 +86,41 @@ const buildScheduleAndLocationContent = (
   </>
 );
 
-export const getOfflineCoursesArray = (t: Translate): InteractiveCourseCard[] => [
+/**
+ * A card's button from the site's sign-up rule: its open form, an inactive
+ * «Запись закрыта» while the form is closed, or the card's old link (a Google
+ * form) when the place has no site form yet.
+ */
+const buildSignupButton = (
+  t: Translate,
+  links: PublicSignupLinks,
+  place: "impro-room" | "offline-beginners",
+  fallbackHref?: string,
+): Partial<InteractiveCardProps> => {
+  const action = resolveOfflineCardAction({ fallbackHref, links, place });
+  switch (action.kind) {
+    case "signup":
+      return { buttonHref: action.href, buttonText: t("cards.common.button") };
+    case "link":
+      return {
+        buttonHref: action.href,
+        buttonRel: "noopener noreferrer",
+        buttonTarget: "_blank",
+        buttonText: t("cards.common.button"),
+      };
+    case "signup-closed":
+      return { buttonDisabled: true, buttonText: t("cards.common.closedButton") };
+    case "signup-full":
+      return { buttonDisabled: true, buttonText: t("cards.common.fullButton") };
+    default:
+      return {};
+  }
+};
+
+export const getOfflineCoursesArray = (
+  t: Translate,
+  signupLinks: PublicSignupLinks,
+): InteractiveCourseCard[] => [
   {
     id: "from-zero",
     title: t("cards.fromZero.title"),
@@ -105,10 +143,12 @@ export const getOfflineCoursesArray = (t: Translate): InteractiveCourseCard[] =>
       "cards.fromZero.price",
       "cards.fromZero.priceSuffix",
     ),
-    buttonText: t("cards.common.button"),
-    buttonHref: OFFLINE_BEGINNER_REGISTRATION_FORM_VIEW_URL,
-    buttonTarget: "_blank",
-    buttonRel: "noopener noreferrer",
+    ...buildSignupButton(
+      t,
+      signupLinks,
+      "offline-beginners",
+      OFFLINE_BEGINNER_REGISTRATION_FORM_VIEW_URL,
+    ),
   },
   // {
   //   id: "advanced",
@@ -155,5 +195,7 @@ export const getOfflineCoursesArray = (t: Translate): InteractiveCourseCard[] =>
       </ContentStack>
     ),
     bottomRowContent: buildPriceRow(t, "cards.impro.price", "cards.impro.priceSuffix"),
+    // No Google form any more (no button until 2027): only a site form gives it one.
+    ...buildSignupButton(t, signupLinks, "impro-room"),
   },
 ];

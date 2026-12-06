@@ -23,6 +23,8 @@ import {
   getStorefrontSellableProducts,
 } from "@/lib/sales-availability";
 import { buildBreadcrumbStructuredData, buildVideoStructuredData } from "@/lib/seo";
+import { resolveProductCardAction } from "@/lib/signup-forms/card-action";
+import { getPublicSignupLinks } from "@/lib/signup-forms/public-links";
 import { stickyCtaAnchorProps } from "@/lib/sticky-cta";
 
 import ProductFact from "../_shared/product-fact";
@@ -76,15 +78,18 @@ export default async function OnlineGroupPage() {
   // 150-300ms after the page on Vercel: everything below it jumped down,
   // "Choose a plan" was a dead click until then and /online/group#tariffs
   // missed its target.
-  const [t, metadataT, onlineT, saleState, catalogProducts, weeks] = await Promise.all([
-    getTranslations("OnlineGroupPage"),
-    getTranslations("Metadata"),
-    getTranslations("OnlinePage"),
-    getProductSaleState(configuredProduct.id),
-    getStorefrontSellableProducts(),
-    // HUB-D50: «Длительность потока — N недель» follows the cohort set in the admin.
-    readNewestCohortDurationWeeks(),
-  ]);
+  const [t, metadataT, onlineT, saleState, catalogProducts, weeks, signupLinks] =
+    await Promise.all([
+      getTranslations("OnlineGroupPage"),
+      getTranslations("Metadata"),
+      getTranslations("OnlinePage"),
+      getProductSaleState(configuredProduct.id),
+      getStorefrontSellableProducts(),
+      // HUB-D50: «Длительность потока — N недель» follows the cohort set in the admin.
+      readNewestCohortDurationWeeks(),
+      // With sales closed, an open sign-up form gives the plans «Записаться».
+      getPublicSignupLinks(),
+    ]);
   const product =
     catalogProducts.find((candidate) => candidate.id === configuredProduct.id) ??
     configuredProduct;
@@ -95,9 +100,30 @@ export default async function OnlineGroupPage() {
   );
   const standardOffer = product.offers.find((offer) => offer.code === "standard");
   const plusOffer = product.offers.find((offer) => offer.code === "library-access");
-  // A plan that cannot be bought right now shows its price without a button.
-  const getTariffAction = (offer: SellableProductOffer, placement: string) =>
-    saleState === "open" && offer.salesEnabled
+  // A plan that cannot be bought shows «Записаться» while the cohort's sign-up
+  // form is open, and otherwise its price without a button.
+  const getTariffAction = (offer: SellableProductOffer, placement: string) => {
+    const action = resolveProductCardAction({
+      offerId: offer.id,
+      saleState: offer.salesEnabled ? saleState : "closed",
+      signup: signupLinks.byProduct[product.id],
+    });
+    if (action.kind === "signup") {
+      return {
+        buttonText: t("tariffs.signupButton"),
+        buttonHref: action.href,
+        buttonAnalytics: {
+          id: "signup_online_group",
+          offer_code: offer.code,
+          offer_id: offer.id,
+          placement,
+          product_code: product.code,
+          product_id: product.id,
+        },
+        buttonPrefetch: false,
+      };
+    }
+    return action.kind === "buy"
       ? {
           buttonText: t("tariffs.buyButton"),
           buttonHref: buildCheckoutHref({ offerId: offer.id, productId: product.id }),
@@ -113,6 +139,7 @@ export default async function OnlineGroupPage() {
           buttonRel: "nofollow",
         }
       : {};
+  };
   const videoStructuredData = buildVideoStructuredData({
     src: ONLINE_GROUP_VIDEO_SRC,
     name: metadataT("pages.onlineGroup.video.name"),
