@@ -159,6 +159,11 @@ export default async function SignupPage({ params, searchParams }: SignupPagePro
       text: t("closed.text", { form: title }),
       title: t("closed.title"),
     },
+    full: {
+      back: t("full.back"),
+      text: t("full.text", { form: title }),
+      title: t("full.title"),
+    },
     duplicate: {
       back: t("duplicate.back"),
       contact: t("duplicate.contact"),
@@ -285,7 +290,10 @@ export default async function SignupPage({ params, searchParams }: SignupPagePro
           tariffs={tariffs}
         />
       ) : (
-        <SignupClosedCard backPath={binding.backPath} copy={copy.closed} />
+        <SignupClosedCard
+          backPath={binding.backPath}
+          copy={page.state === "full" ? copy.full : copy.closed}
+        />
       )}
     </SignupSection>
   );

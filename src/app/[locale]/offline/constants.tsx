@@ -110,6 +110,8 @@ const buildSignupButton = (
       };
     case "signup-closed":
       return { buttonDisabled: true, buttonText: t("cards.common.closedButton") };
+    case "signup-full":
+      return { buttonDisabled: true, buttonText: t("cards.common.fullButton") };
     default:
       return {};
   }

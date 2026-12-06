@@ -159,10 +159,14 @@ type Executor = Pick<ReturnType<typeof getDatabase>, "select">;
 /** Answers in a round, and how many of them are paid. */
 const countRound = async (
   executor: Executor,
-  round: Pick<RoundRow, "id" | "openedAt">,
+  round: Pick<RoundRow, "archivedAt" | "id" | "openedAt">,
   productId: string | null,
 ) => {
-  const paid = signupAnswerIsPaid({ openedAt: round.openedAt, productId });
+  const paid = signupAnswerIsPaid({
+    archivedAt: round.archivedAt,
+    openedAt: round.openedAt,
+    productId,
+  });
   const [row] = await executor
     .select({
       answers: count(),
@@ -597,7 +601,11 @@ export async function openSignupForm(
 
     const seatLimit = raiseSeatLimitTo ?? round.seatLimit;
     const openedAt = round.openedAt ?? now;
-    const { paid } = await countRound(tx, { id: round.id, openedAt }, form.productId);
+    const { paid } = await countRound(
+      tx,
+      { archivedAt: round.archivedAt, id: round.id, openedAt },
+      form.productId,
+    );
     if (seatLimit !== null && paid >= seatLimit) {
       return refuse("seats_full", { paid, seatLimit });
     }
@@ -956,7 +964,11 @@ export async function readSignupAnswers(
   if (!roundRow) return null;
   const { round } = roundRow;
 
-  const payment = { openedAt: round.openedAt, productId: form.productId };
+  const payment = {
+    archivedAt: round.archivedAt,
+    openedAt: round.openedAt,
+    productId: form.productId,
+  };
   const customerPurchases = sql<number>`(
     SELECT cast(count(*) as int) FROM ${purchases} cp
     WHERE cp.customer_id = ${signupAnswers.customerId} AND cp.outcome = 'succeeded'

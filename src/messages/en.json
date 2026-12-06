@@ -412,7 +412,8 @@
         "location": "Location",
         "locationValue": "Warsaw, Mikołaja Drygały 5",
         "button": "Join",
-        "closedButton": "Sign-up closed"
+        "closedButton": "Sign-up closed",
+        "fullButton": "No places left"
       },
       "fromZero": {
         "title": "Beginner group",
@@ -1771,7 +1772,7 @@
     "sending": "Sending",
     "accepted": {
       "title": "Answer received",
-      "text": "Thank you, {name}! You're on the list for “{form}”.",
+      "text": "Thank you, {name}! You're on the list for “{form}”. Anna will message you on Instagram, and your place is secured once you pay.",
       "back": "Back to the site"
     },
     "duplicate": {
@@ -1783,6 +1784,11 @@
     "closed": {
       "title": "Sign-up is closed",
       "text": "Sign-up for “{form}” is closed right now.",
+      "back": "Back to the site"
+    },
+    "full": {
+      "title": "No places left",
+      "text": "All places for “{form}” are taken.",
       "back": "Back to the site"
     }
   }

@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHmac } from "node:crypto";
 import test from "node:test";
 
 import { createSignupPreviewToken, isSignupPreviewTokenValid } from "./preview-token";
@@ -41,5 +42,27 @@ test("a preview link cannot pass for an admin session and needs a configured pas
   withPassword(undefined, () => {
     assert.equal(createSignupPreviewToken("impro-room"), "");
     assert.equal(isSignupPreviewTokenValid("impro-room", "1.abc"), false);
+  });
+});
+
+test("a preview link is not signed with the admin password itself", () => {
+  withPassword("secret-for-tests", () => {
+    const now = Date.UTC(2026, 10, 30, 12, 0, 0);
+    const [expires, signature] = createSignupPreviewToken("impro-room", now).split(".");
+    const withPasswordAsKey = createHmac("sha256", "secret-for-tests")
+      .update(`signup-preview:impro-room:${expires}`)
+      .digest("base64url");
+    assert.notEqual(signature, withPasswordAsKey);
+  });
+});
+
+test("a new admin password retires the old preview links", () => {
+  const now = Date.UTC(2026, 10, 30, 12, 0, 0);
+  let token = "";
+  withPassword("first-password", () => {
+    token = createSignupPreviewToken("impro-room", now);
+  });
+  withPassword("second-password", () => {
+    assert.equal(isSignupPreviewTokenValid("impro-room", token, now + 1000), false);
   });
 });

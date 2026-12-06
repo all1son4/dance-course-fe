@@ -8,14 +8,15 @@ import type { SignupRoundState } from "./form-state";
  *   the product's sign-up form is open, «Записаться»; otherwise no button (the
  *   page's own «Продажи недоступны» notice speaks for it);
  * - an offline card: «Записаться» while its form is open; a published form that
- *   is closed shows an inactive «Запись закрыта»; with no site form the card
- *   keeps its old link (the Google form), or has no button.
+ *   is closed shows an inactive «Запись закрыта», one with every seat paid an
+ *   inactive «Мест нет»; with no site form the card keeps its old link (the
+ *   Google form), or has no button.
  * When the forms cannot be read, a card falls back to no sign-up button rather
  * than to an old link that the site form may have replaced.
  */
 
-/** Where a card's sign-up button leads, and whether the form takes answers now. */
-export type SignupLink = { href: string; isOpen: boolean };
+/** Where a card's sign-up button leads, and the form's round now. */
+export type SignupLink = { href: string; state: "closed" | "full" | "open" };
 
 export type PublicSignupLinks = {
   available: boolean;
@@ -35,7 +36,7 @@ export const toPublicSignupLinks = (
   const links: PublicSignupLinks = { available: true, byPlace: {}, byProduct: {} };
   for (const form of forms) {
     if (form.state === "draft") continue;
-    const link = { href: `/signup/${form.slug}`, isOpen: form.state === "open" };
+    const link = { href: `/signup/${form.slug}`, state: form.state };
     if (form.productExternalId) links.byProduct[form.productExternalId] = link;
     if (form.place) links.byPlace[form.place] = link;
   }
@@ -46,6 +47,7 @@ export type CardAction =
   | { kind: "buy" }
   | { kind: "signup"; href: string }
   | { kind: "signup-closed" }
+  | { kind: "signup-full" }
   | { kind: "link"; href: string }
   | { kind: "none" };
 
@@ -62,7 +64,7 @@ export const resolveProductCardAction = ({
   signup: SignupLink | undefined;
 }): CardAction => {
   if (saleState === "open") return { kind: "buy" };
-  if (!signup?.isOpen) return NONE;
+  if (signup?.state !== "open") return NONE;
   return {
     href: offerId ? `${signup.href}?offer=${encodeURIComponent(offerId)}` : signup.href,
     kind: "signup",
@@ -81,9 +83,8 @@ export const resolveOfflineCardAction = ({
 }): CardAction => {
   if (!links.available) return NONE;
   const signup = links.byPlace[place];
-  if (signup)
-    return signup.isOpen
-      ? { href: signup.href, kind: "signup" }
-      : { kind: "signup-closed" };
+  if (signup?.state === "open") return { href: signup.href, kind: "signup" };
+  if (signup?.state === "full") return { kind: "signup-full" };
+  if (signup) return { kind: "signup-closed" };
   return fallbackHref ? { href: fallbackHref, kind: "link" } : NONE;
 };

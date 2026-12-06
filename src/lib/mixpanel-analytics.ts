@@ -265,7 +265,7 @@ export type AnalyticsEventProperties = {
   /** What a sign-up form submission ended with. */
   signup_form_result: {
     form_slug: string;
-    result: "accepted" | "closed" | "duplicate" | "error" | "invalid";
+    result: "accepted" | "closed" | "duplicate" | "error" | "full" | "invalid";
   };
   signup_succeeded: {
     course_id: string;

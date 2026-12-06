@@ -93,6 +93,7 @@ export type SignupFormCopy = {
   accepted: { title: string; text: string; back: string };
   duplicate: { title: string; text: string; contact: string; back: string };
   closed: { title: string; text: string; back: string };
+  full: { title: string; text: string; back: string };
 };
 
 type Values = {
@@ -105,7 +106,7 @@ type Values = {
   telegram: string;
 };
 
-type Status = "accepted" | "closed" | "duplicate" | "idle" | "sending";
+type Status = "accepted" | "closed" | "duplicate" | "full" | "idle" | "sending";
 
 const DRAFT_VERSION = "v1";
 const FIELD_ORDER = ["offerId", "fullName", "email", "instagram", "telegram", "country"];
@@ -168,14 +169,14 @@ const LockIcon = () => (
   </svg>
 );
 
-/** The «запись закрыта» card, also rendered by the page for a closed round. */
+/** The «запись закрыта» or «места закончились» card, also rendered by the page. */
 export const SignupClosedCard = ({
   backPath,
   copy,
   titleRef,
 }: {
   backPath: string;
-  copy: SignupFormCopy["closed"];
+  copy: SignupFormCopy["closed" | "full"];
   /** Given when the card replaces a sent form: the result then takes the focus. */
   titleRef?: RefObject<HTMLHeadingElement | null>;
 }) => (
@@ -395,7 +396,7 @@ export default function SignupForm({
   // back to the top, where the whole result fits one phone screen, and the
   // result's title takes the focus so a screen reader says it.
   useEffect(() => {
-    if (status !== "accepted" && status !== "duplicate" && status !== "closed") return;
+    if (status === "idle" || status === "sending") return;
     window.scrollTo({ top: 0 });
     resultTitleRef.current?.focus({ preventScroll: true });
   }, [status]);
@@ -527,7 +528,8 @@ export default function SignupForm({
     submissionKey.current ??= crypto.randomUUID();
     setStatus("sending");
     setSubmitError("");
-    let result: "accepted" | "closed" | "duplicate" | "error" | "invalid" = "error";
+    let result: "accepted" | "closed" | "duplicate" | "error" | "full" | "invalid" =
+      "error";
     try {
       const response = await fetch(`/api/signup/${encodeURIComponent(slug)}`, {
         body: JSON.stringify({
@@ -547,7 +549,7 @@ export default function SignupForm({
         // Closed, unpublished or gone since the page opened: the person sees that
         // sign-up is closed. A closed round also refreshes the page around the
         // card, so the plate no longer says it is open.
-        result = "closed";
+        result = body.status === "full" ? "full" : "closed";
         if (response.status === 409) router.refresh();
       } else if (response.status === 422) {
         result = "invalid";
@@ -561,7 +563,12 @@ export default function SignupForm({
     }
 
     void trackAnalyticsEvent("signup_form_result", { form_slug: slug, result });
-    if (result === "accepted" || result === "duplicate" || result === "closed") {
+    if (
+      result === "accepted" ||
+      result === "duplicate" ||
+      result === "closed" ||
+      result === "full"
+    ) {
       try {
         sessionStorage.removeItem(draftKey);
       } catch {
@@ -584,11 +591,11 @@ export default function SignupForm({
     }
   };
 
-  if (status === "closed")
+  if (status === "closed" || status === "full")
     return (
       <SignupClosedCard
         backPath={backPath}
-        copy={copy.closed}
+        copy={status === "full" ? copy.full : copy.closed}
         titleRef={resultTitleRef}
       />
     );
