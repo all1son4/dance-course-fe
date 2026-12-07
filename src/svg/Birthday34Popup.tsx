@@ -5,6 +5,8 @@ import { IIconProps } from "@/types/icons";
 export const Birthday34Popup: FC<IIconProps> = ({ width = 255, height = 246 }) => {
   return (
     <svg
+      aria-hidden="true"
+      focusable="false"
       width={width}
       height={height}
       viewBox="0 0 255 246"

@@ -524,6 +524,7 @@ export default function VideoPlayer({
       <CenterButton
         type="button"
         aria-label={resolvedPlayLabel}
+        aria-pressed={isPlaying}
         disabled={!isReady}
         onClick={handlePlay}
         $isPlaying={isPlaying}

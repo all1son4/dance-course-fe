@@ -38,7 +38,7 @@ export const TextBox = styled(HeroTextBox)`
     font-size: var(--text-body);
     line-height: 1.5;
     letter-spacing: 0;
-    color: rgba(12, 12, 12, 1);
+    color: var(--ink);
   }
 
   @media (max-width: 1024px) {
@@ -119,7 +119,7 @@ export const Title = styled(HeroTitle)`
   margin: 0;
 
   @media (max-width: 767px) {
-    font-size: 38px;
+    font-size: var(--text-display-sm);
   }
 `;
 

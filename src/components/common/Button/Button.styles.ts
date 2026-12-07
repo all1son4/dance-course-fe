@@ -32,7 +32,7 @@ const sizeStyles = {
   `,
   xs: css`
     min-height: 34px;
-    font-size: 14px;
+    font-size: var(--text-meta);
     font-weight: 400;
     box-sizing: border-box;
   `,
@@ -210,8 +210,11 @@ const controlStyles = css<ControlProps>`
     }
   }
 
-  &:disabled {
-    opacity: 0.6;
+  /* A loading <button> is aria-disabled (it keeps keyboard focus) and looks
+     exactly as a disabled one did. */
+  &:disabled,
+  &:is(button)[aria-disabled="true"] {
+    opacity: var(--opacity-disabled);
     cursor: not-allowed;
     transform: none;
   }
@@ -228,6 +231,19 @@ const controlStyles = css<ControlProps>`
       && {
         min-height: 34px;
         padding: 6px 16px;
+      }
+
+      /* Painted 34px tall; a 44px halo across the whole pill takes the taps.
+         The glass owns both of the button's own pseudo-elements, so the halo
+         hangs off the content span; -16px reaches the side padding. */
+      && > span:first-child::after {
+        content: "";
+        position: absolute;
+        top: 50%;
+        left: -16px;
+        right: -16px;
+        height: 44px;
+        transform: translateY(-50%);
       }
     `}
 `;

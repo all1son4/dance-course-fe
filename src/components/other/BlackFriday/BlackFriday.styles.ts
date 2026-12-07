@@ -138,7 +138,7 @@ export const FlipHalf = styled.span<{ $half: "top" | "bottom"; $flap?: boolean }
 `;
 
 export const CountdownUnit = styled.span`
-  font-size: 12px;
+  font-size: var(--text-caption);
   line-height: 1.4;
   text-transform: uppercase;
   letter-spacing: 0.08em;
@@ -154,7 +154,7 @@ const ribbonIn = keyframes`
 
 export const Ribbon = styled.div`
   position: fixed;
-  z-index: 49;
+  z-index: var(--z-ribbon);
   top: calc(var(--header-top) + var(--safe-area-top) + var(--header-height) + 10px);
   left: 50%;
   transform: translateX(-50%);
@@ -766,7 +766,7 @@ export const StampMark = styled.span`
     width: 100%;
     padding-top: 4px;
     border-top: 1px solid currentColor;
-    font-size: 9.5px;
+    font-size: var(--text-caption);
     letter-spacing: 0.14em;
     text-align: center;
     text-transform: uppercase;
@@ -797,7 +797,7 @@ export const StampMark = styled.span`
     }
 
     & small {
-      font-size: 8.5px;
+      font-size: var(--text-caption);
     }
 
     padding: 6px 9px 5px;

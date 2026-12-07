@@ -84,7 +84,7 @@ export const ResultCard = styled.div`
   }
 
   @media ${PHONE} {
-    --glass-radius: 28px;
+    --glass-radius: var(--radius-sheet);
     padding: 22px 18px 18px;
 
     > img {
@@ -220,9 +220,9 @@ export const ResultParagraph = styled.p`
 
 /** Small print under the copy: how long the invite lasts, until when an access runs. */
 export const ResultMeta = styled.p`
-  font-weight: var(--weight-text);
+  font-weight: 400;
   font-style: normal;
-  font-size: 14px;
+  font-size: var(--text-meta);
   line-height: 1.4;
   letter-spacing: 0;
   margin: 2px 0 0;

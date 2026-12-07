@@ -5,6 +5,8 @@ import { IIconProps } from "@/types/icons";
 export const Chevron: FC<IIconProps> = ({ width = 10, height = 6 }) => {
   return (
     <svg
+      aria-hidden="true"
+      focusable="false"
       width={width}
       height={height}
       viewBox="0 0 10 6"

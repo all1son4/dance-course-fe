@@ -35,6 +35,8 @@ import { CellPrimary, CellSecondary, DataTable, TableScroller } from "../ui/tabl
 
 type PurchasesWorkspaceProps = {
   appliedSearch: string;
+  /** The last load failed; without data the screen says so and offers a retry. */
+  failed: boolean;
   isDownloadingReport: boolean;
   isLoading: boolean;
   isSendingReport: boolean;
@@ -148,7 +150,7 @@ const Breakdown = styled.ul`
 
   [data-track] {
     height: 6px;
-    border-radius: 999px;
+    border-radius: var(--a-radius-pill);
     background: var(--a-surface-hover);
     overflow: hidden;
   }
@@ -156,7 +158,7 @@ const Breakdown = styled.ul`
   [data-fill] {
     height: 100%;
     border-radius: inherit;
-    background: var(--a-accent);
+    background: var(--a-ink-2);
   }
 `;
 
@@ -219,7 +221,7 @@ const PurchaseRow = styled.tr<{ $polish: boolean }>`
     box-shadow: ${({ $polish }) => ($polish ? "inset 3px 0 0 var(--a-warning)" : "none")};
   }
 
-  @container admin-content (max-width: 760px) {
+  @container admin-content (max-width: 900px) {
     td:first-child {
       box-shadow: none;
     }
@@ -239,6 +241,7 @@ const deltaText = (delta: number, formatted: string, isRunningMonth: boolean) =>
 
 /** «Сводка за месяц»: the month's totals against the previous month, and its report. */
 const MonthSummaryPanel = ({
+  failed,
   isDownloadingReport,
   isLoading,
   isSendingReport,
@@ -255,6 +258,7 @@ const MonthSummaryPanel = ({
   summary,
 }: Pick<
   PurchasesWorkspaceProps,
+  | "failed"
   | "isDownloadingReport"
   | "isLoading"
   | "isSendingReport"
@@ -378,6 +382,13 @@ const MonthSummaryPanel = ({
               <small>отказ банка или оплату бросили</small>
             </Metric>
           </Metrics>
+        ) : failed ? (
+          <EmptyState
+            icon={<CircleAlert aria-hidden />}
+            title="Не удалось загрузить итоги месяца"
+            text="Остальные разделы работают. Попробуй ещё раз через минуту."
+            action={<AdminButton onClick={() => void onRefresh()}>Повторить</AdminButton>}
+          />
         ) : (
           <Metrics>
             {Array.from({ length: 6 }, (_, index) => (
@@ -458,6 +469,7 @@ const MonthSummaryPanel = ({
 
 export const PurchasesWorkspace = ({
   appliedSearch,
+  failed,
   isDownloadingReport,
   isLoading,
   isSendingReport,
@@ -486,6 +498,7 @@ export const PurchasesWorkspace = ({
   return (
     <Stack $gap={16}>
       <MonthSummaryPanel
+        failed={failed}
         isDownloadingReport={isDownloadingReport}
         isLoading={isLoading}
         isSendingReport={isSendingReport}
@@ -531,7 +544,6 @@ export const PurchasesWorkspace = ({
             </div>
             <AdminButton
               type="submit"
-              variant="primary"
               disabled={isLoading || (!searchInput.trim() && !appliedSearch)}
               loading={isLoading && Boolean(appliedSearch)}
             >
@@ -561,7 +573,7 @@ export const PurchasesWorkspace = ({
                     <th>Дата</th>
                     <th>Имя</th>
                     <th>Покупка</th>
-                    <th>Сумма</th>
+                    <th data-num>Сумма</th>
                     <th>Статус</th>
                     <th>Касса</th>
                     <th aria-label="Действия" />
@@ -583,7 +595,7 @@ export const PurchasesWorkspace = ({
                         key={purchase.paymentIntentId}
                         $polish={requiresTerminal && !isTerminalRecorded}
                       >
-                        <td data-label="Дата">
+                        <td data-label="Дата" data-nowrap>
                           {formatDateTime(purchase.soldAtIso, ACCOUNTING_TIME_ZONE)}
                         </td>
                         <td data-label="Имя">
@@ -618,7 +630,7 @@ export const PurchasesWorkspace = ({
                             <CellSecondary>Инвойс {purchase.invoiceNumber}</CellSecondary>
                           )}
                         </td>
-                        <td data-label="Сумма">
+                        <td data-label="Сумма" data-num>
                           <CellPrimary>{purchase.amountLabel}</CellPrimary>
                         </td>
                         <td data-label="Статус">
@@ -677,6 +689,15 @@ export const PurchasesWorkspace = ({
               <Skeleton $height={48} />
               <Skeleton $height={48} />
             </Stack>
+          ) : failed ? (
+            <EmptyState
+              icon={<CircleAlert aria-hidden />}
+              title="Не удалось загрузить покупки"
+              text="Это не значит, что покупок нет. Попробуй ещё раз через минуту."
+              action={
+                <AdminButton onClick={() => void onRefresh()}>Повторить</AdminButton>
+              }
+            />
           ) : (
             <EmptyState
               title={

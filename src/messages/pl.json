@@ -1509,6 +1509,8 @@
       "submit": "Wyślij link",
       "sent": "Jeśli pod tym adresem są zakupy, wysłaliśmy na niego link. Sprawdź też folder „Spam”.",
       "invalid": "Sprawdź email",
+      "otherEmail": "Podaj inny email",
+      "rateLimited": "Za dużo prób z rzędu. Odczekaj około dziesięciu minut i spróbuj ponownie.",
       "error": "Nie udało się wysłać. Spróbuj ponownie za chwilę."
     },
     "cards": {

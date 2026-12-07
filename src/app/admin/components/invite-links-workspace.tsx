@@ -1,4 +1,4 @@
-import { Archive, ArchiveRestore, Link2, RefreshCw } from "lucide-react";
+import { Archive, ArchiveRestore, CircleAlert, Link2, RefreshCw } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import styled from "styled-components";
 
@@ -140,6 +140,8 @@ export const InviteLinkGeneratorCard = ({
 );
 
 type InviteLinkJournalCardProps = {
+  /** The last journal load failed. */
+  failed: boolean;
   isInitialLoading: boolean;
   isLoading: boolean;
   links: GeneratedLinkEntry[];
@@ -218,6 +220,7 @@ const ArchiveRow = styled.div`
  * month ago or removed by hand wait in «Архив», folded.
  */
 export const InviteLinkJournalCard = ({
+  failed,
   isInitialLoading,
   isLoading,
   links,
@@ -255,6 +258,13 @@ export const InviteLinkJournalCard = ({
             <Skeleton key={`journal-skeleton-${index}`} $height={56} />
           ))}
         </Stack>
+      ) : failed && links.length === 0 ? (
+        <EmptyState
+          icon={<CircleAlert aria-hidden />}
+          title="Не удалось загрузить журнал"
+          text="Ссылки создаются как обычно. Попробуй обновить журнал через минуту."
+          action={<AdminButton onClick={() => void onRefresh()}>Повторить</AdminButton>}
+        />
       ) : links.length === 0 ? (
         <EmptyState
           icon={<Link2 aria-hidden />}

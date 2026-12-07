@@ -20,6 +20,7 @@ import {
   AdminButton,
   Callout,
   EmptyState,
+  Muted,
   PageHeader,
   Panel,
   Skeleton,
@@ -75,7 +76,7 @@ const DateBadge = styled.span`
 
   small {
     color: var(--a-ink-2);
-    font-size: 11px;
+    font-size: var(--a-text-xs);
   }
 `;
 
@@ -220,7 +221,8 @@ export const OverviewWorkspace = ({
               onClick={() => onNavigate("inspiration-hub")}
             />
           </>
-        ) : (
+        ) : failed ? null : (
+          // After a failed load the error panel above says so; no endless pulse.
           Array.from({ length: 4 }, (_, index) => (
             <Panel key={index}>
               <Stack $gap={10}>
@@ -242,7 +244,9 @@ export const OverviewWorkspace = ({
           }
           description="Всё, что система не смогла решить сама, из всех разделов."
         >
-          {!overview ? (
+          {!overview && failed ? (
+            <Muted>Список не загрузился вместе с обзором.</Muted>
+          ) : !overview ? (
             <Stack $gap={12}>
               <Skeleton $height={40} />
               <Skeleton $height={40} />
@@ -265,7 +269,9 @@ export const OverviewWorkspace = ({
 
         <Stack $gap={16}>
           <Panel title="Ближайшие события" description="Следующие три недели.">
-            {!overview ? (
+            {!overview && failed ? (
+              <Muted>События не загрузились вместе с обзором.</Muted>
+            ) : !overview ? (
               <Skeleton $height={40} />
             ) : overview.events.length === 0 ? (
               <EmptyState

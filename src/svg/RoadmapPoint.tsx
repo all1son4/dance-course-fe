@@ -5,6 +5,8 @@ import { IIconProps } from "@/types/icons";
 export const RoadmapPoint: FC<IIconProps> = ({ width = 40, height = 40 }) => {
   return (
     <svg
+      aria-hidden="true"
+      focusable="false"
       width={width}
       height={height}
       viewBox="0 0 40 40"

@@ -116,11 +116,11 @@ export const LegalEmail = styled.a`
   font-weight: 500;
   text-decoration: underline;
   text-underline-offset: 2px;
-  transition: color 0.2s ease;
+  transition: color var(--motion-fast, 160ms) var(--ease-standard, ease);
 
   @media (hover: hover) {
     &:hover {
-      color: rgba(152, 0, 0, 1);
+      color: var(--brand);
     }
   }
 `;
