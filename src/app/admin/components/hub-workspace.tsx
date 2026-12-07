@@ -365,7 +365,7 @@ export const HubWorkspace = ({
               title={`Не вошли по ссылке больше 3 дней: ${ownerless.length}`}
             >
               Без входа система не знает их Telegram и не уберёт по окончании. Напиши им
-              или выдай ссылку заново — строки отмечены в таблице ниже.
+              или выдай ссылку заново: строки отмечены в таблице ниже.
             </Callout>
           )}
         </Stack>
@@ -379,8 +379,8 @@ export const HubWorkspace = ({
             value={hub.members.telegram ?? "—"}
             hint={
               hub.members.telegram === null
-                ? `Telegram не ответил · по записям с доступом: ${hub.members.withAccess}`
-                : `По записям с доступом: ${hub.members.withAccess} · в числе Telegram и админы с ботом`
+                ? `Telegram не ответил. По записям с доступом: ${hub.members.withAccess}`
+                : `По записям с доступом: ${hub.members.withAccess}. Telegram считает и админов с ботом`
             }
           />
         )}
@@ -438,7 +438,7 @@ export const HubWorkspace = ({
 
         <Panel
           title="Кого бот уберёт из библиотеки ночью"
-          description={`Это предпросмотр — он никого не удаляет. Ближайшая проверка: ${formatDayMonthTime(hub.nextCronAt)}. Можно выбрать другую дату.`}
+          description={`Это предпросмотр, он никого не удаляет. Ближайшая проверка: ${formatDayMonthTime(hub.nextCronAt)}. Можно выбрать другую дату.`}
           actions={
             <Row $gap={6}>
               <Input
@@ -481,7 +481,7 @@ export const HubWorkspace = ({
                   <UserMinus aria-hidden />
                   <span>
                     {formatRemovalPerson(removal)}{" "}
-                    <Muted>· ID {removal.telegramUserId}</Muted>
+                    <Muted>(ID {removal.telegramUserId})</Muted>
                   </span>
                 </li>
               ))}

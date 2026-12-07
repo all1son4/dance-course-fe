@@ -171,7 +171,7 @@ export const ActiveOnlineGroupCard = ({
           <Fact label="Telegram-группа библиотеки" value={inspirationChatTitle} />
         </FactGrid>
       ) : (
-        <Muted>Поток ещё не настроен — заполни форму ниже.</Muted>
+        <Muted>Поток ещё не настроен. Заполни форму ниже.</Muted>
       )}
 
       {(isFormOpen || !activeCampaign) && (
@@ -314,7 +314,7 @@ export const RenewalGeneratorCard = ({
       description="Цена продления для тех, кто состоит в выбранных чатах. Сайт проверит членство в Telegram при оплате."
     >
       <Form onSubmit={onSubmit}>
-        <Field label="Кто сможет оплатить — люди из этих чатов">
+        <Field label="Чаты, участники которых смогут оплатить">
           {chats.length === 0 ? (
             <Muted>Доступных чатов пока нет.</Muted>
           ) : (
@@ -380,7 +380,7 @@ export const RenewalGeneratorCard = ({
       <ConfirmDialog
         open={isReplaceConfirmOpen}
         title="Заменить ссылку продления?"
-        description="Появится новый адрес, а старая ссылка перестанет открывать оплату. Её уже могли получить люди — им придётся отправить новую."
+        description="Появится новый адрес, а старая ссылка перестанет открывать оплату. Её уже могли получить люди, и им придётся отправить новую."
         confirmLabel="Заменить"
         tone="danger"
         onCancel={() => setIsReplaceConfirmOpen(false)}
@@ -444,10 +444,8 @@ export const RenewalCampaignsCard = ({
                     />
                   </Row>
                 </ItemHead>
-                <Meta>
-                  Для чатов: {campaign.sourceChatTitles.join(", ")} · создана{" "}
-                  {formatDateTime(campaign.createdAt)}
-                </Meta>
+                <Meta>Для чатов: {campaign.sourceChatTitles.join(", ")}</Meta>
+                <Meta>Создана {formatDateTime(campaign.createdAt)}</Meta>
                 {isActive && (
                   <CopyField label="Ссылка продления" value={campaign.checkoutUrl} />
                 )}

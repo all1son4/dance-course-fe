@@ -206,7 +206,7 @@ export async function getAdminOverview(now = new Date()) {
       view: "operations",
       severity: "warning",
       title: "Часть писем или уведомлений задерживается",
-      detail: "Обычно проходит само; если дольше часа — открой «Систему».",
+      detail: "Обычно проходит само. Если дольше часа, открой «Систему».",
     });
   }
 

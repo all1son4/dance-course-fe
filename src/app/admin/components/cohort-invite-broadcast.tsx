@@ -78,13 +78,13 @@ const ADDRESS_STATUS: Record<
   CohortInviteAddressStatus,
   { label: string; tone: AdminTone }
 > = {
-  already_sent: { label: "Письмо уже ушло — пропустим", tone: "neutral" },
-  bought: { label: "Поток или Hub уже оплачен — пропустим", tone: "neutral" },
-  excluded: { label: "Отписка или исключение — пропустим", tone: "warning" },
-  in_progress: { label: "Отправляется сейчас — пропустим", tone: "neutral" },
-  invalid: { label: "Не похоже на адрес — пропустим", tone: "danger" },
+  already_sent: { label: "Пропустим: письмо уже ушло", tone: "neutral" },
+  bought: { label: "Пропустим: поток или Hub уже оплачен", tone: "neutral" },
+  excluded: { label: "Пропустим: отписка или исключение", tone: "warning" },
+  in_progress: { label: "Пропустим: отправляется сейчас", tone: "neutral" },
+  invalid: { label: "Пропустим: не похоже на адрес", tone: "danger" },
   ready: { label: "Отправим", tone: "success" },
-  ready_new: { label: "Отправим · покупок не было, письмо на EN", tone: "info" },
+  ready_new: { label: "Отправим на английском: покупок не было", tone: "info" },
 };
 
 const isReady = (status: CohortInviteAddressStatus) =>
@@ -165,7 +165,7 @@ const RulesButton = ({
           {`Resend пропускает ${dailyLimit} писем в сутки, ${reserve} из них оставлены для писем о покупках и тестов. Письмо выходит из счёта через 24 часа после отправки.`}
         </li>
         <li>
-          Дважды письмо не уйдёт: кому оно уже ушло, тот пропускается — и в партии, и при
+          Дважды письмо не уйдёт: кому оно уже ушло, тот пропускается и в партии, и при
           отправке по списку адресов.
         </li>
         <li>
@@ -215,7 +215,7 @@ const NextRecipientsTable = ({
               {index === boundary && (
                 <BatchDivider data-divider>
                   <td colSpan={4}>
-                    <span>{`Выше — эта партия, ниже — следующие`}</span>
+                    <span>Выше эта партия, ниже следующие</span>
                   </td>
                 </BatchDivider>
               )}
@@ -350,7 +350,7 @@ export const CohortInviteBroadcast = ({
           <EmptyState
             icon={<MailX aria-hidden />}
             title="Список не загрузился"
-            text="Нажми «Обновить»; если снова не выйдет — напиши разработчику."
+            text="Нажми «Обновить». Если снова не выйдет, напиши разработчику."
           />
         ) : (
           <Skeleton $height={120} />
@@ -416,7 +416,7 @@ export const CohortInviteBroadcast = ({
           <StatusLine status={invite.loadStatus} />
           {!snapshot.salesOpen && (
             <Callout tone="warning">
-              Продажи онлайн-группы закрыты — отправка недоступна.
+              Продажи онлайн-группы закрыты, поэтому отправка недоступна.
             </Callout>
           )}
           {!snapshot.unsubscribeConfigured && (
@@ -432,13 +432,13 @@ export const CohortInviteBroadcast = ({
                 !snapshot.renewal.plus && "Plus",
               ]
                 .filter(Boolean)
-                .join(" и ")}{" "}
-              — участники прошлого потока получат ссылку на страницу группы.
+                .join(" и ")}
+              , поэтому участники прошлого потока получат ссылку на страницу группы.
             </Callout>
           )}
           {!snapshot.hubOnSale && (
             <Callout tone="info">
-              Продажи Hub закрыты — блока «только Hub» в письме не будет.
+              Продажи Hub закрыты, поэтому блока «только Hub» в письме не будет.
             </Callout>
           )}
         </Stack>
@@ -482,7 +482,8 @@ export const CohortInviteBroadcast = ({
                   <li>
                     <strong>Продолжи завтра</strong>
                     <span>
-                      Сколько можно сегодня — на полосе ниже. Остальным — на другой день.
+                      Сколько можно отправить сегодня, видно на полосе ниже. Остальным
+                      письмо уйдёт в другой день.
                     </span>
                   </li>
                 </FirstSteps>
@@ -495,7 +496,7 @@ export const CohortInviteBroadcast = ({
                       ? "На сегодня всё"
                       : `Сегодня можно ещё ${letters(quota.remainingToday)}`}
                   </strong>
-                  <span>{`Лимит Resend — ${quota.dailyLimit} писем в сутки`}</span>
+                  <span>{`Resend пропускает ${quota.dailyLimit} писем в сутки`}</span>
                 </header>
                 <div
                   data-cells
@@ -540,7 +541,7 @@ export const CohortInviteBroadcast = ({
                 <Callout tone="info" icon={<Clock aria-hidden />} title="Продолжи позже">
                   {quota.nextBatch
                     ? `Партию из ${letters(quota.nextBatch.size)} можно будет отправить после ${formatDayMonthTime(quota.nextBatch.at)}: тогда из суточного счёта выйдут письма, ушедшие сутки назад.`
-                    : "Дневной остаток израсходован — продолжи завтра."}
+                    : "Дневной остаток израсходован, продолжи завтра."}
                 </Callout>
               ) : (
                 <BatchBar>
@@ -605,7 +606,7 @@ export const CohortInviteBroadcast = ({
         <div>
           <Disclosure
             title="Тестовое письмо"
-            hint="Необязательно · одно письмо себе, вне рассылки"
+            hint="Одно письмо себе, вне рассылки (по желанию)"
           >
             <Stack $gap={14}>
               <FieldNote>
@@ -633,15 +634,15 @@ export const CohortInviteBroadcast = ({
                       })
                     }
                   >
-                    <option value="en">EN — английский</option>
-                    <option value="pl">PL — польский</option>
-                    <option value="ru">RU — русский</option>
+                    <option value="en">Английский</option>
+                    <option value="pl">Польский</option>
+                    <option value="ru">Русский</option>
                   </Select>
                 </Field>
                 <Field
                   label={LINKS_COLUMN}
                   htmlFor="cohort-invite-test-links"
-                  hint="Участникам прошлого потока кнопки открывают оплату продления по спеццене, остальным — страницы группы и Hub."
+                  hint="Участникам прошлого потока кнопки открывают оплату продления по спеццене, остальным открывают страницы группы и Hub."
                 >
                   <Select
                     id="cohort-invite-test-links"
@@ -763,9 +764,9 @@ export const CohortInviteBroadcast = ({
         }
         description={
           invite.isSending
-            ? "Отправляю. Не закрывай вкладку — это займёт до минуты."
+            ? "Отправляю. Не закрывай вкладку, это займёт до минуты."
             : confirming === "list"
-              ? `Получат: ${summarizeAddresses(readyFromList.map((check) => check.email))}. Перед отправкой список проверится ещё раз — кто успел получить письмо или оплатить, будет пропущен.`
+              ? `Получат: ${summarizeAddresses(readyFromList.map((check) => check.email))}. Перед отправкой список проверится ещё раз: кто успел получить письмо или оплатить, будет пропущен.`
               : `Приглашение в ${snapshot.cohort.title} уйдёт первым ${batch.size} ${plural(batch.size, "адресату", "адресатам", "адресатам")} из списка ниже. Перед отправкой список пересчитается: кто успел оплатить, письма не получит. Останется на сегодня: ${Math.max(0, quota.remainingToday - batch.size)}.`
         }
         confirmLabel="Отправить"

@@ -77,7 +77,7 @@ export const LESSON_LANGUAGE_LABELS: Record<LessonLanguage, string> = {
 export const ADMIN_FEATURE_COPY: Record<AdminFeatureId, { description: string }> = {
   overview: {
     description:
-      "Всё, что требует внимания, ключевые цифры и ближайшие события — в одном месте.",
+      "Всё, что требует внимания, ключевые цифры и ближайшие события собраны в одном месте.",
   },
   "inspiration-hub": {
     description:
@@ -85,7 +85,7 @@ export const ADMIN_FEATURE_COPY: Record<AdminFeatureId, { description: string }>
   },
   broadcasts: {
     description:
-      "Выбери рассылку: внутри — получатели и отправка. Повторная отправка не затронет адреса, на которые письмо уже ушло.",
+      "Выбери рассылку, внутри будут получатели и отправка. Повторная отправка не затронет адреса, на которые письмо уже ушло.",
   },
   "invite-links": {
     description:
