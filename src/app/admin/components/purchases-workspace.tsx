@@ -281,7 +281,7 @@ const MonthSummaryPanel = ({
     ? [
         ...(summary.plnTotalMinor > 0 ? [summary.plnTotalLabel] : []),
         ...(summary.eurTotalMinor > 0 ? [summary.eurTotalLabel] : []),
-      ].join(" · ") || "0 PLN"
+      ].join(" и ") || "0 PLN"
     : "";
   const financialDataIncomplete = Boolean(
     summary && !summary.stripeFinancialDataComplete,
@@ -294,7 +294,7 @@ const MonthSummaryPanel = ({
   return (
     <Panel
       title="Сводка за месяц"
-      description="Только оплаты, подтверждённые Stripe. Суммы в злотых — как в отчёте; «Исходная стоимость» — сколько заплатил покупатель в своей валюте. Бесплатные доступы из админки не входят."
+      description="Только оплаты, подтверждённые Stripe. Суммы в злотых, как в отчёте. «Исходная стоимость» показывает, сколько заплатил покупатель в своей валюте. Бесплатные доступы из админки не входят."
       actions={
         <>
           {months.length > 0 && (
@@ -396,16 +396,16 @@ const MonthSummaryPanel = ({
 
         {products.length > 0 && (
           <Stack $gap={12}>
-            <SubHeading>По продуктам · исходная стоимость</SubHeading>
+            <SubHeading>Исходная стоимость по продуктам</SubHeading>
             <Breakdown>
               {products.map((product) => (
                 <li key={product.itemTitle}>
                   <div data-head>
                     <span>{product.itemTitle}</span>
                     <span>
-                      {product.salesCount} шт
+                      {product.salesCount} шт.
                       {product.amountLabels.length > 0
-                        ? ` · ${product.amountLabels.join(" · ")}`
+                        ? ` на ${product.amountLabels.join(" и ")}`
                         : ""}
                     </span>
                   </div>
@@ -428,7 +428,7 @@ const MonthSummaryPanel = ({
         )}
 
         <ReportBar>
-          <Muted>Отчёт за месяц — таблица подтверждённых продаж.</Muted>
+          <Muted>Отчёт за месяц: таблица подтверждённых продаж.</Muted>
           <Row $gap={8}>
             <AdminButton
               icon={<Download aria-hidden />}
@@ -548,7 +548,7 @@ export const PurchasesWorkspace = ({
             <Muted>
               Показано: {purchases.length}
               {purchases.length === PURCHASES_LIST_LIMIT
-                ? " — это максимум списка, уточни поиском или месяцем"
+                ? ". Это максимум списка, уточни поиском или месяцем"
                 : ""}
             </Muted>
           )}

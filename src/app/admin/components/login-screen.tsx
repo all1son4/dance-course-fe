@@ -139,7 +139,7 @@ export const LoginScreen = ({
       <Card>
         <Mark aria-hidden>AS</Mark>
         <Heading>Центр управления</Heading>
-        <Lead>Anna Strok · продажи, потоки и доступы</Lead>
+        <Lead>Продажи, потоки и доступы сайта Anna Strok</Lead>
         <Form onSubmit={onSubmit}>
           <PasswordField>
             <FieldLabel htmlFor="admin-password">Пароль</FieldLabel>

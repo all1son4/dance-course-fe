@@ -35,7 +35,7 @@ type PurchasesOverview = {
 
 const INVALID_REPORT_MONTH_STATUS_TEXT = "Такого месяца нет в списке. Обнови страницу.";
 const SEND_REPORT_FALLBACK_ERROR_TEXT =
-  "Отчёт не отправился. Попробуй ещё раз; если повторится — напиши разработчику.";
+  "Отчёт не отправился. Попробуй ещё раз, а если повторится, напиши разработчику.";
 
 const LOAD_ERROR_MESSAGES: Record<string, string> = {
   network_error:
@@ -44,7 +44,8 @@ const LOAD_ERROR_MESSAGES: Record<string, string> = {
 
 const RESEND_EMAIL_ERROR_MESSAGES: Record<string, string> = {
   network_error: "Письмо не отправлено: нет связи. Проверь интернет и повтори.",
-  purchase_not_succeeded: "Эта оплата не завершилась успехом — письмо не отправляется.",
+  purchase_not_succeeded:
+    "Эта оплата не завершилась успехом, поэтому письмо не отправляется.",
   rate_limited: RATE_LIMITED_STATUS_TEXT,
   succeeded_event_missing:
     "Это старая продажа, до переезда сайта: письмо для неё автоматически не собрать. Напиши покупателю со своей почты.",
@@ -294,7 +295,7 @@ export const usePurchasesAdmin = ({
         setStatus({
           text: terminalRecorded
             ? "Отмечено: внесено в кассу."
-            : "Отметка снята — продажа снова попадёт в напоминание о кассе.",
+            : "Отметка снята. Продажа снова попадёт в напоминание о кассе.",
           tone: terminalRecorded ? "success" : "info",
         });
       }

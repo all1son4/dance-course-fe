@@ -72,7 +72,7 @@ const cohortStatus = (
   }
   const started = Date.parse(cohort.startsAt) <= now;
   if (cohort.salesEnabled)
-    return { label: started ? "Идёт · продаётся" : "Продаётся", tone: "success" };
+    return { label: started ? "Идёт и продаётся" : "Продаётся", tone: "success" };
   const previous = cohorts.find((candidate) => candidate.id === cohort.previousCohortId);
   if (previous && !previous.closedAt)
     return { label: "Ждёт закрытия предыдущего", tone: "warning" };
@@ -385,7 +385,10 @@ export const CohortsPanel = ({
   const saveDuration = async (cohort: CohortOverview) => {
     const weeks = Number(durationDrafts[cohort.id]);
     if (!Number.isInteger(weeks) || weeks < 1 || weeks > 26) {
-      toast({ tone: "danger", title: "Длительность — целое число недель от 1 до 26." });
+      toast({
+        tone: "danger",
+        title: "Длительность должна быть целым числом недель от 1 до 26.",
+      });
       return;
     }
     setSavingDurationId(cohort.id);
@@ -511,7 +514,7 @@ export const CohortsPanel = ({
       title: `«${closing.title}» закрыт`,
       description:
         result.postStatus && result.postStatus !== "sent"
-          ? "Пост не отправился — повтори его в карточке потока."
+          ? "Пост не отправился. Повтори его в карточке потока."
           : result.nextCohortSalesOpened
             ? "Продажи следующего потока открыты."
             : undefined,
@@ -521,7 +524,7 @@ export const CohortsPanel = ({
         tone: "danger",
         title: "Следующий поток не стал текущим",
         description:
-          "Открой «Настройки потока» → «Исправить название или дату», сохрани без изменений — следующий поток станет текущим. Пока этого нет, ссылки продления не открывают оплату.",
+          "Открой «Настройки потока» → «Исправить название или дату», сохрани без изменений, и следующий поток станет текущим. Пока этого нет, ссылки продления не открывают оплату.",
       });
     }
     if (result.continuations.failures.length > 0) {
@@ -572,7 +575,7 @@ export const CohortsPanel = ({
       ) : ordered.length === 0 ? (
         <EmptyState
           title="Записей потоков пока нет"
-          text="Потоков пока нет. Напиши разработчику — первый поток заводится вместе с ним."
+          text="Потоков пока нет. Напиши разработчику: первый поток заводится вместе с ним."
         />
       ) : (
         <List>
@@ -621,7 +624,7 @@ export const CohortsPanel = ({
                       <dt>Длительность</dt>
                       <dd>
                         {cohort.durationWeeks}{" "}
-                        {plural(cohort.durationWeeks, "неделя", "недели", "недель")} · по
+                        {plural(cohort.durationWeeks, "неделя", "недели", "недель")}, по
                         плану до {formatDayMonth(cohort.plannedEndsAt)}
                       </dd>
                       {cohort.closedAt && (
@@ -699,7 +702,7 @@ export const CohortsPanel = ({
                     )}
                     {!cohort.closedAt && (
                       <FieldNote>
-                        Меняет дату окончания по плану — её видят покупатели Plus в «Моём
+                        Меняет дату окончания по плану. Её видят покупатели Plus в «Моём
                         доступе». Сам поток закрывается только кнопкой «Закрыть поток».
                       </FieldNote>
                     )}
@@ -858,7 +861,7 @@ export const CohortsPanel = ({
             )}
             {!closing.next && (
               <Callout tone="warning" icon={<CircleAlert aria-hidden />}>
-                Следующий поток не заведён — продажи открывать нечему.
+                Следующий поток не заведён, поэтому продажи открывать нечему.
               </Callout>
             )}
             {loadedAt < Date.parse(closing.plannedEndsAt) && (
@@ -866,7 +869,7 @@ export const CohortsPanel = ({
                 По плану поток идёт до {formatDayMonth(closing.plannedEndsAt)} (
                 {closing.durationWeeks}{" "}
                 {plural(closing.durationWeeks, "неделя", "недели", "недель")}). Если
-                закрыть сейчас, библиотека у Plus закончится раньше — через 7 дней после
+                закрыть сейчас, библиотека у Plus закончится раньше: через 7 дней после
                 закрытия.
               </Callout>
             )}
@@ -923,8 +926,8 @@ export const CohortsPanel = ({
                       <span>Закрепить пост</span>
                     </Check>
                     <Muted>
-                      Пост на английском — чаты международные. Цены и даты уже
-                      подставлены, ссылки на оплату — кнопками под постом.
+                      Пост на английском, потому что чаты международные. Цены и даты уже
+                      подставлены, ссылки на оплату будут кнопками под постом.
                     </Muted>
                     {isEditingPost ? (
                       <>
@@ -934,8 +937,8 @@ export const CohortsPanel = ({
                           onChange={(event) => setPostText(event.target.value)}
                         />
                         <Muted>
-                          *Звёздочки* — жирный, ~тильды~ — зачёркнутый, строки с «&gt; » в
-                          начале — цитата.
+                          *Звёздочки* делают текст жирным, ~тильды~ зачёркивают, строка с
+                          «&gt; » в начале становится цитатой.
                         </Muted>
                       </>
                     ) : (
