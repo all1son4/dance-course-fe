@@ -444,6 +444,32 @@ export default function SignupForm({
     } catch {
       // Storage can be blocked; the form simply starts empty.
     }
+    // Typed before the page's scripts ran (a slow phone): the letters are in the
+    // fields but not in the form's state, which would call them empty on send.
+    // What is already in a field wins over an older draft.
+    const typed = (id: string) =>
+      (document.getElementById(id) as HTMLInputElement | HTMLTextAreaElement | null)
+        ?.value ?? "";
+    const typedText = Object.fromEntries(
+      rules.questions
+        .filter(
+          (question) => question.kind === "short_text" || question.kind === "long_text",
+        )
+        .map((question) => [question.id, typed(`signup-${question.id}`)])
+        .filter(([, value]) => value),
+    );
+    const typedFields = Object.fromEntries(
+      (["fullName", "email", "instagram", "telegram"] as const)
+        .map((field) => [field, typed(`signup-${field}`)])
+        .filter(([, value]) => value),
+    );
+    if (Object.keys(typedFields).length || Object.keys(typedText).length) {
+      setValues((current) => ({
+        ...current,
+        ...typedFields,
+        answers: { ...current.answers, ...typedText },
+      }));
+    }
     // Only on arrival: a refresh that brings new questions keeps what is typed.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [draftKey, presetOfferId, previewNote, productCode, slug]);
