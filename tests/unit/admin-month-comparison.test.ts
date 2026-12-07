@@ -115,7 +115,7 @@ test("a closed month is compared with the previous month", () => {
     "970,00 PLN",
     "+195 PLN к прошлому месяцу",
     "Исходная стоимость",
-    "800,00 PLN · 45,00 EUR",
+    "800,00 PLN и 45,00 EUR",
     "в валюте покупателя",
     "Продаж в отчёте",
     "6",

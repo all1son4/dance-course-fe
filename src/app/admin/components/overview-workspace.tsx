@@ -18,6 +18,7 @@ import type { AdminOverview } from "@/lib/admin/overview";
 import type { AdminFeatureId } from "../lib/admin.types";
 import {
   AdminButton,
+  Badge,
   Callout,
   EmptyState,
   PageHeader,
@@ -173,7 +174,7 @@ export const OverviewWorkspace = ({
               value={metrics.sales.monthNet}
               hint={
                 metrics.sales.monthUnsettled > 0
-                  ? `После комиссий Stripe · ещё ${metrics.sales.monthUnsettled} ждут расчёта`
+                  ? `После комиссий Stripe. Ждут расчёта: ${metrics.sales.monthUnsettled}`
                   : metrics.sales.deltaPercent === null
                     ? "После комиссий Stripe"
                     : `${metrics.sales.deltaPercent > 0 ? "+" : ""}${metrics.sales.deltaPercent}% к тем же дням прошлого месяца`
@@ -200,7 +201,7 @@ export const OverviewWorkspace = ({
               value={metrics.cohort ? metrics.cohort.purchases : "—"}
               hint={
                 metrics.cohort
-                  ? `Plus ${metrics.cohort.plus} · Standard ${metrics.cohort.purchases - metrics.cohort.plus}`
+                  ? `${metrics.cohort.plus} Plus и ${metrics.cohort.purchases - metrics.cohort.plus} Standard`
                   : "Потоков пока нет"
               }
               onClick={() => onNavigate("online-group")}
@@ -235,10 +236,11 @@ export const OverviewWorkspace = ({
 
       <Columns>
         <Panel
-          title={
-            overview && overview.attention.length > 0
-              ? `Требует внимания · ${overview.attention.length}`
-              : "Требует внимания"
+          title="Требует внимания"
+          titleAction={
+            overview && overview.attention.length > 0 ? (
+              <Badge $tone="warning">{overview.attention.length}</Badge>
+            ) : undefined
           }
           description="Всё, что система не смогла решить сама, из всех разделов."
         >

@@ -163,7 +163,7 @@ export const BroadcastWorkspace = ({
                         <td data-label="Статус">
                           <Badge $tone={lead.status === "failed" ? "danger" : "info"}>
                             {lead.status === "failed"
-                              ? "Не дошло — уйдёт при следующей отправке"
+                              ? "Не дошло, уйдёт при следующей отправке"
                               : "Ожидает"}
                           </Badge>
                         </td>

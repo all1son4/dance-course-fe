@@ -89,20 +89,20 @@ const buildQueueSystem = ({
 
   if (queue.staleLeases > 0) {
     notes.push(
-      `Задержалось: ${queue.staleLeases}. Обычно проходит само за пару минут. Если число не уменьшается — нажми «Обновить»: задача появится ниже с кнопкой «Повторить».`,
+      `Задержалось: ${queue.staleLeases}. Обычно проходит само за пару минут. Если число не уменьшается, нажми «Обновить»: задача появится ниже с кнопкой «Повторить».`,
     );
   }
 
   if (isQueueStuck) {
     notes.push(
-      `Ждут обработки: ${queue.ready}, дольше всех — ${oldestAge}. Если так весь день — напиши разработчику.`,
+      `Ждут обработки: ${queue.ready}, самая старая ждёт ${oldestAge}. Если так весь день, напиши разработчику.`,
     );
   }
 
   // The counter is authoritative: the visible list is capped at 20 entries.
   if (deadLetters.length < queue.deadLetters) {
     notes.push(
-      `Показаны первые ${deadLetters.length} задач из ${queue.deadLetters}. Повтори видимые и обнови статус — появятся следующие.`,
+      `Показаны первые ${deadLetters.length} задач из ${queue.deadLetters}. Повтори видимые и обнови статус, тогда появятся следующие.`,
     );
   }
 
@@ -206,7 +206,7 @@ export const buildSystems = (snapshot: OperationsSnapshot): SystemHealth[] => {
       notes:
         failedReports > 0
           ? [
-              "Открой раздел «Покупки», выбери нужный месяц и нажми «Отправить на почту» — отчёт уйдёт заново.",
+              "Открой раздел «Покупки», выбери нужный месяц и нажми «Отправить на почту», и отчёт уйдёт заново.",
             ]
           : [],
       state: failedReports > 0 ? "alert" : "ok",

@@ -234,7 +234,7 @@ export const CohortTransitionGuide = ({
           </p>
           {!linksReady && (
             <Warning>
-              Сначала создай обе ссылки продления — иначе пост уйдёт без Plus и Standard.
+              Сначала создай обе ссылки продления, иначе пост уйдёт без Plus и Standard.
             </Warning>
           )}
           <Actions>
@@ -285,7 +285,7 @@ export const CohortTransitionBanner = ({
             Переход «{running.title}» → «{running.next.title}»
           </b>
           <Muted>
-            Старт {formatDayMonth(running.next.startsAt)} · готово {done} из 5 шагов
+            Старт {formatDayMonth(running.next.startsAt)}, готово {done} из 5 шагов
           </Muted>
         </div>
         <AdminButton
@@ -372,7 +372,7 @@ export const NextCohortForm = ({
     <Muted>
       Это только запись потока: продажи откроются, когда закроешь «{latest.title}».
       Сначала создай чат потока в Telegram, добавь бота администратором и отправь в чате
-      /register_chat — тогда он появится в списке.
+      /register_chat, тогда он появится в списке.
     </Muted>
     <Field label="Название" htmlFor="next-cohort-title">
       <Input
