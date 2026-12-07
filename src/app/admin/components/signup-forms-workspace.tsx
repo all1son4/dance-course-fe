@@ -269,7 +269,7 @@ const NewFormDialog = ({
       setError(signupErrorText(result.errorCode));
       return;
     }
-    done("Форма создана — это черновик");
+    done("Форма создана. Пока это черновик");
     onCreated(result.data.formId);
   };
 
@@ -293,7 +293,7 @@ const NewFormDialog = ({
     >
       <Meta>
         Форма появится черновиком: на сайте её не видно, пока не откроешь запись. Тексты
-        на других языках, поля и вопросы — в настройках.
+        на других языках, поля и вопросы настраиваются потом.
       </Meta>
       <Field
         htmlFor={`${ids}-title`}

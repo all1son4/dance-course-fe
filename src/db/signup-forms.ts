@@ -53,6 +53,11 @@ type SignupRoundPayment = {
  * never shows as paid in an older round). Null when the form has no product
  * (offline places are paid only by Anna's tick). The purchase's handle is
  * compared the way the form stores one: lower case, no «@».
+ *
+ * One purchase pays one seat. The email decides first: a gift bought with the
+ * buyer's own email and a friend's Instagram pays the buyer's answer when the
+ * buyer signed up too, not both. The handle counts only when the purchase's
+ * email belongs to no other answer in the round.
  */
 const sitePurchasesOfAnswer = ({
   archivedAt,
@@ -68,7 +73,15 @@ const sitePurchasesOfAnswer = ({
           ${archivedAt ? sql`AND coalesce(p.succeeded_at, p.first_seen_at) < ${archivedAt.toISOString()}::timestamptz` : sql``}
           AND (
             lower(btrim(p.customer_email_snapshot)) = ${signupAnswers.normalizedEmail}
-            OR ltrim(lower(btrim(p.customer_instagram_username_snapshot)), '@') = ${signupAnswers.instagramUsername}
+            OR (
+              ltrim(lower(btrim(p.customer_instagram_username_snapshot)), '@') = ${signupAnswers.instagramUsername}
+              AND NOT EXISTS (
+                SELECT 1 FROM ${signupAnswers} other
+                WHERE other.round_id = ${signupAnswers.roundId}
+                  AND other.id <> ${signupAnswers.id}
+                  AND other.normalized_email = lower(btrim(p.customer_email_snapshot))
+              )
+            )
           )`
     : null;
 

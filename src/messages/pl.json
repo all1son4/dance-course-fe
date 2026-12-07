@@ -1773,6 +1773,7 @@
     },
     "submit": "Zapisz się",
     "sending": "Wysyłamy",
+    "noScript": "Aby wysłać formularz, włącz JavaScript w przeglądarce.",
     "accepted": {
       "title": "Odpowiedź przyjęta",
       "text": "Dzięki, {name}! Jesteś na liście: „{form}”. Anna napisze do Ciebie na Instagramie ({instagram}), a miejsce będzie Twoje po opłaceniu.",

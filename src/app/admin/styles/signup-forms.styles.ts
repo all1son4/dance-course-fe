@@ -208,11 +208,17 @@ export const CardHead = styled.div`
   }
 `;
 
+/* The address in the admin's own type: it is read, not typed into a terminal. */
 export const SlugText = styled.span`
   color: var(--a-ink-3);
-  font-family: var(--a-mono);
   font-size: var(--a-text-sm);
   overflow-wrap: anywhere;
+`;
+
+/* A round tab's answer count: a quiet number, not a red «needs you» badge. */
+export const TabCount = styled.span`
+  color: var(--a-ink-3);
+  font-variant-numeric: tabular-nums;
 `;
 
 export const CardTiles = styled.dl`
@@ -511,6 +517,12 @@ export const QuestionList = styled.ol`
     display: block;
     font-weight: 600;
     overflow-wrap: anywhere;
+
+    /* «обязательный» sits after the question as its own mark, not a «·» tail. */
+    > * {
+      margin-left: 8px;
+      vertical-align: 1px;
+    }
   }
 
   small {

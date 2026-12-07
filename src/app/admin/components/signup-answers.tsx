@@ -1,4 +1,5 @@
 import {
+  Archive,
   Check,
   ChevronLeft,
   Download,
@@ -29,6 +30,7 @@ import {
 import { useSignupApi } from "../hooks/use-signup-api";
 import { formatDayMonth, plural } from "../lib/admin.utils";
 import {
+  answersCountText,
   formTitle,
   isAnswerPaid,
   markTone,
@@ -53,6 +55,7 @@ import {
   NoteInput,
   PersonCell,
   RoundLine,
+  TabCount,
   TableFrame,
 } from "../styles/signup-forms.styles";
 import { ConfirmDialog, SheetDialog } from "../ui/feedback";
@@ -209,17 +212,34 @@ const NoteField = ({
   );
 };
 
-const personMeta = (answer: SignupAnswer) =>
-  [
-    answer.customerPurchases > 0
-      ? `покупатель · ${answer.customerPurchases} ${plural(answer.customerPurchases, "покупка", "покупки", "покупок")}`
-      : "",
-    answer.source === "admin" ? "добавлено вручную" : "",
-    answer.telegram ?? "",
-    answer.country ?? "",
-  ]
-    .filter(Boolean)
-    .join(" · ");
+const COUNTRY_NAMES = new Map(
+  getLocalizedCountryOptions("ru").map((country) => [country.value, country.label]),
+);
+
+/*
+ * What else is known about the person, one line each (owner, 2026-12-07: no
+ * «a · b · c» strings): Telegram as a link, the country by name, a buyer's
+ * purchases on the site, a row Anna added herself.
+ */
+const PersonMeta = ({ answer }: { answer: SignupAnswer }) => (
+  <>
+    {answer.telegram ? (
+      <small>
+        Telegram <HandleLink handle={answer.telegram} network="telegram" />
+      </small>
+    ) : null}
+    {answer.country ? (
+      <small>{COUNTRY_NAMES.get(answer.country) ?? answer.country}</small>
+    ) : null}
+    {answer.customerPurchases > 0 ? (
+      <small>
+        {answer.customerPurchases}{" "}
+        {plural(answer.customerPurchases, "покупка", "покупки", "покупок")} на сайте
+      </small>
+    ) : null}
+    {answer.source === "admin" ? <small>Добавлено вручную</small> : null}
+  </>
+);
 
 /** An address wraps before its «@» when it must, never in the middle of a name. */
 const breakableEmail = (email: string) => {
@@ -301,7 +321,7 @@ const ManualRowDialog = ({
       setError(signupErrorText(result.errorCode));
       return;
     }
-    done(`${values.fullName.trim()} — строка добавлена`);
+    done(`Строка «${values.fullName.trim()}» добавлена`);
     onAdded();
   };
 
@@ -632,11 +652,16 @@ export const SignupAnswersView = ({
   const { round, marks } = data;
   const isCurrent = !round.archivedAt;
   const csvUrl = `${signupFormEndpoint(formId, "answers")}?round=${round.id}&format=csv`;
+  // The current round comes first; an archived one carries the archive mark.
   const tabs = data.rounds.map((tab) => ({
     id: tab.id,
-    label: tab.archivedAt
-      ? `Архив: ${tab.label} · ${tab.answers}`
-      : `${tab.label} · сейчас · ${tab.answers}`,
+    label: (
+      <>
+        {tab.archivedAt ? <Archive aria-label="Архив" role="img" size={14} /> : null}
+        {tab.label}
+        <TabCount aria-label={answersCountText(tab.answers)}>{tab.answers}</TabCount>
+      </>
+    ),
   }));
   const textLang = (answer: SignupAnswer) =>
     answer.locale ? <LangTag>{answer.locale.toUpperCase()}</LangTag> : null;
@@ -676,8 +701,9 @@ export const SignupAnswersView = ({
           />
         ) : null}
         <RoundLine>
-          Набор «{round.label}»: оплачено <strong>{view.paid}</strong>
-          {round.seatLimit !== null ? ` из ${round.seatLimit}` : ""} · записались{" "}
+          {isCurrent ? "Набор" : "Архивный набор"} «{round.label}»: оплачено{" "}
+          <strong>{view.paid}</strong>
+          {round.seatLimit !== null ? ` из ${round.seatLimit}` : ""}, записались{" "}
           <strong>{data.answers.length}</strong>
         </RoundLine>
       </Stack>
@@ -774,7 +800,7 @@ export const SignupAnswersView = ({
                         {answer.email ? (
                           <span data-email>{breakableEmail(answer.email)}</span>
                         ) : null}
-                        {personMeta(answer) ? <small>{personMeta(answer)}</small> : null}
+                        <PersonMeta answer={answer} />
                       </PersonCell>
                     </td>
                     <td data-paid>
@@ -837,7 +863,7 @@ export const SignupAnswersView = ({
                     {answer.instagram ? (
                       <HandleLink handle={answer.instagram} network="instagram" />
                     ) : null}
-                    {personMeta(answer) ? <small>{personMeta(answer)}</small> : null}
+                    <PersonMeta answer={answer} />
                   </PersonCell>
                   <Meta style={{ whiteSpace: "nowrap" }}>
                     {formatDayMonth(answer.submittedAt)}

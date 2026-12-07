@@ -234,7 +234,7 @@ export const SignupQuestionDialog = ({
             hint={
               lang === "en"
                 ? undefined
-                : "Пусто — на этом языке покажется английский текст."
+                : "Если оставить пустым, на этом языке покажется английский текст."
             }
           >
             <Input
@@ -274,8 +274,8 @@ export const SignupQuestionDialog = ({
                 name={`${ids}-size`}
                 onChange={(size) => update({ size })}
                 options={[
-                  { label: "Немного — одна строка", value: "short" },
-                  { label: "Много — большое поле", value: "long" },
+                  { label: "Одна строка", value: "short" },
+                  { label: "Большое поле", value: "long" },
                 ]}
                 value={draft.size}
               />
@@ -296,7 +296,7 @@ export const SignupQuestionDialog = ({
               </Field>
               <Field
                 label="Варианты"
-                hint="Переводы вариантов — во вкладках RU и PL. В ответах варианты видны по-русски, даже если человек выбирал по-польски."
+                hint="Переводы вариантов во вкладках «Русский» и «Polski». В ответах варианты видны по-русски, даже если человек выбирал по-польски."
               >
                 <OptionRows>
                   {draft.options.map((option, index) => (

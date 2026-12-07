@@ -12,6 +12,7 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  useSyncExternalStore,
 } from "react";
 
 import Button from "@/components/common/Button";
@@ -48,6 +49,7 @@ import {
   FormFields,
   GroupLabel,
   Hint,
+  NoScriptNote,
   QuietMark,
   ResultActions,
   ResultBox,
@@ -95,6 +97,7 @@ export type SignupFormCopy = {
   >;
   submit: string;
   sending: string;
+  noScript: string;
   accepted: {
     title: string;
     text: string;
@@ -120,6 +123,14 @@ type Values = {
 type Status = "accepted" | "closed" | "duplicate" | "full" | "idle" | "sending";
 
 const DRAFT_VERSION = "v1";
+const subscribeNever = () => () => {};
+/** False in the server's HTML and while it hydrates, true once the form runs. */
+const useHydrated = () =>
+  useSyncExternalStore(
+    subscribeNever,
+    () => true,
+    () => false,
+  );
 /** Longer than the database's slowest wake (20 s to connect) plus the write. */
 const SUBMIT_TIMEOUT_MS = 35_000;
 const FIELD_ORDER = ["offerId", "fullName", "email", "instagram", "telegram", "country"];
@@ -183,7 +194,7 @@ const LockIcon = () => (
 );
 
 /** The «запись закрыта» or «места закончились» card, also rendered by the page. */
-export const SignupClosedCard = ({
+const SignupClosedCard = ({
   backPath,
   copy,
   titleRef,
@@ -330,6 +341,7 @@ const ConsentText = ({ text }: { text: string }) => {
 
 export default function SignupForm({
   backPath,
+  closedAs = null,
   consentText,
   copy,
   countryOptions,
@@ -343,6 +355,12 @@ export default function SignupForm({
   tariffs,
 }: {
   backPath: string;
+  /**
+   * The page found sign-up closed or full. The form itself shows that card, so a
+   * refresh after a refused send changes its props instead of swapping in a new
+   * card: no second entrance, and the focus stays on the result.
+   */
+  closedAs?: "closed" | "full" | null;
   /** "… <link>privacy policy</link>." as the checkout words it. */
   consentText: string;
   copy: SignupFormCopy;
@@ -364,7 +382,15 @@ export default function SignupForm({
   const [touched, setTouched] = useState<Record<string, boolean>>({});
   const [submitted, setSubmitted] = useState(false);
   const [focusedField, setFocusedField] = useState<string | null>(null);
-  const [status, setStatus] = useState<Status>("idle");
+  const [status, setStatus] = useState<Status>(closedAs ?? "idle");
+  // The page closing under an open form (a refresh after a refused send).
+  const [seenClosedAs, setSeenClosedAs] = useState(closedAs);
+  if (closedAs !== seenClosedAs) {
+    setSeenClosedAs(closedAs);
+    if (closedAs && (status === "idle" || status === "sending")) setStatus(closedAs);
+  }
+  /** Arrived on a closed form: the page does not jump or move the focus. */
+  const arrivedClosed = useRef(closedAs !== null);
   const [submitError, setSubmitError] = useState("");
   const submissionKey = useRef<string | null>(null);
   /** The values the key was sent with: changed after a failed try, they get a new key. */
@@ -374,9 +400,10 @@ export default function SignupForm({
   const trapRef = useRef<HTMLInputElement>(null);
   const draftKey = `signup-form-draft:${DRAFT_VERSION}:${slug}`;
   const asksTariff = tariffs.length > 1 && !presetOfferId;
+  const hydrated = useHydrated();
 
   useEffect(() => {
-    if (!previewNote) {
+    if (!previewNote && !arrivedClosed.current) {
       void trackAnalyticsEvent("signup_form_viewed", {
         form_slug: slug,
         offer_id: presetOfferId ?? undefined,
@@ -438,6 +465,10 @@ export default function SignupForm({
   // result's title takes the focus so a screen reader says it.
   useEffect(() => {
     if (status === "idle" || status === "sending") return;
+    if (arrivedClosed.current) {
+      arrivedClosed.current = false;
+      return;
+    }
     window.scrollTo({ top: 0 });
     resultTitleRef.current?.focus({ preventScroll: true });
   }, [status]);
@@ -992,9 +1023,15 @@ export default function SignupForm({
           />
         </TrapField>
 
+        {/* Without the page's scripts a send would post the answers nowhere and
+            reload an empty form: before they run the button does not send (and
+            with no submit button Enter in a field does not either). */}
+        <noscript>
+          <NoScriptNote>{copy.noScript}</NoScriptNote>
+        </noscript>
         <SubmitRow>
           <Button
-            type="submit"
+            type={hydrated ? "submit" : "button"}
             buttonText={copy.submit}
             isLoading={status === "sending"}
             loadingText={copy.sending}

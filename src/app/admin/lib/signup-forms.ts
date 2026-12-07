@@ -44,17 +44,22 @@ export const signupFormEndpoint = (formId: string, ...rest: string[]) =>
 export const openSignupPreview = (formId: string) =>
   window.open(signupFormEndpoint(formId, "preview"), "_blank", "noopener");
 
-export const SIGNUP_PLACE_LABELS: Record<"impro-room" | "offline-beginners", string> = {
-  "impro-room": "Офлайн · Impro Room",
-  "offline-beginners": "Офлайн · начинающая группа",
+/** The offline cards a form can stand on, by the name Anna knows them. */
+export const SIGNUP_PLACE_NAMES: Record<"impro-room" | "offline-beginners", string> = {
+  "impro-room": "Impro Room",
+  "offline-beginners": "Начинающая группа",
 };
 
+/*
+ * Where the form shows on the site, said as a phrase rather than «Продукт · …»
+ * (owner, 2026-12-07: no dot-joined labels).
+ */
 export const bindingLabel = (binding: SignupBinding) =>
   binding.kind === "product"
-    ? `Продукт · ${binding.title}`
+    ? `На карточке «${binding.title}»`
     : binding.kind === "place"
-      ? SIGNUP_PLACE_LABELS[binding.place]
-      : "Без привязки";
+      ? `На офлайн-карточке «${SIGNUP_PLACE_NAMES[binding.place]}»`
+      : "Только по ссылке";
 
 /** The binding as one select value: «none», «product:<id>», «place:<place>». */
 export const bindingValue = (binding: SignupBinding) =>
@@ -77,12 +82,15 @@ export const bindingFromValue = (value: string) => {
   return { kind: "none" as const };
 };
 
-/** The language tabs of the texts Anna writes: English is required, the others fall back to it. */
+/**
+ * The language tabs of the texts Anna writes. English is required and stands in
+ * for an empty translation; the panel's own note says so, not the tab.
+ */
 export type SignupLang = "en" | "pl" | "ru";
 export const SIGNUP_LANG_TABS: Array<{ id: SignupLang; label: string }> = [
-  { id: "en", label: "EN · обязательно" },
-  { id: "ru", label: "RU" },
-  { id: "pl", label: "PL" },
+  { id: "en", label: "English" },
+  { id: "ru", label: "Русский" },
+  { id: "pl", label: "Polski" },
 ];
 
 export const formTitle = (form: { titleEn: string; titleRu: string | null }) =>
@@ -96,7 +104,7 @@ export const phaseLabel = (
   switch (phase) {
     case "open":
       return round?.closesAt
-        ? `Открыта · до ${formatDayMonthTime(round.closesAt)}`
+        ? `Открыта до ${formatDayMonthTime(round.closesAt)}`
         : "Открыта";
     case "full":
       return "Все места оплачены";
@@ -128,9 +136,9 @@ export const isTakingAnswers = (phase: SignupFormPhase) =>
   phase === "open" || phase === "full";
 
 export const QUESTION_KIND_LABELS: Record<SignupQuestionKind, string> = {
-  long_text: "Текст · развёрнуто",
+  long_text: "Развёрнутый ответ",
   multi_choice: "Несколько вариантов",
-  short_text: "Текст · коротко",
+  short_text: "Короткий ответ",
   single_choice: "Один вариант",
 };
 
@@ -150,9 +158,9 @@ export const shortDateTime = (value: string) =>
 export const answersCountText = (count: number) =>
   `${count} ${plural(count, "ответ", "ответа", "ответов")}`;
 
-/** «1 ответ уйдёт», «3 ответа уйдут»: the verb agrees with the count. */
-export const answersLeaveText = (count: number) =>
-  `${answersCountText(count)} ${plural(count, "уйдёт", "уйдут", "уйдут")}`;
+/** «1 ответ набора «Май» уйдёт в архив», «3 ответа … уйдут»: the verb agrees with the count. */
+export const answersLeaveText = (count: number, roundLabel: string) =>
+  `${answersCountText(count)} набора «${roundLabel}» ${plural(count, "уйдёт", "уйдут", "уйдут")} в архив этой формы`;
 
 /*
  * Row colours (owner, 2026-11-30): a mark tints the whole row softly, the way a
@@ -217,7 +225,7 @@ export const SIGNUP_ERROR_TEXTS: Record<string, string> = {
   instagram_invalid: "Проверь ник в Instagram.",
   invalid_origin: "Не получилось. Обнови страницу и попробуй ещё раз.",
   invalid_request_body: "Не получилось. Обнови страницу и попробуй ещё раз.",
-  mark_label_invalid: "Название отметки — до 40 знаков.",
+  mark_label_invalid: "Название отметки не длиннее 40 знаков.",
   mark_label_taken: "Такая отметка уже есть.",
   mark_not_found: "Отметки уже нет. Обнови страницу.",
   network_error: "Ошибка сети. Проверь интернет и попробуй ещё раз.",
@@ -236,11 +244,11 @@ export const SIGNUP_ERROR_TEXTS: Record<string, string> = {
   round_archived: "Этот набор уже в архиве: строки добавляются в текущий.",
   round_label_invalid: "Нужно название набора, до 40 знаков.",
   round_label_taken: "Набор с таким названием уже был. Придумай другое.",
-  seat_limit_invalid: "Лимит — целое число мест больше нуля.",
+  seat_limit_invalid: "Укажи лимит целым числом мест, больше нуля.",
   seats_full: "Все места оплачены.",
   signup_forms_unavailable:
     "Сайт не ответил вовремя. Подожди немного и попробуй ещё раз.",
-  slug_invalid: "Адрес — латиница, цифры и дефис, до 60 знаков.",
+  slug_invalid: "В адресе только латиница, цифры и дефис, не длиннее 60 знаков.",
   slug_locked: "На форму уже ответили, адрес не поменять.",
   slug_taken: "Такой адрес уже занят другой формой.",
   telegram_invalid: "Проверь ник в Telegram.",
