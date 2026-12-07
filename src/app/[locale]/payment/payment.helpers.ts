@@ -392,6 +392,14 @@ export const shouldMoveCheckoutFocus = (intent: CheckoutIntent) =>
   intent === "keyboard" || !isTouchPrimary();
 
 /**
+ * A step that opens puts the cursor in its first field only when the buyer is
+ * going by keyboard (Enter, Tab). After a click or a tap the step itself takes
+ * the focus, without a ring (owner, 2026-12-07: nothing gets focus by itself).
+ */
+export const shouldFocusOpenedStepField = (intent: CheckoutIntent) =>
+  intent === "keyboard";
+
+/**
  * Scrolls only when the element is not already comfortably in view: what the buyer
  * can see stays where it is, so the page does not move under their thumb.
  */

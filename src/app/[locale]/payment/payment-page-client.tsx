@@ -102,7 +102,7 @@ import {
   isCheckoutLinkStale,
   PAYMENT_INTENT_CREATION_DELAY_MS,
   pointCheckoutField,
-  shouldMoveCheckoutFocus,
+  shouldFocusOpenedStepField,
   STRIPE_INTENT_ERROR_TRANSLATION_KEYS,
 } from "./payment.helpers";
 import type { StripePaymentTabsProps } from "./StripePaymentTabs";
@@ -743,9 +743,9 @@ const PaymentPage = observer(function PaymentPage({
     progressItems.filter(Boolean).length / Math.max(progressItems.length, 1);
 
   /**
-   * Moves the buyer into a step. Its first open question takes focus only when that
-   * will not pop a phone keyboard up uninvited (see shouldMoveCheckoutFocus); the
-   * step itself takes it otherwise, so a screen reader follows. The page scrolls
+   * Moves the buyer into a step. Its first open question takes focus only when the
+   * buyer goes by keyboard (see shouldFocusOpenedStepField); the step itself takes
+   * it otherwise, so a screen reader follows and no field lights up by itself. The page scrolls
    * only when the step is not already in view.
    */
   const revealStep = (stepId: PaymentStep, intent: CheckoutIntent) => {
@@ -765,7 +765,7 @@ const PaymentPage = observer(function PaymentPage({
               )?.id ?? "",
             );
 
-      if (shouldMoveCheckoutFocus(intent)) {
+      if (shouldFocusOpenedStepField(intent)) {
         focusTarget?.focus({ preventScroll: true });
       } else {
         stepElement?.focus({ preventScroll: true });
