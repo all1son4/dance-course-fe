@@ -511,7 +511,8 @@ test("checkout sends all four accepted agreements with the existing customer fie
   for (const agreementName of agreementNames) {
     const agreement = page.locator(`input[name="${agreementName}"]`);
 
-    await page.locator(`label[for="${agreementName}"] > div`).click();
+    // The box itself (the first span in the label): the text beside it holds a link.
+    await page.locator(`label[for="${agreementName}"] > span`).first().click();
     await expect(agreement).toBeChecked();
   }
 
