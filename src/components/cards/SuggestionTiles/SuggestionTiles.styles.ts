@@ -123,7 +123,7 @@ export const Tile = styled.div<CompactProps & { $isFullRow: boolean }>`
     compact(
       $compactBelow,
       css`
-        --glass-radius: 28px;
+        --glass-radius: var(--radius-sheet);
       `,
     )}
 `;
@@ -181,7 +181,7 @@ export const TileButton = styled.button<CompactProps & { $isOpen: boolean }>`
         align-items: flex-start;
         gap: 12px;
         padding: 16px 44px 16px 16px;
-        border-radius: 28px;
+        border-radius: var(--radius-sheet);
         cursor: pointer;
         -webkit-tap-highlight-color: transparent;
         touch-action: manipulation;

@@ -10,6 +10,7 @@ import {
   getPreviousAccountingMonthValue,
 } from "@/lib/accounting-month";
 import { addWarsawCalendarDays } from "@/lib/inspiration-hub/calendar";
+import { formatMinorAmount } from "@/lib/minor-amount";
 import { getCohortsOverview } from "@/lib/online-group/cohort-admin";
 import { PLUS_HUB_GRACE_DAYS } from "@/lib/online-group/cohort-messages";
 import {
@@ -53,8 +54,8 @@ const getAdminEnvironment = () =>
       ? ("preview" as const)
       : ("development" as const);
 
-const formatPln = (minor: number) =>
-  `${new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 0 }).format(Math.round(minor / 100))} PLN`;
+/** The same money format as «Покупки» (lib/minor-amount). */
+const formatPln = (minor: number) => formatMinorAmount(minor, "pln");
 
 /** Production counts live Stripe sales only; elsewhere test-mode sales are the data. */
 const isProductionDatabase = () => process.env.VERCEL_ENV === "production";
@@ -205,7 +206,7 @@ export async function getAdminOverview(now = new Date()) {
       view: "operations",
       severity: "warning",
       title: "Часть писем или уведомлений задерживается",
-      detail: "Обычно проходит само; если дольше часа — открой «Систему».",
+      detail: "Обычно проходит само. Если дольше часа, открой «Систему».",
     });
   }
 

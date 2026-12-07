@@ -112,9 +112,14 @@ export const AbsolutePageLogo = styled.div`
     }
   }
 
+  /* Phones: the photo comes first (column-reverse), so it is capped to keep
+     the Online/Offline buttons on the first screen. */
   @media (max-width: 450px) {
     & .hero-mobile-bg {
       max-width: 100%;
+      max-height: 50svh;
+      /* The shorter photo would tuck the head under the header pill. */
+      margin-top: 20px;
     }
   }
 `;
@@ -157,11 +162,11 @@ export const MainTitle = styled.span`
   color: var(--ink);
 
   @media (max-width: 920px) {
-    font-size: 50px;
+    font-size: var(--text-display-md);
   }
 
   @media (max-width: 767px) {
-    font-size: 38px;
+    font-size: var(--text-display-sm);
   }
 `;
 
@@ -189,7 +194,7 @@ export const MainTitleDetail = styled.p`
   text-wrap: balance;
   font-weight: 600;
   font-size: var(--text-body);
-  line-height: 1.1;
+  line-height: 1.3;
   letter-spacing: 0;
   margin: 0;
   color: var(--ink);
@@ -309,7 +314,7 @@ export const AboutMeParagraph = styled.p`
   }
 `;
 
-/* Two by two while each cell still holds "@worldofdancepoland · Город" without
+/* Two by two while each cell still holds "@worldofdancepoland, Город" without
    squeezing; a single column of rows as soon as the block gets narrower. Sized
    by the block itself, because its width does not follow the screen. */
 export const AchievementsBox = styled.div`

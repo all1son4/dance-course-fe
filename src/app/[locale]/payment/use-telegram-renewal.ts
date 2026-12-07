@@ -196,8 +196,8 @@ export const useTelegramRenewal = ({
       // button press that does nothing.
       paymentStore.touchCustomerField("nickname");
       // A tap on the icon expected Telegram, not a keyboard: on a phone the
-      // message under the field is enough.
-      pointCheckoutField("nickname", "pointer");
+      // message under the field (said aloud) is enough.
+      pointCheckoutField("nickname", "pointer", paymentStore.customerErrors.nickname);
       return;
     }
 

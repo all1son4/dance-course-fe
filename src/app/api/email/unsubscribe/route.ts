@@ -18,7 +18,7 @@ const COPY = {
     title: "Unsubscribe",
     ask: "Press the button and we will stop sending you these invitations. Emails about your purchases and access will keep coming as usual.",
     button: "Unsubscribe",
-    done: "Done — this address will no longer receive our invitations. Emails about your purchases and access will keep coming as usual.",
+    done: "Done. This address will no longer receive our invitations. Emails about your purchases and access will keep coming as usual.",
     invalid:
       "This link is not valid or has expired. If you keep getting emails you do not want, message us.",
     failed: "Something went wrong. Please try again in a minute.",
@@ -27,7 +27,7 @@ const COPY = {
     title: "Wypisanie się",
     ask: "Naciśnij przycisk, a przestaniemy wysyłać Ci takie zaproszenia. Wiadomości o zakupach i dostępach będą przychodzić jak zwykle.",
     button: "Wypisz mnie",
-    done: "Gotowe — ten adres nie będzie już otrzymywać naszych zaproszeń. Wiadomości o zakupach i dostępach będą przychodzić jak zwykle.",
+    done: "Gotowe. Ten adres nie będzie już otrzymywać naszych zaproszeń. Wiadomości o zakupach i dostępach będą przychodzić jak zwykle.",
     invalid:
       "Ten link jest nieprawidłowy lub wygasł. Jeśli nadal dostajesz niechciane wiadomości, napisz do nas.",
     failed: "Coś poszło nie tak. Spróbuj ponownie za minutę.",
@@ -36,7 +36,7 @@ const COPY = {
     title: "Отписка",
     ask: "Нажми кнопку, и мы перестанем присылать такие приглашения. Письма о покупках и доступах будут приходить как обычно.",
     button: "Отписаться",
-    done: "Готово — на этот адрес больше не придут наши приглашения. Письма о покупках и доступах будут приходить как обычно.",
+    done: "Готово. На этот адрес больше не придут наши приглашения. Письма о покупках и доступах будут приходить как обычно.",
     invalid:
       "Ссылка недействительна или устарела. Если нежелательные письма продолжают приходить, напиши нам.",
     failed: "Что-то пошло не так. Попробуй ещё раз через минуту.",
@@ -64,10 +64,10 @@ const page = (
 
   return new Response(
     `<!doctype html>
-<html lang="${locale}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${escapeEmailHtml(copy.title)} · Anna Strok</title></head>
+<html lang="${locale}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${escapeEmailHtml(copy.title)} | Anna Strok</title></head>
 <body style="margin:0;padding:32px 16px;background:#f3f2ef;font-family:Arial,Helvetica,sans-serif;color:#121212;">
   <main style="max-width:480px;margin:0 auto;background:#fff;border:1px solid #e8e4df;border-radius:24px;padding:32px;">
-    <p style="margin:0 0 20px;color:#7c0002;font-size:11px;font-weight:700;letter-spacing:1.5px;">ANNA STROK · FRAME UP STRIP</p>
+    <p style="margin:0 0 20px;color:#7c0002;font-size:11px;font-weight:700;letter-spacing:1.5px;">FRAME UP STRIP BY ANNA STROK</p>
     <h1 style="margin:0 0 12px;font-size:24px;line-height:1.25;font-weight:600;">${escapeEmailHtml(copy.title)}</h1>
     <p style="margin:0;font-size:16px;line-height:1.5;">${escapeEmailHtml(message)}</p>
     ${form}

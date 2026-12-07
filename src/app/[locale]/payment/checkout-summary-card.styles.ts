@@ -193,7 +193,7 @@ export const SummaryBarHead = styled.button`
   &:focus-visible {
     outline: var(--focus-ring);
     outline-offset: -4px;
-    border-radius: 24px;
+    border-radius: var(--radius-tile);
   }
 `;
 
@@ -208,8 +208,8 @@ export const SummaryBarStep = styled.span`
   display: flex;
   align-items: center;
   gap: 10px;
-  color: rgba(72, 72, 72, 0.9);
-  font-size: 12.5px;
+  color: var(--ink-subtle);
+  font-size: var(--text-caption);
   line-height: 1.3;
 
   & > div {
@@ -320,7 +320,6 @@ export const CurrencyBox = styled.div`
   @media (max-width: 920px) {
     & [role="radiogroup"] {
       max-width: 146px;
-      height: 40px;
     }
 
     & [role="radio"] {

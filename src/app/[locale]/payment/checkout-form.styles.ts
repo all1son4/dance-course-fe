@@ -1,6 +1,7 @@
 import styled, { css } from "styled-components";
 
 import { glass } from "@/styles/mixins/glass";
+import { hitArea } from "@/styles/mixins/hitArea";
 import { gridRowReveal } from "@/styles/mixins/motion";
 
 export const FormBox = styled.form`
@@ -192,7 +193,7 @@ export const StepDot = styled.span<{ $state: CheckoutStepState }>`
           `
         : css`
             background: transparent;
-            color: rgba(72, 72, 72, 0.8);
+            color: var(--ink-subtle);
             border: 1px dashed rgba(72, 72, 72, 0.45);
           `}
 
@@ -220,7 +221,7 @@ export const StepTitle = styled.h2<{ $state: CheckoutStepState }>`
 
 export const StepMeta = styled.span`
   flex: 0 0 auto;
-  color: rgba(72, 72, 72, 0.8);
+  color: var(--ink-subtle);
   font-size: var(--text-caption);
   line-height: 1.3;
   text-align: right;
@@ -238,7 +239,7 @@ export const ConsentBox = styled.div`
   flex-direction: column;
   gap: 14px;
   padding: 18px 20px;
-  border-radius: 24px;
+  border-radius: var(--radius-tile);
   border: 1px solid rgba(0, 0, 0, 0.12);
   background: rgba(255, 255, 255, 0.34);
 
@@ -257,6 +258,9 @@ export const ConsentBox = styled.div`
 
 export const ConsentToggle = styled.button`
   appearance: none;
+  position: relative;
+  /* One text line tall; taps land on a 44px halo. */
+  ${hitArea()}
   align-self: flex-start;
   display: inline-flex;
   align-items: center;
@@ -314,7 +318,7 @@ export const PaymentLocked = styled.div`
   gap: 14px;
   margin: 20px 0 0;
   padding: 22px 24px;
-  border-radius: 28px;
+  border-radius: var(--radius-sheet);
   border: 1px dashed rgba(0, 0, 0, 0.2);
   background: rgba(255, 255, 255, 0.22);
 
@@ -370,10 +374,10 @@ export const PaymentPreparationError = styled.div`
   justify-content: space-between;
   gap: 12px;
   padding: 12px 16px;
-  border: 1px solid rgba(176, 24, 33, 0.24);
+  border: 1px solid rgba(182, 62, 3, 0.24);
   border-radius: 12px;
-  background: rgba(176, 24, 33, 0.05);
-  color: rgba(176, 24, 33, 1);
+  background: rgba(182, 62, 3, 0.05);
+  color: var(--danger);
   font-size: var(--text-caption);
   line-height: 1.4;
   font-weight: 500;
@@ -456,9 +460,11 @@ export const TelegramVerifyButton = styled.button<{ $isVerified: boolean }>`
   top: 38px;
   width: 38px;
   height: 38px;
+  /* Painted 38px inside the field; taps land on a 44px halo. */
+  ${hitArea()}
   border: 1px solid
     ${({ $isVerified }) =>
-      $isVerified ? "rgba(24, 112, 58, 0.36)" : "rgba(42, 171, 238, 0.34)"};
+    $isVerified ? "rgba(24, 112, 58, 0.36)" : "rgba(42, 171, 238, 0.34)"};
   border-radius: var(--radius-pill);
   background: ${({ $isVerified }) =>
     $isVerified ? "rgba(24, 112, 58, 1)" : "rgba(42, 171, 238, 1)"};
@@ -505,16 +511,16 @@ export const TelegramInputStatus = styled.p<{
   margin: 8px 0 0 2px;
   color: ${({ $tone }) => {
     if ($tone === "error") {
-      return "rgba(176, 24, 33, 1)";
+      return "var(--danger)";
     }
 
     if ($tone === "success") {
-      return "rgba(24, 112, 58, 1)";
+      return "var(--success)";
     }
 
-    return "rgba(72, 72, 72, 0.86)";
+    return "var(--ink-subtle)";
   }};
-  font-size: 12px;
+  font-size: var(--text-caption);
   font-weight: 500;
   line-height: 1.35;
 `;

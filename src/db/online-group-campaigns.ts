@@ -416,7 +416,7 @@ export const saveOnlineGroupSettings = async ({
   });
 
   const normalizedTitle =
-    normalizeTitle(title) || `${mainChat.title} · ${normalizedStartsAt.toISOString()}`;
+    normalizeTitle(title) || `${mainChat.title}, ${normalizedStartsAt.toISOString()}`;
   const [existing] = await db
     .select()
     .from(onlineGroupCampaigns)

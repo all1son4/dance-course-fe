@@ -112,7 +112,7 @@ const telegramSignal = async (now: Date): Promise<PulseSignal> => {
         label: "Telegram-бот",
         value: "Ошибки",
         // Telegram's own error text is English and technical: only when and what to do.
-        detail: `Последняя ошибка — ${formatAgo(lastErrorAt, now)}. Входы в чаты могут не обрабатываться. Если повторяется — напиши разработчику.`,
+        detail: `Последняя ошибка: ${formatAgo(lastErrorAt, now)}. Входы в чаты могут не обрабатываться. Если повторяется, напиши разработчику.`,
         tone: "danger",
       };
     }
@@ -163,7 +163,7 @@ export async function getSystemPulse(
       id: "last-sale",
       label: "Последняя оплата",
       value: formatAgo(db.lastSaleAt && new Date(db.lastSaleAt), now),
-      detail: `Последнее сообщение от Stripe — ${formatAgo(db.lastStripeEventAt && new Date(db.lastStripeEventAt), now)}.`,
+      detail: `Последнее сообщение от Stripe: ${formatAgo(db.lastStripeEventAt && new Date(db.lastStripeEventAt), now)}.`,
       tone: "neutral",
     },
     {
@@ -199,8 +199,8 @@ export async function getSystemPulse(
         db.attempts24h === 0
           ? "Попыток оплаты за сутки не было."
           : failRate >= 0.5 && db.failed24h >= 3
-            ? "Больше половины попыток не прошли — проверь оплату на сайте."
-            : "Отказы банков и брошенные оплаты — в пределах обычного.",
+            ? "Больше половины попыток не прошли. Проверь оплату на сайте."
+            : "Отказы банков и брошенные оплаты в пределах обычного.",
       tone:
         db.attempts24h === 0
           ? "neutral"

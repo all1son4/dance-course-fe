@@ -1,6 +1,7 @@
 import { runStripeBackgroundJobs } from "@/app/api/stripe/webhook/_lib/background-jobs";
 import { deleteOldOperationalEvents } from "@/db/operational-events";
 import { countOutstandingPolishTerminalSales } from "@/db/polish-terminal-sales";
+import { deleteExpiredSignupAnswers } from "@/db/signup-forms-admin";
 import { eraseSpentTelegramAccessTokenValues } from "@/db/telegram-access-token-records";
 import {
   enqueuePolishTerminalReminder,
@@ -88,6 +89,18 @@ export async function GET(request: Request) {
     outstandingCount: number;
     status: "duplicate" | "empty" | "enqueued";
   } | null = null;
+
+  // Sign-up answers keep 12 months after their round stopped taking answers.
+  // First, not last: one quick delete in the database, so a later step that
+  // runs out of the function's time never leaves answers past their date.
+  let signupAnswersError: string | null = null;
+  let signupAnswersDeleted: number | null = null;
+  try {
+    signupAnswersDeleted = await deleteExpiredSignupAnswers(now);
+  } catch (error) {
+    logSafeError("Daily maintenance: failed to delete expired sign-up answers", error);
+    signupAnswersError = "delete_expired_signup_answers_failed";
+  }
 
   try {
     const [standard, onlineGroup] = await Promise.all([
@@ -235,7 +248,8 @@ export async function GET(request: Request) {
     polishTerminalReminderError ||
     paymentJobsError ||
     spentInviteLinksError ||
-    oldEventsError,
+    oldEventsError ||
+    signupAnswersError,
   );
 
   return jsonNoStore(
@@ -260,6 +274,8 @@ export async function GET(request: Request) {
       spentInviteLinksResult,
       oldEventsError,
       oldEventsDeleted,
+      signupAnswersError,
+      signupAnswersDeleted,
       polishTerminalReminderError,
       polishTerminalReminderResult,
       ok: !hasFailure,

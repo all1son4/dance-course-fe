@@ -37,6 +37,7 @@ const TrackedNavLink = ({ item, isSelected, setMenuIsOpen }: TrackedNavLinkProps
     <NavLink
       ref={impressionTargetRef}
       href={item.href}
+      aria-current={isSelected ? "page" : undefined}
       $selected={isSelected}
       onClick={(event) => {
         item.onClick?.(event);

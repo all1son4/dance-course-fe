@@ -1,6 +1,7 @@
 import {
   Archive,
   ArchiveRestore,
+  CircleAlert,
   Copy,
   Link2,
   Mail,
@@ -16,7 +17,7 @@ import { EMAIL_PATTERN } from "@/lib/email-suggestion";
 import type { AdminInvitationEntry } from "../api/access-invitations/route";
 import { ADMIN_API_ENDPOINTS } from "../lib/admin.constants";
 import type { StatusMessage } from "../lib/admin.types";
-import { formatDateTime } from "../lib/admin.utils";
+import { formatDateTime, plural } from "../lib/admin.utils";
 import { requestAdminJson } from "../lib/admin-request";
 import { CopyField, useCopy } from "../ui/copy";
 import { ConfirmDialog } from "../ui/feedback";
@@ -25,10 +26,12 @@ import {
   AdminButton,
   Badge,
   Callout,
+  capsLabel,
   Disclosure,
   EmptyState,
   FieldNote,
   Meta,
+  Muted,
   Panel,
   Skeleton,
   Stack,
@@ -79,7 +82,7 @@ const KIND_HINTS: Record<Scope, Record<Kind, string>> = {
       "Письмо придёт со ссылкой на страницу: человек подтвердит Telegram и получит ссылки там же и письмом. Из чата прошлого потока уйдёт по обычному правилу после входа в новый.",
   },
   hub: {
-    join: "8 недель с сегодняшнего дня, письмо сразу со ссылкой. Если человек уже в Hub — доступ продлится без новой ссылки.",
+    join: "8 недель с сегодняшнего дня, письмо сразу со ссылкой. Если человек уже в Hub, доступ продлится без новой ссылки.",
     renewal:
       "Письмо придёт со ссылкой на страницу проверки Telegram. 8 недель запишутся в момент проверки и продолжат текущий Hub.",
   },
@@ -107,11 +110,7 @@ const Group = styled.fieldset`
   > legend {
     margin-bottom: 10px;
     padding: 0;
-    color: var(--a-ink-3);
-    font-size: var(--a-text-xs);
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
+    ${capsLabel}
   }
 `;
 
@@ -161,11 +160,7 @@ const ChoiceField = styled.div`
 /* «КОМУ», «ДОСТУПЫ»: the same small caption over each block of an open entry. */
 const BlockLabel = styled.p`
   margin: 4px 0 0;
-  color: var(--a-ink-3);
-  font-size: var(--a-text-xs);
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  ${capsLabel}
 `;
 
 /* «Письмо отправлено → Telegram подтверждён»: plain text; a failed step is red. */
@@ -339,9 +334,13 @@ const Entry = ({
   return (
     <Disclosure
       title={entry.fullName}
-      hint={`${PRODUCT_LABELS[entry.product]} · ${
-        isLegacy ? "ручной доступ" : entry.kind === "join" ? "вступление" : "продление"
-      } · ${formatDateTime(entry.createdAt)}`}
+      hint={`${
+        isLegacy
+          ? `Ручной доступ к ${PRODUCT_LABELS[entry.product]}`
+          : entry.kind === "join"
+            ? `Вступление в ${PRODUCT_LABELS[entry.product]}`
+            : `Продление ${PRODUCT_LABELS[entry.product]}`
+      } от ${formatDateTime(entry.createdAt)}`}
       aside={
         states.length > 0
           ? states.map((state) => (
@@ -356,17 +355,15 @@ const Entry = ({
         {!isLegacy && (
           <>
             <BlockLabel>Кому</BlockLabel>
-            <Meta>
-              {[
-                entry.email,
-                entry.locale
-                  ? `письмо на ${LOCALE_NAMES_PREPOSITIONAL[entry.locale as Locale] ?? entry.locale}`
-                  : "",
-                entry.cohortTitle ?? "",
-              ]
-                .filter(Boolean)
-                .join(" · ")}
-            </Meta>
+            {/* One fact per line: no dot-joined strings (owner, 2026-12-07). */}
+            <Meta>{entry.email}</Meta>
+            {entry.locale && (
+              <Meta>
+                Письмо на{" "}
+                {LOCALE_NAMES_PREPOSITIONAL[entry.locale as Locale] ?? entry.locale}
+              </Meta>
+            )}
+            {entry.cohortTitle && <Meta>Поток {entry.cohortTitle}</Meta>}
             {!entry.revoked && <StatusChain entry={entry} />}
             {entry.note && <Meta>Заметка: {entry.note}</Meta>}
           </>
@@ -468,6 +465,7 @@ type InvitationFormState = ReturnType<typeof emptyForm>;
 /** Кому and Доступ of a new invitation; the parent owns the state and the sending. */
 const InvitationForm = ({
   canSend,
+  sendBlocker,
   emailHint,
   form,
   isSending,
@@ -478,6 +476,8 @@ const InvitationForm = ({
   update,
 }: {
   canSend: boolean;
+  /** Why the button is off, said next to it instead of a silent grey button. */
+  sendBlocker: string;
   emailHint: { email: string; text: string } | null;
   form: InvitationFormState;
   isSending: boolean;
@@ -612,6 +612,7 @@ const InvitationForm = ({
       >
         Отправить приглашение
       </AdminButton>
+      {!canSend && !isSending && sendBlocker && <Muted>{sendBlocker}</Muted>}
     </FormActions>
   </Form>
 );
@@ -631,6 +632,8 @@ export const AccessInvitations = ({
   const [target, setTarget] = useState<Target | null>(null);
   const [entries, setEntries] = useState<AdminInvitationEntry[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  // The last load failed: «Приглашений пока нет» would be untrue.
+  const [failed, setFailed] = useState(false);
   const [isSending, setIsSending] = useState(false);
   const [status, setStatus] = useState<StatusMessage>(null);
   const [emailHint, setEmailHint] = useState<{ email: string; text: string } | null>(
@@ -668,12 +671,14 @@ export const AccessInvitations = ({
     setIsLoading(false);
     if (result.unauthorized) return onUnauthorized();
     if (!result.ok) {
+      setFailed(true);
       setStatus({
         tone: "error",
         text: "Не получилось загрузить приглашения. Обнови страницу.",
       });
       return;
     }
+    setFailed(false);
     setTarget(result.data.target ?? null);
     setEntries(result.data.entries ?? []);
   }, [endpoint, onUnauthorized]);
@@ -703,7 +708,7 @@ export const AccessInvitations = ({
     setEmailHint({
       email,
       text: known
-        ? `Уже есть в базе${locale ? ` — язык последней покупки: ${LOCALE_NAMES[locale]}` : ""}.`
+        ? `Уже есть в базе.${locale ? ` Язык последней покупки: ${LOCALE_NAMES[locale]}.` : ""}`
         : "Новый человек: появится в базе с этой почтой.",
     });
   };
@@ -745,7 +750,7 @@ export const AccessInvitations = ({
         ? { tone: "success", text: `Приглашение для ${name} отправлено.` }
         : {
             tone: "info",
-            text: `Приглашение для ${name} создано, но письмо пока не ушло. Повтор будет автоматически — или нажми «Отправить письмо ещё раз».`,
+            text: `Приглашение для ${name} создано, но письмо пока не ушло. Сайт повторит отправку сам, или нажми «Отправить письмо ещё раз».`,
           },
     );
     setForm(emptyForm(scope));
@@ -776,7 +781,7 @@ export const AccessInvitations = ({
         : result.ok && result.data.status === "queued"
           ? {
               tone: "info",
-              text: `Письмо для ${entry.fullName} пока не ушло — повтор будет автоматически.`,
+              text: `Письмо для ${entry.fullName} пока не ушло. Сайт повторит отправку сам.`,
             }
           : { tone: "error", text: "Не получилось отправить письмо. Попробуй ещё раз." },
     );
@@ -801,7 +806,7 @@ export const AccessInvitations = ({
         : outcome === "queued"
           ? {
               tone: "info",
-              text: `Ссылки для ${entry.fullName} созданы, письмо пока не ушло — повтор будет автоматически.`,
+              text: `Ссылки для ${entry.fullName} созданы. Письмо пока не ушло, сайт повторит отправку сам.`,
             }
           : outcome === "no_links"
             ? {
@@ -811,7 +816,7 @@ export const AccessInvitations = ({
             : outcome === "needs_telegram"
               ? {
                   tone: "info",
-                  text: `${entry.fullName} ещё не подтвердили Telegram — сначала страница проверки.`,
+                  text: `${entry.fullName} ещё не подтвердили Telegram. Сначала нужна страница проверки.`,
                 }
               : {
                   tone: "error",
@@ -840,8 +845,8 @@ export const AccessInvitations = ({
         ? {
             tone: "success",
             text: archived
-              ? `${entry.fullName} — в архиве журнала. Доступы не изменились.`
-              : `${entry.fullName} — снова в журнале.`,
+              ? `Запись «${entry.fullName}» в архиве журнала. Доступы не изменились.`
+              : `Запись «${entry.fullName}» снова в журнале.`,
           }
         : { tone: "error", text: "Не получилось. Попробуй ещё раз." },
     );
@@ -874,7 +879,7 @@ export const AccessInvitations = ({
         ? `в чате «${titleOf(chat.accessKey)}»`
         : chat.membership === "absent"
           ? `нет в чате «${titleOf(chat.accessKey)}»`
-          : `«${titleOf(chat.accessKey)}» — Telegram не ответил`,
+          : `по чату «${titleOf(chat.accessKey)}» Telegram не ответил`,
     );
     setStatus({
       tone: "info",
@@ -910,7 +915,7 @@ export const AccessInvitations = ({
     // Inside the dialog the error stays in the dialog.
     setRevokeError(
       outcome === "already_used"
-        ? "Приглашением уже воспользовались — отозвать его нельзя."
+        ? "Приглашением уже воспользовались, отозвать его нельзя."
         : outcome === "telegram_failed"
           ? "Telegram не ответил, ничего не изменилось. Попробуй ещё раз."
           : "Не получилось отозвать. Попробуй ещё раз.",
@@ -939,6 +944,15 @@ export const AccessInvitations = ({
     !isSending &&
     form.firstName.trim() !== "" &&
     EMAIL_PATTERN.test(form.email.trim());
+  const missing = [
+    form.firstName.trim() === "" ? "имя" : "",
+    EMAIL_PATTERN.test(form.email.trim()) ? "" : "почта",
+  ].filter(Boolean);
+  const sendBlocker = !target
+    ? "Отправка ждёт, пока загрузится список приглашений."
+    : missing.length > 0
+      ? `Чтобы отправить, заполни: ${missing.join(" и ")}.`
+      : "";
   const where =
     target?.ready && scope === "group"
       ? `в текущий поток «${target.cohortTitle}» (чат «${target.chatTitle}»)`
@@ -961,6 +975,7 @@ export const AccessInvitations = ({
         ) : (
           <InvitationForm
             canSend={canSend}
+            sendBlocker={sendBlocker}
             emailHint={emailHint}
             form={form}
             isSending={isSending}
@@ -979,7 +994,7 @@ export const AccessInvitations = ({
 
       <Panel
         title="Журнал приглашений"
-        description="Кому, что и на каком шаге. Нажми на строку — откроются ссылки и действия."
+        description="Кому, что и на каком шаге. Нажми на строку, чтобы открыть ссылки и действия."
         actions={
           <AdminButton
             size="sm"
@@ -997,6 +1012,13 @@ export const AccessInvitations = ({
             <Skeleton $height={96} />
             <Skeleton $height={96} />
           </Stack>
+        ) : failed && entries.length === 0 ? (
+          <EmptyState
+            icon={<CircleAlert aria-hidden />}
+            title="Не удалось загрузить приглашения"
+            text="Пока список не загрузится, отправить новое приглашение нельзя."
+            action={<AdminButton onClick={() => void load()}>Повторить</AdminButton>}
+          />
         ) : entries.length === 0 ? (
           <EmptyState title="Приглашений пока нет" />
         ) : (
@@ -1004,23 +1026,28 @@ export const AccessInvitations = ({
             {needsHelp > 0 && (
               <Callout tone="danger">
                 {needsHelp === 1
-                  ? "Одной записи нужна твоя помощь — она стоит первой."
+                  ? "Одной записи нужна твоя помощь, она стоит первой."
                   : `Записей, которым нужна твоя помощь: ${needsHelp}. Они стоят первыми.`}
               </Callout>
             )}
             {shown.rows.map(renderEntry)}
             {shown.toggle}
             {ordered.length === 0 && (
-              <EmptyState title="В журнале пусто — всё завершённое в архиве" />
+              <EmptyState
+                title="В журнале пусто"
+                text="Всё завершённое лежит в архиве."
+              />
             )}
             {archivedEntries.length > 0 && (
               <FieldNote>
                 <TextButton type="button" onClick={() => setArchiveOpen(!archiveOpen)}>
-                  {archiveOpen ? "Свернуть архив" : `Архив · ${archivedEntries.length}`}
+                  {archiveOpen
+                    ? "Свернуть архив"
+                    : `Показать архив: ${archivedEntries.length} ${plural(archivedEntries.length, "запись", "записи", "записей")}`}
                 </TextButton>
                 {archiveOpen
                   ? ""
-                  : " · завершённые и убранные вручную; доступы у людей не меняются"}
+                  : ". Там завершённые и убранные вручную приглашения, доступы у людей от этого не меняются."}
               </FieldNote>
             )}
             {archiveOpen && archivedEntries.map(renderEntry)}
@@ -1047,7 +1074,7 @@ export const AccessInvitations = ({
         title="Отозвать приглашение?"
         description={
           revoking
-            ? `Ссылки и страница для ${revoking.fullName} перестанут работать, а приглашение не будет считаться участником. Вернуть его нельзя — только пригласить заново.`
+            ? `Ссылки и страница для ${revoking.fullName} перестанут работать, а приглашение не будет считаться участником. Вернуть его нельзя, можно только пригласить заново.`
             : ""
         }
         confirmLabel="Отозвать"

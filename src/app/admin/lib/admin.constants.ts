@@ -47,6 +47,7 @@ export const ADMIN_FEATURES: AdminFeature[] = [
   { id: "online-group", label: "Online Group", group: "products" },
   { id: "inspiration-hub", label: "Inspiration Hub", group: "products" },
   { id: "invite-links", label: "Ссылки доступа", group: "products" },
+  { id: "signup-forms", label: "Формы записи", group: "products" },
   { id: "broadcasts", label: "Рассылки", group: "more" },
   { id: "operations", label: "Система", group: "more" },
 ];
@@ -76,7 +77,7 @@ export const LESSON_LANGUAGE_LABELS: Record<LessonLanguage, string> = {
 export const ADMIN_FEATURE_COPY: Record<AdminFeatureId, { description: string }> = {
   overview: {
     description:
-      "Всё, что требует внимания, ключевые цифры и ближайшие события — в одном месте.",
+      "Всё, что требует внимания, ключевые цифры и ближайшие события собраны в одном месте.",
   },
   "inspiration-hub": {
     description:
@@ -84,7 +85,7 @@ export const ADMIN_FEATURE_COPY: Record<AdminFeatureId, { description: string }>
   },
   broadcasts: {
     description:
-      "Выбери рассылку: внутри — получатели и отправка. Повторная отправка не затронет адреса, на которые письмо уже ушло.",
+      "Выбери рассылку, внутри будут получатели и отправка. Повторная отправка не затронет адреса, на которые письмо уже ушло.",
   },
   "invite-links": {
     description:
@@ -104,5 +105,9 @@ export const ADMIN_FEATURE_COPY: Record<AdminFeatureId, { description: string }>
   sales: {
     description:
       "Какие продукты и тарифы сейчас продаются на сайте. Доступы прежних покупателей не меняются.",
+  },
+  "signup-forms": {
+    description:
+      "Свои формы вместо гугл-форм: запись открывается и закрывается здесь, ответы остаются на сайте, оплаты отмечаются сами.",
   },
 };

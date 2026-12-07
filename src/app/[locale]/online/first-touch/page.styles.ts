@@ -131,12 +131,12 @@ export const Title = styled(HeroTitle)`
   margin: 0 0 40px;
 
   @media (max-width: 920px) {
-    font-size: 50px;
+    font-size: var(--text-display-md);
   }
 
   @media (max-width: 767px) {
     margin: 0 0 30px;
-    font-size: 38px;
+    font-size: var(--text-display-sm);
   }
 `;
 
@@ -144,7 +144,7 @@ export const Subtitle = styled.p`
   font-weight: 600;
   font-style: normal;
   font-size: var(--text-body);
-  line-height: 1.1;
+  line-height: 1.3;
   letter-spacing: 0;
   color: var(--ink);
   margin: 0 0 20px 0;
@@ -221,7 +221,7 @@ export const StartNote = styled.p`
   line-height: 1.5;
   letter-spacing: 0;
   margin: 10px 0 0;
-  color: rgba(12, 12, 12, 1);
+  color: var(--ink);
 `;
 
 export const ButtonBox = styled.div`
@@ -301,7 +301,7 @@ export const CourseProgramTextBox = styled.div`
 export const CourseProgramTitle = styled.h2`
   font-weight: 400;
   font-style: normal;
-  font-size: 50px;
+  font-size: var(--text-display);
   line-height: 1.1;
   letter-spacing: 0;
   margin: 0 0 80px 0;

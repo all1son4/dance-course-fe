@@ -44,4 +44,9 @@ export type TInput = {
   isComplete?: boolean;
   /** Fixed text inside the field before the value ("@" for a handle). */
   prefix?: string;
+  /** A nickname: the phone keyboard neither capitalises nor "corrects" it. */
+  isHandle?: boolean;
+  /** "words" for a person's name: «анна ковальская» comes out «Анна Ковальская». */
+  autoCapitalize?: "none" | "sentences" | "words";
+  maxLength?: number;
 };

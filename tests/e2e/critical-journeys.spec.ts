@@ -91,7 +91,7 @@ test("[BEH-ENTRY-01] First Touch entry remains a lead dialog instead of direct c
   ).toBeVisible();
 });
 
-test("[BEH-ENTRY-02] Online Group entry follows the authoritative sales switch", async ({
+test("[BEH-ENTRY-02] Online Group entry follows the authoritative sales switch and its sign-up form", async ({
   page,
 }) => {
   const product = SELLABLE_PRODUCTS["online-group-anna-strok"];
@@ -115,10 +115,43 @@ test("[BEH-ENTRY-02] Online Group entry follows the authoritative sales switch",
   // so screen readers can tell the two apart.
   const purchaseLinks = page.getByRole("link", { name: /^Buy(?: — .+)?$/u });
 
+  // A plan that cannot be bought leads to the cohort's open sign-up form, with
+  // its tariff, or shows its price without any action.
+  const planOfferIds =
+    catalogProduct?.offers
+      .filter((offer) => offer.code === "standard" || offer.code === "library-access")
+      .map((offer) => offer.id) ?? [];
+  const offerOf = (href: string) =>
+    new URL(href, "https://site.invalid").searchParams.get("offer") ?? "";
+  const hrefsOf = (name: RegExp) =>
+    page
+      .getByRole("link", { name })
+      .evaluateAll((links) => links.map((link) => link.getAttribute("href") ?? ""));
+  const signupHrefs = await hrefsOf(/^Sign up — .+$/u);
+  const buyOfferIds = (await hrefsOf(/^Buy(?: — .+)?$/u)).map(offerOf);
+  for (const href of signupHrefs) {
+    expect(href, href).toMatch(/^\/signup\/[a-z0-9-]+\?offer=/u);
+    expect(planOfferIds, href).toContain(offerOf(href));
+    // A plan is either bought or signed up for, never both.
+    expect(buyOfferIds, href).not.toContain(offerOf(href));
+  }
+
   if (!catalogProduct?.salesEnabled || expectedOfferIds.length === 0) {
-    // Closed plans show their price without any action.
     await expect(purchaseLinks).toHaveCount(0);
     await expect(page.locator('a[href*="/payment?"]')).toHaveCount(0);
+
+    if (signupHrefs[0]) {
+      const response = await page.goto(signupHrefs[0]);
+
+      expect(response?.status()).toBe(200);
+      // The plan cards are cached for 30 seconds: a round closed or filled up
+      // meanwhile shows its card instead of the questionnaire.
+      await expect(
+        page.getByRole("heading", {
+          name: /^(Sign-up form|Sign-up is closed|No places left)$/u,
+        }),
+      ).toBeVisible();
+    }
     return;
   }
 
@@ -405,7 +438,7 @@ test("success result stays pending until Stripe confirms success", async ({ page
 
   await expect(page.getByText("Payment successful")).toHaveCount(0);
   await expect(
-    page.getByText("Your payment is still processing — please do not pay again", {
+    page.getByText("Your payment is still processing, so please do not pay again", {
       exact: false,
     }),
   ).toBeVisible();
@@ -478,7 +511,8 @@ test("checkout sends all four accepted agreements with the existing customer fie
   for (const agreementName of agreementNames) {
     const agreement = page.locator(`input[name="${agreementName}"]`);
 
-    await page.locator(`label[for="${agreementName}"] > div`).click();
+    // The box itself (the first span in the label): the text beside it holds a link.
+    await page.locator(`label[for="${agreementName}"] > span`).first().click();
     await expect(agreement).toBeChecked();
   }
 

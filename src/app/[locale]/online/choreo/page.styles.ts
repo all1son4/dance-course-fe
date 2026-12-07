@@ -112,12 +112,12 @@ export const Title = styled(HeroTitle)`
   margin: 0 0 40px;
 
   @media (max-width: 920px) {
-    font-size: 50px;
+    font-size: var(--text-display-md);
     word-wrap: break-word;
   }
 
   @media (max-width: 767px) {
-    font-size: 38px;
+    font-size: var(--text-display-sm);
   }
 `;
 

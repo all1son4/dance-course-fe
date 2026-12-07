@@ -1,6 +1,6 @@
 "use client";
 
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 
 import Button from "@/components/common/Button";
 import EmailSuggestion from "@/components/common/EmailSuggestion";
@@ -9,7 +9,13 @@ import { getEmailSuggestion } from "@/lib/email-suggestion";
 import { EMAIL_PATTERN } from "@/lib/email-suggestion";
 import { trackAnalyticsEvent } from "@/lib/mixpanel-analytics";
 
-import { RequestForm, RequestMessage, RequestRow } from "./access-aside.styles";
+import {
+  RequestForm,
+  RequestMessage,
+  RequestRow,
+  RequestSent,
+} from "./access-aside.styles";
+import { QuietButton } from "./access-cards.styles";
 
 type RequestLinkFormProps = {
   locale: string;
@@ -18,6 +24,8 @@ type RequestLinkFormProps = {
     emailSuggestion: string;
     error: string;
     invalid: string;
+    otherEmail: string;
+    rateLimited: string;
     sent: string;
     submit: string;
   };
@@ -29,7 +37,11 @@ type RequestLinkFormProps = {
  */
 export default function RequestLinkForm({ locale, texts }: RequestLinkFormProps) {
   const [email, setEmail] = useState("");
-  const [state, setState] = useState<"idle" | "sending" | "sent" | "error">("idle");
+  const [state, setState] = useState<"idle" | "sending" | "sent" | "error" | "limited">(
+    "idle",
+  );
+  // «Указать другой email» brings the field back with the cursor in it.
+  const refocusField = useRef(false);
   const [invalid, setInvalid] = useState(false);
   const [isTyping, setIsTyping] = useState(false);
   const suggestion = getEmailSuggestion(email, { isTyping });
@@ -56,7 +68,7 @@ export default function RequestLinkForm({ locale, texts }: RequestLinkFormProps)
         headers: { "Content-Type": "application/json" },
         method: "POST",
       });
-      setState(response.ok ? "sent" : "error");
+      setState(response.ok ? "sent" : response.status === 429 ? "limited" : "error");
       void trackAnalyticsEvent("my_access_link_request_result", {
         result: response.ok
           ? "accepted"
@@ -70,11 +82,28 @@ export default function RequestLinkForm({ locale, texts }: RequestLinkFormProps)
     }
   };
 
+  useEffect(() => {
+    if (state !== "idle" || !refocusField.current) return;
+    refocusField.current = false;
+    document.getElementById("email")?.focus();
+  }, [state]);
+
   if (state === "sent") {
     return (
-      <RequestMessage $tone="info" role="status">
-        {texts.sent}
-      </RequestMessage>
+      <RequestSent>
+        <RequestMessage $tone="info" role="status">
+          {texts.sent}
+        </RequestMessage>
+        <QuietButton
+          type="button"
+          onClick={() => {
+            refocusField.current = true;
+            setState("idle");
+          }}
+        >
+          {texts.otherEmail}
+        </QuietButton>
+      </RequestSent>
     );
   }
 
@@ -116,9 +145,9 @@ export default function RequestLinkForm({ locale, texts }: RequestLinkFormProps)
           width="260px"
         />
       </RequestRow>
-      {state === "error" && (
+      {(state === "error" || state === "limited") && (
         <RequestMessage $tone="error" role="alert">
-          {texts.error}
+          {state === "limited" ? texts.rateLimited : texts.error}
         </RequestMessage>
       )}
     </RequestForm>

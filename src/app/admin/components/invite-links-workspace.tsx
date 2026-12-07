@@ -1,4 +1,4 @@
-import { Archive, ArchiveRestore, Link2, RefreshCw } from "lucide-react";
+import { Archive, ArchiveRestore, CircleAlert, Link2, RefreshCw } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import styled from "styled-components";
 
@@ -9,7 +9,7 @@ import type {
   SelectOption,
   StatusMessage,
 } from "../lib/admin.types";
-import { formatDateTime, resolveLinkStateLabel } from "../lib/admin.utils";
+import { formatDateTime, plural, resolveLinkStateLabel } from "../lib/admin.utils";
 import { CopyField } from "../ui/copy";
 import { Field, FormActions, Input, Select, StatusLine } from "../ui/forms";
 import {
@@ -68,7 +68,7 @@ export const InviteLinkGeneratorCard = ({
 }: InviteLinkGeneratorCardProps) => (
   <Panel
     title="Бесплатный доступ"
-    description="Доступ в Online Group и библиотеку для Plus — в разделе Online Group → «Приглашения»."
+    description="Доступ в Online Group и библиотеку для Plus выдаётся в разделе Online Group → «Приглашения»."
   >
     <GeneratorForm onSubmit={onSubmit}>
       <Field label="К чему доступ" htmlFor="generator-kind">
@@ -109,7 +109,7 @@ export const InviteLinkGeneratorCard = ({
       <Field
         label="Для кого"
         htmlFor="admin-link-label"
-        hint="Имя, ник или почта — чтобы потом найти в журнале"
+        hint="Имя, ник или почта, чтобы потом найти в журнале"
       >
         <Input
           id="admin-link-label"
@@ -140,6 +140,8 @@ export const InviteLinkGeneratorCard = ({
 );
 
 type InviteLinkJournalCardProps = {
+  /** The last journal load failed. */
+  failed: boolean;
   isInitialLoading: boolean;
   isLoading: boolean;
   links: GeneratedLinkEntry[];
@@ -165,7 +167,7 @@ const LinkEntry = ({
   return (
     <Disclosure
       title={entry.adminLabel || "Без имени"}
-      hint={`${entry.selectionLabel} · создана ${formatDateTime(entry.createdAtIso)}`}
+      hint={`${entry.selectionLabel}, создана ${formatDateTime(entry.createdAtIso)}`}
       aside={
         <>
           <Badge $tone={LINK_STATE_TONE[entry.linkState]}>
@@ -185,7 +187,7 @@ const LinkEntry = ({
         ) : (
           <EntryMeta>
             {entry.linkState === "used"
-              ? "По ссылке уже вошли — сама ссылка стёрта, она больше не нужна."
+              ? "По ссылке уже вошли, и сама ссылка стёрта: она больше не нужна."
               : "Ссылка истекла и стёрта: если нужно, создай новую выше."}
           </EntryMeta>
         )}
@@ -218,6 +220,7 @@ const ArchiveRow = styled.div`
  * month ago or removed by hand wait in «Архив», folded.
  */
 export const InviteLinkJournalCard = ({
+  failed,
   isInitialLoading,
   isLoading,
   links,
@@ -255,6 +258,13 @@ export const InviteLinkJournalCard = ({
             <Skeleton key={`journal-skeleton-${index}`} $height={56} />
           ))}
         </Stack>
+      ) : failed && links.length === 0 ? (
+        <EmptyState
+          icon={<CircleAlert aria-hidden />}
+          title="Не удалось загрузить журнал"
+          text="Ссылки создаются как обычно. Попробуй обновить журнал через минуту."
+          action={<AdminButton onClick={() => void onRefresh()}>Повторить</AdminButton>}
+        />
       ) : links.length === 0 ? (
         <EmptyState
           icon={<Link2 aria-hidden />}
@@ -265,14 +275,16 @@ export const InviteLinkJournalCard = ({
         <div>
           {current.map(render)}
           {current.length === 0 && (
-            <EmptyState title="В журнале пусто — всё завершённое в архиве" />
+            <EmptyState title="В журнале пусто" text="Всё завершённое лежит в архиве." />
           )}
           {archived.length > 0 && (
             <FieldNote>
               <TextButton type="button" onClick={() => setArchiveOpen(!archiveOpen)}>
-                {archiveOpen ? "Свернуть архив" : `Архив · ${archived.length}`}
+                {archiveOpen
+                  ? "Свернуть архив"
+                  : `Показать архив: ${archived.length} ${plural(archived.length, "ссылка", "ссылки", "ссылок")}`}
               </TextButton>
-              {archiveOpen ? "" : " · использованные, истёкшие и убранные вручную"}
+              {archiveOpen ? "" : ". Там использованные, истёкшие и убранные вручную."}
             </FieldNote>
           )}
           {archiveOpen && archived.map(render)}

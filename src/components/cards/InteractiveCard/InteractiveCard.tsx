@@ -31,6 +31,7 @@ export default function InteractiveCard({
   analyticsCollection,
   analyticsId,
   bottomRowContent,
+  buttonDisabled,
   buttonHref,
   buttonPrefetch,
   buttonRel,
@@ -55,14 +56,15 @@ export default function InteractiveCard({
   );
   const isTopRowCollapsed = canCollapseTopRow && isTopRowCollapsedInternal;
   const topRowId = useId();
-  const buttonLinkProps = buttonHref
-    ? {
-        href: buttonHref,
-        prefetch: buttonPrefetch,
-        target: buttonTarget,
-        rel: buttonRel,
-      }
-    : {};
+  const buttonLinkProps =
+    buttonHref && !buttonDisabled
+      ? {
+          href: buttonHref,
+          prefetch: buttonPrefetch,
+          target: buttonTarget,
+          rel: buttonRel,
+        }
+      : {};
   const onCollapseToggleClick = () => {
     if (!canCollapseTopRow) {
       return;
@@ -137,6 +139,7 @@ export default function InteractiveCard({
                   }
                   // Same label on every card; the product name goes to assistive tech.
                   aria-label={`${buttonText} — ${title.replace(/\s+/gu, " ").trim()}`}
+                  disabled={buttonDisabled}
                   {...buttonLinkProps}
                 />
               </ButtonBox>

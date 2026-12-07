@@ -2,6 +2,8 @@ import { Check, Copy } from "lucide-react";
 import { useState } from "react";
 import styled from "styled-components";
 
+import { hitArea } from "@/styles/mixins/hitArea";
+
 import { useToast } from "./feedback";
 import { focusVisible } from "./primitives";
 
@@ -38,7 +40,7 @@ const Field = styled.div`
   [data-caption] {
     flex-shrink: 0;
     padding: 2px 8px;
-    border-radius: 999px;
+    border-radius: var(--a-radius-pill);
     background: var(--a-surface);
     color: var(--a-ink-2);
     font-size: var(--a-text-xs);
@@ -57,11 +59,14 @@ const Field = styled.div`
   }
 
   button {
+    position: relative;
     display: inline-flex;
     align-items: center;
     gap: 5px;
     flex-shrink: 0;
     height: 30px;
+    /* Painted 30px; taps land on a 44px halo. */
+    ${hitArea()}
     padding: 0 10px;
     border: 1px solid var(--a-border-strong);
     border-radius: 6px;

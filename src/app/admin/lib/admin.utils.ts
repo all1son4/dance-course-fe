@@ -126,8 +126,8 @@ export const getChoreoSelections = () =>
 
           return {
             key: `${product.id}::${offer.id}::${lessonLanguage}`,
-            // Same order as the history and the alerts: product · tariff · language.
-            label: `${product.shortTitle} · ${offerTypeLabel} · ${LESSON_LANGUAGE_LABELS[lessonLanguage]}`,
+            // Same line as the history: the purchase line, then the language as a side note.
+            label: `${product.shortTitle} · ${offerTypeLabel} (${LESSON_LANGUAGE_LABELS[lessonLanguage]})`,
             lessonLanguage,
             offerId: offer.id,
             productId: product.id,
@@ -140,7 +140,7 @@ export const getChoreoSelections = () =>
 const GENERATOR_ERROR_MESSAGES: Record<string, string> = {
   invalid_offer_selection: "Такой вариант выдать нельзя. Обнови страницу и выбери снова.",
   invalid_origin: "Открой админку заново по обычному адресу и повтори.",
-  network_error: "Нет связи с сервером — ссылка не создана. Проверь интернет и повтори.",
+  network_error: "Нет связи с сервером, ссылка не создана. Проверь интернет и повтори.",
   rate_limited: RATE_LIMITED_STATUS_TEXT,
   unauthorized: "Сессия закончилась. Введи пароль ещё раз.",
 };
@@ -155,7 +155,7 @@ const GENERATOR_REASON_MESSAGES: Record<string, string> = {
 export const resolveGeneratorErrorMessage = (errorCode: string, reason: string) =>
   GENERATOR_ERROR_MESSAGES[errorCode] ??
   GENERATOR_REASON_MESSAGES[reason] ??
-  "Ссылка не создалась. Попробуй ещё раз; если повторится — напиши разработчику.";
+  "Ссылка не создалась. Попробуй ещё раз, а если повторится, напиши разработчику.";
 
 /**
  * «Покупки»: a month against the previous one. Money compares only when both months
