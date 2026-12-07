@@ -122,7 +122,7 @@ type CheckoutHrefOptions = {
 export const SELLABLE_PRODUCTS: Record<SellableProductCode, SellableProduct> = {
   "first-touch": {
     accessNote:
-      "Продолжительность курса — 1,5 месяца. Доступ к урокам — 120 дней с момента вступления в приватный Telegram-чат.",
+      "Курс длится 1,5 месяца. Уроки остаются доступны 120 дней после вступления в приватную Telegram-группу.",
     accessNoteKey: "firstTouch.accessNote",
     code: "first-touch",
     description: [
@@ -156,7 +156,7 @@ export const SELLABLE_PRODUCTS: Record<SellableProductCode, SellableProduct> = {
   },
   "choreo-still-alive": {
     accessNote:
-      "Доступ к материалам — 60 дней с момента вступления в приватный Telegram-канал.",
+      "Доступ к материалам открыт 60 дней с момента вступления в приватный Telegram-канал.",
     accessNoteKey: "choreoStillAlive.accessNote",
     code: "choreo-still-alive",
     description: [
@@ -207,7 +207,7 @@ export const SELLABLE_PRODUCTS: Record<SellableProductCode, SellableProduct> = {
   },
   "choreo-her-lies": {
     accessNote:
-      "Доступ к материалам — 60 дней с момента вступления в приватный Telegram-канал.",
+      "Доступ к материалам открыт 60 дней с момента вступления в приватный Telegram-канал.",
     accessNoteKey: "choreoHerLies.accessNote",
     code: "choreo-her-lies",
     description: [
@@ -357,7 +357,7 @@ export const SELLABLE_PRODUCTS: Record<SellableProductCode, SellableProduct> = {
   },
   "choreo-love-me-in-the-morning": {
     accessNote:
-      "Доступ к материалам — 60 дней с момента вступления в приватный Telegram-канал.",
+      "Доступ к материалам открыт 60 дней с момента вступления в приватный Telegram-канал.",
     accessNoteKey: "choreoLoveMeInTheMorning.accessNote",
     code: "choreo-love-me-in-the-morning",
     description: [
