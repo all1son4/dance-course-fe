@@ -39,6 +39,11 @@ const isPaymentResultPathname = (pathname: string) => {
   );
 };
 
+/* On the checkout and on a sign-up form the person is in the middle of filling
+   something in, so the policies open beside it instead of replacing it. */
+const isFormPathname = (pathname: string) =>
+  /(^|\/)(payment|signup)(\/|$)/u.test(trimTrailingSlash(pathname));
+
 export default function Footer() {
   const pathname = usePathname();
   const t = useTranslations("Footer");
@@ -46,6 +51,11 @@ export default function Footer() {
   if (pathname && isPaymentResultPathname(pathname)) {
     return null;
   }
+
+  const policyTarget =
+    pathname && isFormPathname(pathname)
+      ? ({ rel: "noopener noreferrer", target: "_blank" } as const)
+      : {};
 
   const openCookieSettings = () => {
     void trackCtaClick({ id: "cookie_settings", placement: "footer" });
@@ -92,6 +102,7 @@ export default function Footer() {
         <BottomLinks>
           <LegalLink
             href={PRIVACY_POLICY_HREF}
+            {...policyTarget}
             onClick={() => {
               void trackCtaClick(
                 { id: "privacy_policy", placement: "footer" },
@@ -101,7 +112,9 @@ export default function Footer() {
           >
             {t("privacyPolicy")}
           </LegalLink>
-          <LegalLink href={COOKIE_POLICY_HREF}>{t("cookiePolicy")}</LegalLink>
+          <LegalLink href={COOKIE_POLICY_HREF} {...policyTarget}>
+            {t("cookiePolicy")}
+          </LegalLink>
           <CookieSettingsButton type="button" onClick={openCookieSettings}>
             {t("cookieSettings")}
           </CookieSettingsButton>

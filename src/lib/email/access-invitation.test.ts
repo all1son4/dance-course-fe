@@ -54,7 +54,7 @@ test("a Hub already running is told as extended, not given a link", () => {
   assert.equal(email.subject, "Your invitation: Inspiration Hub for 8 weeks");
   assert.match(
     email.text,
-    /already in Inspiration Hub — your access is extended until 1 February 2027/u,
+    /already in Inspiration Hub, your access is extended until 1 February 2027/u,
   );
   assert.doesNotMatch(email.html, /each works once/u);
 });

@@ -152,6 +152,8 @@ type LogoProps = IIconProps & {
 export const Logo: FC<LogoProps> = ({ width = 155, height = 29, inline = false }) => {
   return (
     <svg
+      aria-hidden="true"
+      focusable="false"
       width={width}
       height={height}
       viewBox={LOGO_VIEW_BOX}

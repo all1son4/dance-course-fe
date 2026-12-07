@@ -708,7 +708,7 @@ const PaymentPage = observer(function PaymentPage({
       )
       .filter(Boolean);
 
-    return values.join(" · ");
+    return values.join(", ");
   };
   const checkoutSteps: CheckoutStepView[] = PAYMENT_STEPS.map((stepId, index) => ({
     // Before Telegram confirms a renewal there is nowhere to continue to.
@@ -784,7 +784,7 @@ const PaymentPage = observer(function PaymentPage({
       // Every other field is hidden until the blue button is pressed: the only
       // thing to point at is the handle it verifies.
       paymentStore.touchCustomerField("nickname");
-      pointCheckoutField("nickname", intent);
+      pointCheckoutField("nickname", intent, paymentStore.customerErrors.nickname);
       return;
     }
 
@@ -795,7 +795,11 @@ const PaymentPage = observer(function PaymentPage({
     if (invalidFields.length > 0) {
       // Shows what is missing right where it is, instead of moving on.
       invalidFields.forEach((field) => paymentStore.touchCustomerField(field.name));
-      pointCheckoutField(invalidFields[0].id, intent);
+      pointCheckoutField(
+        invalidFields[0].id,
+        intent,
+        paymentStore.customerErrors[invalidFields[0].name],
+      );
       return;
     }
 
@@ -1013,7 +1017,7 @@ const PaymentPage = observer(function PaymentPage({
               </CheckoutProgressTrack>
               <CheckoutProgressText>
                 {stepText}
-                {isCheckoutReady ? null : <span> · {t("progress.duration")}</span>}
+                {isCheckoutReady ? null : <span>, {t("progress.duration")}</span>}
               </CheckoutProgressText>
             </CheckoutProgress>
           )}

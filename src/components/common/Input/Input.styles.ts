@@ -5,7 +5,7 @@ import { gridRowReveal } from "@/styles/mixins/motion";
 
 import type { InputVariant } from "./Input.types";
 
-type InputFieldStyleProps = {
+export type InputFieldStyleProps = {
   $variant: InputVariant;
   $hasError: boolean;
   $hasPrefix?: boolean;
@@ -20,7 +20,7 @@ type InputWrapperStyleProps = {
   $width: string;
 };
 
-const inputFieldStyles = css<InputFieldStyleProps>`
+export const inputFieldStyles = css<InputFieldStyleProps>`
   width: 100%;
   box-sizing: border-box;
   padding: 14px 20px;
@@ -48,7 +48,7 @@ const inputFieldStyles = css<InputFieldStyleProps>`
     opacity var(--motion-base, 220ms) var(--ease-standard, ease);
 
   &::placeholder {
-    color: rgba(72, 72, 72, 0.8);
+    color: var(--ink-subtle);
   }
 
   /* Browser autofill paints its own yellow/blue box over the glass card and
@@ -70,7 +70,7 @@ const inputFieldStyles = css<InputFieldStyleProps>`
 
   &:disabled {
     cursor: not-allowed;
-    opacity: 0.6;
+    opacity: var(--opacity-disabled);
   }
 
   ${({ $variant, $hasError }) => {
@@ -91,7 +91,23 @@ const inputFieldStyles = css<InputFieldStyleProps>`
       &:focus-visible {
         border-color: ${activeBorderColor};
       }
+${
+  $hasError
+    ? `
+      /* With an error the border is red at rest too, so focus thickens it
+         to read as 2px; the field the person returns to fix stays findable. */
+      &:focus-visible {
+        box-shadow: inset 0 0 0 1px var(--danger);
+      }
 
+      &:-webkit-autofill:focus {
+        box-shadow:
+          inset 0 0 0 1px var(--danger),
+          inset 0 0 0 1000px var(--surface);
+      }
+`
+    : ""
+}
       &:focus ~ p {
         opacity: 0;
       }
@@ -168,9 +184,9 @@ export const FieldTick = styled.span<{ $isSelect: boolean; $isVisible: boolean }
 
 export const HintText = styled.p`
   margin: 6px 0 0 2px;
-  color: rgba(72, 72, 72, 0.86);
+  color: var(--ink-subtle);
   font-weight: 400;
-  font-size: 12.5px;
+  font-size: var(--text-caption);
   line-height: 1.35;
 `;
 
@@ -186,7 +202,7 @@ export const SelectField = styled.select<SelectFieldStyleProps>`
   ${inputFieldStyles}
   appearance: none;
   padding-right: ${({ $isComplete }) => ($isComplete ? "72px" : "52px")};
-  color: ${({ $hasValue }) => ($hasValue ? "rgba(0, 0, 0, 1)" : "rgba(72, 72, 72, 0.8)")};
+  color: ${({ $hasValue }) => ($hasValue ? "rgba(0, 0, 0, 1)" : "var(--ink-subtle)")};
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8' fill='none'%3E%3Cpath d='M1 1.5L6 6.5L11 1.5' stroke='%23000000' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   background-position: right 20px center;
   background-repeat: no-repeat;
@@ -207,7 +223,7 @@ export const ErrorMessage = styled.p<{ $isVisible: boolean }>`
   margin: 6px 0 0 2px;
   color: var(--danger);
   font-weight: 500;
-  font-size: 12px;
+  font-size: var(--text-caption);
   line-height: 1.35;
   opacity: ${({ $isVisible }) => ($isVisible ? 1 : 0)};
   transition: opacity var(--motion-base, 220ms) var(--ease-standard, ease);

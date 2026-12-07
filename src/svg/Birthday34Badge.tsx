@@ -5,6 +5,8 @@ import { IIconProps } from "@/types/icons";
 export const Birthday34Badge: FC<IIconProps> = ({ width = 256, height = 284 }) => {
   return (
     <svg
+      aria-hidden="true"
+      focusable="false"
       width={width}
       height={height}
       viewBox="0 0 256 284"

@@ -92,14 +92,14 @@ export const describeCohortInviteTile = (
 
   if (counts.remaining === 0) {
     return {
-      hint: `${title} · отправлено ${counts.sent}`,
+      hint: `${title}: отправлено ${counts.sent}`,
       tone: "success",
       value: "Завершена",
     };
   }
   if (!snapshot.salesOpen) {
     return {
-      hint: `${title} · продажи закрыты, отправка недоступна`,
+      hint: `${title}: продажи закрыты, отправка недоступна`,
       tone: "warning",
       value: recipients(counts.remaining),
     };
@@ -107,8 +107,8 @@ export const describeCohortInviteTile = (
   if (quota.remainingToday === 0) {
     return {
       hint: quota.nextBatch
-        ? `На сегодня всё · продолжить после ${formatDayMonthTime(quota.nextBatch.at)}`
-        : "На сегодня всё · продолжи завтра",
+        ? `На сегодня всё, продолжить можно после ${formatDayMonthTime(quota.nextBatch.at)}`
+        : "На сегодня всё, продолжи завтра",
       tone: "info",
       value: recipients(counts.remaining),
     };
@@ -117,8 +117,8 @@ export const describeCohortInviteTile = (
   return {
     hint:
       counts.sent === 0
-        ? `${title} · ещё не начата · сегодня можно ${quota.remainingToday}`
-        : `${title} · идёт · отправлено ${counts.sent} · сегодня можно ещё ${quota.remainingToday}`,
+        ? `${title}: ещё не начата, сегодня можно отправить ${quota.remainingToday}`
+        : `${title}: отправлено ${counts.sent}, сегодня можно ещё ${quota.remainingToday}`,
     value: recipients(counts.remaining),
   };
 };

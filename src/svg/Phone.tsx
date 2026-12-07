@@ -5,6 +5,8 @@ import { IIconProps } from "@/types/icons";
 export const Phone: FC<IIconProps> = ({ width = 44, height = 44 }) => {
   return (
     <svg
+      aria-hidden="true"
+      focusable="false"
       width={width}
       height={height}
       viewBox="0 0 44 44"

@@ -97,6 +97,7 @@ export default function StickyCta({
       $isVisible={isVisible}
       aria-hidden={!isVisible}
       inert={!isVisible}
+      data-sticky-cta={isVisible ? "visible" : undefined}
       data-print-hidden=""
     >
       <StickyCtaMotionLayer $isVisible={isVisible} $motion={motion}>

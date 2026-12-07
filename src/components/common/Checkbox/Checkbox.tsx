@@ -1,5 +1,6 @@
 import { type FC, useState } from "react";
 
+import { useFieldErrorAnnouncement } from "@/components/common/Input/useFieldErrorAnnouncement";
 import { CheckboxIcon } from "@/svg";
 
 import {
@@ -30,6 +31,8 @@ export const Checkbox: FC<TCheckbox> = ({
   if (hasError && shownErrorMessage !== errorMessage) {
     setShownErrorMessage(errorMessage);
   }
+  // Said aloud from here, not by a live row: a send's errors open quietly.
+  const errorRowRef = useFieldErrorAnnouncement(errorMessage);
 
   return (
     <CheckboxWrapper>
@@ -56,8 +59,8 @@ export const Checkbox: FC<TCheckbox> = ({
       <ErrorReveal $isOpen={hasError}>
         <div>
           <ErrorMessage
+            ref={errorRowRef}
             id={`${inputId}-error`}
-            role="alert"
             aria-hidden={hasError ? undefined : true}
             $isVisible={hasError}
           >

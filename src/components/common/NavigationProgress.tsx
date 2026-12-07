@@ -51,7 +51,7 @@ const ProgressWrap = styled.div`
   left: 0;
   width: 100%;
   height: 1.5px;
-  z-index: 9999;
+  z-index: var(--z-progress);
   pointer-events: none;
 `;
 
@@ -66,7 +66,7 @@ const ProgressBar = styled.span<{
   height: 100%;
   width: ${({ $progress }) => `${Math.max(0, Math.min(1, $progress)) * 100}%`};
   opacity: ${({ $isVisible }) => ($isVisible ? 1 : 0)};
-  background: rgba(124, 0, 2, 1);
+  background: var(--brand);
   box-shadow: 0 0 10px rgba(124, 0, 2, 0.28);
   transform-origin: left center;
   overflow: hidden;

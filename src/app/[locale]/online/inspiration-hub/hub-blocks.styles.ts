@@ -1,10 +1,12 @@
 import Image from "next/image";
 import styled from "styled-components";
 
+import { metaLabel } from "@/styles/mixins/metaLabel";
+
 /*
- * The Hub page's own blocks, in the site's language: 50px section titles, the
+ * The Hub page's own blocks, in the site's language: section titles at the shared h2 size, the
  * brand wine as the one accent, soft grey panels and big rounded photos, and the
- * white slab's rhythm (150px between sections on wide screens, 60px on phones).
+ * white slab's rhythm (150px between sections on wide screens, 40px on phones).
  * Each block looks different on purpose, so the page reads as a story rather than
  * a stack of identical cards.
  */
@@ -12,7 +14,7 @@ import styled from "styled-components";
 const sectionTitle = `
   margin: 0;
   color: var(--ink);
-  font-size: 50px;
+  font-size: var(--text-display);
   font-weight: 400;
   line-height: 1.1;
 
@@ -67,9 +69,7 @@ export const LibraryText = styled.div`
 export const TopicsLabel = styled.span`
   margin: 14px 0 -8px;
   color: var(--brand);
-  font-size: var(--text-caption);
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+  ${metaLabel}
 `;
 
 /** One line under the label: these are directions, not a list of lessons. */
@@ -78,6 +78,7 @@ export const TopicsNote = styled.p`
   && {
     margin-top: -6px;
     font-size: var(--text-caption);
+    font-weight: 400;
   }
 `;
 
@@ -128,7 +129,7 @@ export const TopicGrid = styled.ul`
   @container hub-library (max-width: 540px) {
     column-gap: 16px;
     padding: 4px 18px;
-    border-radius: 24px;
+    border-radius: var(--radius-tile);
 
     li {
       gap: 10px;
@@ -181,7 +182,7 @@ export const FeatureRow = styled.ul`
     align-items: flex-start;
     padding: 24px;
     border: 1px solid rgba(0, 0, 0, 0.07);
-    border-radius: 28px;
+    border-radius: var(--radius-sheet);
   }
 
   svg {
@@ -203,7 +204,7 @@ export const FeatureRow = styled.ul`
     margin: 0;
     color: var(--ink-muted);
     font-size: var(--text-caption);
-    font-weight: var(--weight-text);
+    font-weight: 400;
     line-height: 1.5;
   }
 
@@ -239,7 +240,7 @@ export const FeatureRow = styled.ul`
       flex-direction: row;
       gap: 12px;
       padding: 16px;
-      border-radius: 24px;
+      border-radius: var(--radius-tile);
     }
 
     svg {
@@ -295,10 +296,8 @@ export const StatementBand = styled.figure`
 
   cite {
     color: var(--brand);
-    font-size: var(--text-caption);
+    ${metaLabel}
     font-style: normal;
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
   }
 
   @media (max-width: 1100px) {
@@ -310,7 +309,7 @@ export const StatementBand = styled.figure`
   /* Phones: the photo above, the words under it on the same grey. */
   @media (max-width: 767px) {
     aspect-ratio: auto;
-    margin: 60px 0 0;
+    margin: 40px 0 0;
     border-radius: 32px;
 
     img {
@@ -346,6 +345,8 @@ export const StatementBand = styled.figure`
 /* ---------- The closing offer ---------- */
 
 export const FinalCta = styled.section`
+  /* Keyboard rings on the wine panel: the wine ring disappears on it. */
+  --focus-ring: var(--focus-ring-inverse);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -368,7 +369,7 @@ export const FinalCta = styled.section`
   }
 
   @media (max-width: 880px) {
-    margin: 60px 0 0;
+    margin: 40px 0 0;
   }
 
   @media (max-width: 550px) {
@@ -385,7 +386,7 @@ export const FinalCtaText = styled.div`
 
   h2 {
     margin: 0;
-    font-size: 50px;
+    font-size: var(--text-display);
     font-weight: 400;
     line-height: 1.1;
   }
@@ -454,7 +455,7 @@ export const FinalCtaOffer = styled.div`
   width: 360px;
   padding: 32px;
   border: 1px solid rgba(255, 255, 255, 0.18);
-  border-radius: 28px;
+  border-radius: var(--radius-sheet);
   background: rgba(255, 255, 255, 0.07);
   box-sizing: border-box;
 
@@ -465,7 +466,7 @@ export const FinalCtaOffer = styled.div`
 
   @media (max-width: 550px) {
     padding: 24px 20px;
-    border-radius: 24px;
+    border-radius: var(--radius-tile);
   }
 `;
 

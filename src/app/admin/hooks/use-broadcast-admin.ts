@@ -25,9 +25,9 @@ const LOAD_ERROR_MESSAGES: Record<string, string> = {
 const SEND_ERROR_MESSAGES: Record<string, string> = {
   network_error: "Ошибка сети при отправке рассылки.",
   product_sales_closed:
-    "Продажи First Touch выключены. Включи их в разделе «Каталог» — иначе в письме будет нерабочая ссылка на оплату.",
+    "Продажи First Touch выключены. Включи их в разделе «Каталог», иначе в письме будет нерабочая ссылка на оплату.",
   sales_state_unavailable:
-    "Не удалось проверить, открыты ли продажи. Рассылка не отправлена — попробуй ещё раз.",
+    "Не удалось проверить, открыты ли продажи. Рассылка не отправлена, попробуй ещё раз.",
 };
 
 const EXCLUDE_ERROR_MESSAGES: Record<string, string> = {
@@ -44,6 +44,8 @@ export const useBroadcastAdmin = ({
   const [stats, setStats] = useState<BroadcastStats | null>(null);
   const [audience, setAudience] = useState<BroadcastAudienceLead[]>([]);
   const [status, setStatus] = useState<StatusMessage>(null);
+  // The last load failed: zeros and «Всё готово» would be untrue.
+  const [failed, setFailed] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [isSending, setIsSending] = useState(false);
   const [updatingLeadId, setUpdatingLeadId] = useState("");
@@ -63,11 +65,13 @@ export const useBroadcastAdmin = ({
     if (result.unauthorized) {
       onUnauthorized();
     } else if (!result.ok) {
+      setFailed(true);
       setStatus({
         text: LOAD_ERROR_MESSAGES[result.errorCode] ?? LOAD_FALLBACK_ERROR_TEXT,
         tone: "error",
       });
     } else {
+      setFailed(false);
       setStats(result.data.stats ?? null);
       setAudience(result.data.audience ?? []);
     }
@@ -98,7 +102,7 @@ export const useBroadcastAdmin = ({
       setStatus({
         text:
           SEND_ERROR_MESSAGES[result.errorCode] ??
-          "Рассылка не ушла. Попробуй через несколько минут; если повторится — напиши разработчику.",
+          "Рассылка не ушла. Попробуй через несколько минут, а если повторится, напиши разработчику.",
         tone: "error",
       });
     } else {
@@ -112,7 +116,7 @@ export const useBroadcastAdmin = ({
         setStats(sendStats ?? sendResult);
         setAudience(sendAudience ?? []);
         setStatus({
-          text: `Рассылка обработана. Попыток: ${sendResult.attempted}. Отправлено: ${sendResult.sent}.${sendResult.failed > 0 ? ` Не дошло: ${sendResult.failed} — уйдут при следующей отправке.` : ""}`,
+          text: `Рассылка обработана. Попыток: ${sendResult.attempted}. Отправлено: ${sendResult.sent}.${sendResult.failed > 0 ? ` Не дошло: ${sendResult.failed}, они уйдут при следующей отправке.` : ""}`,
           tone: sendResult.failed > 0 ? "info" : "success",
         });
       }
@@ -194,6 +198,7 @@ export const useBroadcastAdmin = ({
     audience,
     confirmingGlobalLeadId,
     exclude,
+    failed,
     isDisabled,
     isLoading,
     isSending,

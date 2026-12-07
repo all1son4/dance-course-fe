@@ -1,4 +1,13 @@
-import { Ban, Check, MailCheck, MailX, RefreshCw, Send, X } from "lucide-react";
+import {
+  Ban,
+  Check,
+  CircleAlert,
+  MailCheck,
+  MailX,
+  RefreshCw,
+  Send,
+  X,
+} from "lucide-react";
 import { useState } from "react";
 
 import type {
@@ -22,6 +31,8 @@ import { useShownRows } from "./shown-rows";
 type BroadcastWorkspaceProps = {
   audience: BroadcastAudienceLead[];
   confirmingGlobalLeadId: string;
+  /** The last load failed; the screen says so instead of showing zeros. */
+  failed: boolean;
   isDisabled: boolean;
   isLoadingStats: boolean;
   isSending: boolean;
@@ -42,6 +53,7 @@ type BroadcastWorkspaceProps = {
 export const BroadcastWorkspace = ({
   audience,
   confirmingGlobalLeadId,
+  failed,
   isDisabled,
   isLoadingStats,
   isSending,
@@ -84,10 +96,11 @@ export const BroadcastWorkspace = ({
       >
         <Stack $gap={14}>
           <AudienceFacts>
-            <Fact label="Всего заявок" value={stats?.total ?? 0} />
-            <Fact label="Ожидают" value={stats?.pending ?? 0} />
-            <Fact label="Отправлено" value={stats?.sent ?? 0} />
-            <Fact label="Исключено" value={stats?.excluded ?? 0} />
+            {/* Unknown after a failed load: a dash, never a made-up zero. */}
+            <Fact label="Всего заявок" value={stats ? stats.total : failed ? "—" : 0} />
+            <Fact label="Ожидают" value={stats ? stats.pending : failed ? "—" : 0} />
+            <Fact label="Отправлено" value={stats ? stats.sent : failed ? "—" : 0} />
+            <Fact label="Исключено" value={stats ? stats.excluded : failed ? "—" : 0} />
             {(stats?.failed ?? 0) > 0 && (
               <Fact label="С ошибкой, отправим снова" value={stats?.failed ?? 0} />
             )}
@@ -124,6 +137,15 @@ export const BroadcastWorkspace = ({
                 <Skeleton key={`broadcast-audience-skeleton-${index}`} $height={44} />
               ))}
             </Stack>
+          ) : failed && !stats ? (
+            <EmptyState
+              icon={<CircleAlert aria-hidden />}
+              title="Не удалось загрузить рассылку"
+              text="Список адресов неизвестен, отправлять пока нельзя. Попробуй ещё раз через минуту."
+              action={
+                <AdminButton onClick={() => void onRefresh()}>Повторить</AdminButton>
+              }
+            />
           ) : audience.length === 0 ? (
             <EmptyState
               icon={<MailCheck aria-hidden />}
@@ -163,7 +185,7 @@ export const BroadcastWorkspace = ({
                         <td data-label="Статус">
                           <Badge $tone={lead.status === "failed" ? "danger" : "info"}>
                             {lead.status === "failed"
-                              ? "Не дошло — уйдёт при следующей отправке"
+                              ? "Не дошло, уйдёт при следующей отправке"
                               : "Ожидает"}
                           </Badge>
                         </td>

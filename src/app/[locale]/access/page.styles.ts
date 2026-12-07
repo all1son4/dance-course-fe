@@ -1,6 +1,8 @@
 import styled, { css } from "styled-components";
 
 import { glass } from "@/styles/mixins/glass";
+import { hitArea } from "@/styles/mixins/hitArea";
+import { metaLabel } from "@/styles/mixins/metaLabel";
 
 /*
  * «Мой доступ», 2.0. A greeting for the hour of the day, then one porcelain card
@@ -70,15 +72,19 @@ export const porcelain = (radius: string) =>
  * nudges, a press dims it for a moment.
  */
 export const quietAction = css`
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: 7px;
   min-height: 40px;
+  /* Painted as a word; taps land on a 44px halo (the link in the facts line
+     is only one text line tall). */
+  ${hitArea()}
   padding: 0;
   border: 0;
   background: none;
   font: inherit;
-  font-size: 14px;
+  font-size: var(--text-meta);
   font-weight: 500;
   line-height: 1.2;
   color: var(--brand);
@@ -235,18 +241,15 @@ export const AccessHeader = styled.header`
 
 export const Eyebrow = styled.p`
   margin: 0;
-  font-size: 12.5px;
-  font-weight: 600;
+  ${metaLabel}
   line-height: 1.3;
-  letter-spacing: 0.09em;
-  text-transform: uppercase;
   color: var(--brand);
 `;
 
 export const Greeting = styled.h1`
   margin: 0;
   font-weight: 400;
-  font-size: clamp(38px, 6vw, 60px);
+  font-size: clamp(var(--text-display-sm), 6vw, var(--text-display));
   line-height: 1.02;
   letter-spacing: -0.035em;
   color: var(--ink);

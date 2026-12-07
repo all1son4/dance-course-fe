@@ -18,9 +18,9 @@ type UseOperationsAdminOptions = {
 };
 
 const REPLAY_RESULT_LABELS: Record<string, string> = {
-  dead_letter: "Снова не получилось. Причина — в строке задачи.",
+  dead_letter: "Снова не получилось. Причина указана в строке задачи.",
   failed: "Снова не получилось. Система сама попробует ещё раз.",
-  pending: "Задача запущена заново — нажми «Обновить» через пару минут.",
+  pending: "Задача запущена заново. Нажми «Обновить» через пару минут.",
   processed: "Готово: оплата обработана.",
   sent: "Готово: доставлено.",
   skipped: "Готово: делать ничего не пришлось.",
@@ -41,8 +41,7 @@ const REPLAY_ERROR_MESSAGES: Record<string, string> = {
 const REISSUE_ERROR_MESSAGES: Record<string, string> = {
   network_error: "Ссылки не перевыпущены: нет связи. Проверь интернет и повтори.",
   purchase_not_found: "Покупка не найдена. Нажми «Обновить».",
-  purchase_not_succeeded:
-    "Эта оплата не завершилась успехом — выдавать доступ не за что.",
+  purchase_not_succeeded: "Эта оплата не завершилась успехом, выдавать доступ не за что.",
   rate_limited: RATE_LIMITED_STATUS_TEXT,
 };
 
@@ -192,7 +191,7 @@ export const useOperationsAdmin = ({
                     tone: "info",
                   }
                 : {
-                    text: "Telegram не выдал новые ссылки. Попробуй позже; если повторится — проверь права бота в чате.",
+                    text: "Telegram не выдал новые ссылки. Попробуй позже, а если повторится, проверь права бота в чате.",
                     tone: "error",
                   },
         );

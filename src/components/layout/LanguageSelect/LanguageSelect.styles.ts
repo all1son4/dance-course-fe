@@ -1,5 +1,6 @@
 import styled, { keyframes } from "styled-components";
 
+import { visuallyHidden } from "@/styles/mixins/a11y";
 import { glass } from "@/styles/mixins/glass";
 import { hitArea } from "@/styles/mixins/hitArea";
 
@@ -30,7 +31,7 @@ const menuHide = keyframes`
 export const MenuWrap = styled.div`
   position: relative;
   display: flex;
-  z-index: 110;
+  z-index: var(--z-language);
 `;
 
 export const Trigger = styled.button<{ $isOpen: boolean }>`
@@ -52,9 +53,11 @@ export const Trigger = styled.button<{ $isOpen: boolean }>`
 
   transition: color var(--motion-base, 220ms) var(--ease-standard, ease);
 
-  color: ${(props) => (props.$isOpen ? "rgba(124, 0, 2, 1)" : "#000000")};
+  color: ${(props) => (props.$isOpen ? "var(--brand)" : "var(--ink)")};
 
-  &:disabled {
+  /* aria-disabled, not disabled: a disabled button drops keyboard focus to
+     <body> while the language switches. */
+  &[aria-disabled="true"] {
     cursor: wait;
     opacity: 0.8;
   }
@@ -67,7 +70,7 @@ export const Trigger = styled.button<{ $isOpen: boolean }>`
     transition: transform var(--motion-base, 220ms) var(--ease-standard, ease);
     transform: rotate(${(props) => (props.$isOpen ? "180deg" : "0deg")});
     & path {
-      stroke: ${(props) => (props.$isOpen ? "rgba(124, 0, 2, 1)" : "#000000")};
+      stroke: ${(props) => (props.$isOpen ? "var(--brand)" : "var(--ink)")};
       transition: stroke var(--motion-base, 220ms) var(--ease-standard, ease);
     }
   }
@@ -100,7 +103,13 @@ export const Trigger = styled.button<{ $isOpen: boolean }>`
 export const Flag = styled.span`
   display: flex;
   border: 1px solid rgba(72, 72, 72, 0.3);
-  border-radius: 9999px;
+  border-radius: var(--radius-pill);
+`;
+
+/* «Language:» before the visible name, so the button is announced with what
+   it shows (WCAG 2.5.3) instead of a label that hides the current language. */
+export const TriggerHiddenLabel = styled.span`
+  ${visuallyHidden}
 `;
 
 export const TriggerLabel = styled.span`
@@ -126,7 +135,7 @@ export const Menu = styled.div`
   position: absolute !important;
   right: -38px;
   top: calc(100% + 8px);
-  z-index: 120;
+  z-index: var(--z-language-menu);
 
   width: 180px;
   box-sizing: border-box;
@@ -200,11 +209,11 @@ export const Item = styled.button<{ $selected?: boolean }>`
   line-height: 1.1;
   letter-spacing: 0;
   color: var(--ink);
-  transition: opacity var(--motion-base, 220ms) var(--ease-standard, ease);
+  /* The chosen language reads by weight, at full ink (a faded row read as
+     unavailable and fell to 2.85:1). */
+  font-weight: ${(props) => (props.$selected ? 600 : 500)};
 
-  opacity: ${(props) => (props.$selected ? 0.4 : 1)};
-
-  &:disabled {
+  &[aria-disabled="true"] {
     cursor: wait;
   }
 
@@ -230,12 +239,12 @@ export const Item = styled.button<{ $selected?: boolean }>`
     @media (hover: hover) and (pointer: fine) {
       &:hover {
         & span {
-          color: rgba(124, 0, 2, 1);
+          color: var(--brand);
         }
 
         & > svg {
           & path {
-            stroke: rgba(124, 0, 2, 1);
+            stroke: var(--brand);
           }
         }
       }
