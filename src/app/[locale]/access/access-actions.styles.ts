@@ -1,12 +1,19 @@
 import styled, { keyframes } from "styled-components";
 
-/* «Сохранить личную ссылку» and the word on what the link is, shown on hover or focus. */
+/* «Сохранить личную ссылку» and the word on what the link is: a tip on hover or
+   focus; on touch screens, which have no hover, a quiet line under the button. */
 export const SaveSpot = styled.span`
   position: relative;
   display: inline-flex;
+
+  @media (hover: none) {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+  }
 `;
 
-export const SaveTip = styled.span`
+export const SaveTip = styled.span<{ $saved: boolean }>`
   position: absolute;
   z-index: 3;
   top: calc(100% + 8px);
@@ -17,7 +24,7 @@ export const SaveTip = styled.span`
   border-radius: 12px;
   background: var(--ink);
   color: var(--ink-inverse);
-  font-size: 12.5px;
+  font-size: var(--text-caption);
   font-weight: 400;
   line-height: 1.4;
   white-space: normal;
@@ -53,6 +60,27 @@ export const SaveTip = styled.span`
   ${SaveSpot}:has(:focus-visible) > & {
     opacity: 1;
     transform: none;
+  }
+
+  /* Once copied, the confirmation says the same: the tip steps aside. */
+  @media (hover: hover) {
+    display: ${({ $saved }) => ($saved ? "none" : "block")};
+  }
+
+  /* Stays put after a tap, so nothing under it moves. */
+  @media (hover: none) {
+    position: static;
+    max-width: none;
+    padding: 0;
+    background: none;
+    color: var(--ink-subtle);
+    opacity: 1;
+    transform: none;
+    transition: none;
+
+    &::before {
+      content: none;
+    }
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -215,7 +243,7 @@ export const LegendTip = styled.span`
   border-radius: 12px;
   background: var(--ink);
   color: var(--ink-inverse);
-  font-size: 12.5px;
+  font-size: var(--text-caption);
   font-weight: 400;
   line-height: 1.4;
   text-align: left;

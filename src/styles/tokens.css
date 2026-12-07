@@ -7,6 +7,9 @@
   /* Colour */
   --ink: rgba(0, 0, 0, 1);
   --ink-muted: rgba(72, 72, 72, 1);
+  /* The quieter grey for hints, placeholders and small print (6.1:1 on
+     white). One value instead of the .72-.92 alpha steps pages picked. */
+  --ink-subtle: rgba(72, 72, 72, 0.86);
   --ink-inverse: rgba(255, 255, 255, 1);
   --brand: rgba(124, 0, 2, 1);
   /* Errors: cinnabar, a step towards orange and lighter than --brand, so an
@@ -14,9 +17,14 @@
   --danger: rgba(182, 62, 3, 1);
   --success: rgba(24, 112, 58, 1);
   --surface: rgba(255, 255, 255, 1);
+  /* The LIVE broadcast badge in «Мой доступ»: a bright on-air red, kept on
+     purpose apart from --danger (it is not an error). */
+  --live: rgba(212, 34, 52, 1);
 
   /* Type scale (px on purpose: the layout is tuned per breakpoint in px) */
   --text-caption: 13px;
+  /* Small controls (button xs, checkbox label, cookie banner) */
+  --text-meta: 14px;
   --text-small: 15px;
   --text-body-sm: 16px;
   --text-body: 17px;
@@ -26,6 +34,10 @@
   --text-h3: 36px;
   --text-h2: 40px;
   --text-display: 55px;
+  /* Page-title (h1) steps below the display size; each page keeps its own
+     breakpoints and picks the step. */
+  --text-display-md: 50px;
+  --text-display-sm: 38px;
   /* Section headings (h2) below 880px. Always a step under the page title
      (h1): 40px at tablet width, 38px on phones. */
   --text-section: 36px;
@@ -40,6 +52,29 @@
   --radius-panel: 40px;
   --radius-control: 16px;
   --radius-pill: 999px;
+  /* Names for the two values pages repeat: tiles and porcelain blocks (24),
+     sheets and dialogs (28). */
+  --radius-tile: 24px;
+  --radius-sheet: 28px;
+
+  /* Disabled controls: one dim for buttons, fields, checkboxes, switches. */
+  --opacity-disabled: 0.6;
+
+  /* Side padding of a page on phones. */
+  --page-gutter: 20px;
+
+  /* Layers, lowest first. Values are the ones already in use. */
+  --z-ribbon: 49;
+  --z-header: 50;
+  --z-header-menu: 55;
+  --z-header-toggle: 60;
+  --z-language: 110;
+  --z-language-menu: 120;
+  --z-skip: 200;
+  --z-popup: 1000;
+  --z-banner: 1200;
+  --z-dialog: 1300;
+  --z-progress: 9999;
 
   /* Fixed header geometry: content that must clear it (sticky section
      titles) reads --header-clearance = top offset + pill height + 12px. */

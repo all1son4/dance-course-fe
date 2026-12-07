@@ -1,4 +1,4 @@
-import styled from "styled-components";
+import styled, { css } from "styled-components";
 
 /**
  * The admin's data table. Below 900px every row becomes a card and each cell shows
@@ -45,6 +45,20 @@ export const DataTable = styled.table`
 
   td[data-actions] {
     text-align: right;
+    white-space: nowrap;
+  }
+
+  /* Money and counts: digits of one width, right-aligned so sums line up in
+     a column. Dates (data-nowrap) never break between the day and the time. */
+  th[data-num],
+  td[data-num] {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  td[data-nowrap] {
+    font-variant-numeric: tabular-nums;
     white-space: nowrap;
   }
 
@@ -102,6 +116,15 @@ export const DataTable = styled.table`
       padding-top: 2px;
     }
 
+    td[data-num] {
+      text-align: left;
+    }
+
+    /* In a card the actions start at the left edge, like every primary. */
+    td[data-actions] div {
+      justify-content: flex-start;
+    }
+
     td[data-actions] {
       grid-template-columns: minmax(0, 1fr);
       text-align: left;
@@ -131,12 +154,33 @@ export const DataTable = styled.table`
   }
 `;
 
-export const TableScroller = styled.div`
+export const TableScroller = styled.div<{ $stickyHead?: boolean }>`
   overflow-x: auto;
 
   @container admin-content (max-width: 900px) {
     overflow: visible;
   }
+
+  /* A long list keeps its column names in view. A scroll box would trap the
+     sticky head inside it, so such a table lets its columns fit instead; under
+     the 1024px layout the page scrolls and the head stops under the top bar. */
+  ${({ $stickyHead }) =>
+    $stickyHead &&
+    css`
+      overflow: visible;
+
+      thead th {
+        position: sticky;
+        top: 0;
+        z-index: 1;
+      }
+
+      @media (max-width: 1023px) {
+        thead th {
+          top: var(--a-topbar-height);
+        }
+      }
+    `}
 `;
 
 // break-word, not anywhere: "anywhere" lets a column shrink to one letter, so the

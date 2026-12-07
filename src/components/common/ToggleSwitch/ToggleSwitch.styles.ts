@@ -1,10 +1,15 @@
 import styled from "styled-components";
 
+import { hitArea } from "@/styles/mixins/hitArea";
+
 export const Root = styled.label`
+  position: relative;
   display: inline-flex;
   align-items: center;
   min-height: 30px;
   cursor: pointer;
+  /* Painted 30px tall; taps land on a 44px halo. */
+  ${hitArea()}
 
   &:has(input:disabled) {
     cursor: not-allowed;
@@ -23,7 +28,9 @@ export const Track = styled.span`
   position: relative;
   width: 44px;
   height: 26px;
-  border: 1px solid rgba(0, 0, 0, 0.14);
+  /* Off must still read as a control: the edge is the input border's grey
+     (3.1:1); the old .14 edge on a .08 fill sat at 1.4:1. */
+  border: 1px solid rgba(72, 72, 72, 0.6);
   border-radius: var(--radius-pill);
   background: rgba(0, 0, 0, 0.08);
   transition:
@@ -45,8 +52,8 @@ export const Track = styled.span`
   }
 
   ${Input}:checked + & {
-    border-color: rgba(124, 0, 2, 0.95);
-    background: rgba(124, 0, 2, 0.95);
+    border-color: var(--brand);
+    background: var(--brand);
   }
 
   ${Input}:checked + &::after {
@@ -54,10 +61,11 @@ export const Track = styled.span`
   }
 
   ${Input}:focus-visible + & {
-    box-shadow: 0 0 0 2px var(--focus-ring-color);
+    outline: var(--focus-ring);
+    outline-offset: 2px;
   }
 
   ${Input}:disabled + & {
-    opacity: 0.48;
+    opacity: var(--opacity-disabled);
   }
 `;

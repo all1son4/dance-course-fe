@@ -4,7 +4,7 @@ import styled from "styled-components";
 
 import type { StatusMessage } from "../lib/admin.types";
 import { adminTokens } from "../styles/tokens.styles";
-import { FieldLabel, TextField } from "../ui/feedback";
+import { Field, Input } from "../ui/forms";
 import { StatusCallout } from "../ui/forms";
 import { AdminButton, IconButton } from "../ui/primitives";
 import { useSiteHost } from "../ui/use-site-host";
@@ -42,7 +42,7 @@ const Mark = styled.div`
   margin-bottom: 18px;
   border-radius: 12px;
   background: var(--a-accent);
-  color: #fff;
+  color: var(--a-on-accent);
   font-weight: 800;
   letter-spacing: 0.02em;
 `;
@@ -61,11 +61,6 @@ const Lead = styled.p`
 
 // The label holds only its word, so the field is named «Пароль» and the eye button
 // keeps its own name.
-const PasswordField = styled.div`
-  display: grid;
-  gap: 6px;
-`;
-
 const PasswordWrap = styled.div`
   position: relative;
 
@@ -141,10 +136,9 @@ export const LoginScreen = ({
         <Heading>Центр управления</Heading>
         <Lead>Anna Strok · продажи, потоки и доступы</Lead>
         <Form onSubmit={onSubmit}>
-          <PasswordField>
-            <FieldLabel htmlFor="admin-password">Пароль</FieldLabel>
+          <Field htmlFor="admin-password" label="Пароль">
             <PasswordWrap>
-              <TextField
+              <Input
                 id="admin-password"
                 name="adminPassword"
                 type={visible ? "text" : "password"}
@@ -166,7 +160,7 @@ export const LoginScreen = ({
                 {visible ? <EyeOff aria-hidden /> : <Eye aria-hidden />}
               </IconButton>
             </PasswordWrap>
-          </PasswordField>
+          </Field>
           {capsLock && <Hint>Включён Caps Lock</Hint>}
           <AdminButton
             type="submit"

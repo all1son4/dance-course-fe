@@ -1509,6 +1509,8 @@
       "submit": "Send the link",
       "sent": "If this address has purchases, we have sent the link to it. Check your spam folder too.",
       "invalid": "Check the email",
+      "otherEmail": "Use a different email",
+      "rateLimited": "Too many requests in a row. Wait about ten minutes and try again.",
       "error": "Could not send. Please try again a little later."
     },
     "cards": {

@@ -1,4 +1,4 @@
-import { Check, ChevronRight, EyeOff, RefreshCw, RotateCcw } from "lucide-react";
+import { Check, ChevronDown, EyeOff, RefreshCw, RotateCcw } from "lucide-react";
 import styled from "styled-components";
 
 import type {
@@ -34,6 +34,7 @@ import {
   AdminButton,
   Badge,
   Callout,
+  capsLabel,
   EmptyState,
   Meta,
   Mono,
@@ -45,11 +46,7 @@ import { CellPrimary, CellSecondary, DataTable, TableScroller } from "../ui/tabl
 
 const JournalAreaTitle = styled.h3`
   margin: 0;
-  color: var(--a-ink-3);
-  font-size: var(--a-text-xs);
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  ${capsLabel}
 `;
 
 /* The code and record on the left, the action on the right; they wrap on a phone. */
@@ -149,7 +146,6 @@ const EntitlementCard = ({
         <div>
           <AdminButton
             size="sm"
-            variant="primary"
             icon={<RotateCcw aria-hidden />}
             loading={isReissuing}
             disabled={Boolean(reissuingPaymentIntentId) && !isReissuing}
@@ -328,7 +324,7 @@ export const OperationsWorkspace = ({
                 </SystemInfo>
                 <SystemSummaryEnd>
                   <Badge $tone={badge.tone}>{badge.label}</Badge>
-                  {hasExpandableContent && <ChevronRight aria-hidden data-chevron />}
+                  {hasExpandableContent && <ChevronDown aria-hidden data-chevron />}
                 </SystemSummaryEnd>
               </>
             );
@@ -395,7 +391,7 @@ export const OperationsWorkspace = ({
 
         <TechDetails>
           <summary>
-            <ChevronRight aria-hidden />
+            <ChevronDown aria-hidden />
             Технические детали
           </summary>
           <dl>

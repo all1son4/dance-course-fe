@@ -62,6 +62,9 @@ export const Input: FC<TInput> = ({
   const showsTick = isComplete && !hasError;
 
   const commonFieldProps = {
+    // Without a visible label the placeholder is drawn beside the field, so
+    // the field itself needs it as its accessible name.
+    "aria-label": label ? undefined : placeholder || undefined,
     "aria-describedby": errorMessageId ?? hintId,
     "aria-invalid": hasError || undefined,
     autoComplete,

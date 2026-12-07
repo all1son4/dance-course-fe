@@ -403,47 +403,70 @@ export const RenewalCampaignsCard = ({
   campaigns,
   onToggleStatus,
   updatingSlug,
-}: RenewalCampaignsCardProps) => (
-  <Panel
-    title="Ссылки продления"
-    description="Выключенная ссылка перестаёт открывать оплату, включить её можно в любой момент."
-  >
-    {campaigns.length === 0 ? (
-      <EmptyState title="Ссылок продления пока нет" />
-    ) : (
-      <List>
-        {campaigns.map((campaign) => {
-          const isActive = campaign.status === "active";
-          return (
-            <li key={campaign.slug}>
-              <ItemHead>
-                <strong>{campaign.title}</strong>
-                <Badge
-                  $tone={tariffLabel(campaign.offerId) === "Plus" ? "accent" : "neutral"}
-                >
-                  {tariffLabel(campaign.offerId)}
-                </Badge>
-                <Row $gap={8} $wrap={false}>
-                  <Muted>{isActive ? "Включена" : "Выключена"}</Muted>
-                  <Switch
-                    checked={isActive}
-                    disabled={Boolean(updatingSlug)}
-                    label={`${isActive ? "Выключить" : "Включить"} ссылку ${campaign.title}`}
-                    onChange={(checked) => void onToggleStatus(campaign.slug, checked)}
-                  />
-                </Row>
-              </ItemHead>
-              <Meta>
-                Для чатов: {campaign.sourceChatTitles.join(", ")} · создана{" "}
-                {formatDateTime(campaign.createdAt)}
-              </Meta>
-              {isActive && (
-                <CopyField label="Ссылка продления" value={campaign.checkoutUrl} />
-              )}
-            </li>
-          );
-        })}
-      </List>
-    )}
-  </Panel>
-);
+}: RenewalCampaignsCardProps) => {
+  // Switching off stops payment by the link, so it is asked first, as the
+  // sales switch does; switching on is immediate.
+  const [closing, setClosing] = useState<RenewalCampaignEntry | null>(null);
+
+  return (
+    <Panel
+      title="Ссылки продления"
+      description="Выключенная ссылка перестаёт открывать оплату, включить её можно в любой момент."
+    >
+      {campaigns.length === 0 ? (
+        <EmptyState title="Ссылок продления пока нет" />
+      ) : (
+        <List>
+          {campaigns.map((campaign) => {
+            const isActive = campaign.status === "active";
+            return (
+              <li key={campaign.slug}>
+                <ItemHead>
+                  <strong>{campaign.title}</strong>
+                  <Badge
+                    $tone={
+                      tariffLabel(campaign.offerId) === "Plus" ? "accent" : "neutral"
+                    }
+                  >
+                    {tariffLabel(campaign.offerId)}
+                  </Badge>
+                  <Row $gap={8} $wrap={false}>
+                    <Muted>{isActive ? "Включена" : "Выключена"}</Muted>
+                    <Switch
+                      checked={isActive}
+                      disabled={Boolean(updatingSlug)}
+                      label={`${isActive ? "Выключить" : "Включить"} ссылку ${campaign.title}`}
+                      onChange={(checked) =>
+                        checked
+                          ? void onToggleStatus(campaign.slug, true)
+                          : setClosing(campaign)
+                      }
+                    />
+                  </Row>
+                </ItemHead>
+                <Meta>
+                  Для чатов: {campaign.sourceChatTitles.join(", ")} · создана{" "}
+                  {formatDateTime(campaign.createdAt)}
+                </Meta>
+                {isActive && (
+                  <CopyField label="Ссылка продления" value={campaign.checkoutUrl} />
+                )}
+              </li>
+            );
+          })}
+        </List>
+      )}
+      <ConfirmDialog
+        open={closing !== null}
+        title={closing ? `Выключить ссылку «${closing.title}»?` : ""}
+        description="Оплата по этой ссылке перестанет открываться. Включить её снова можно в любой момент."
+        confirmLabel="Выключить"
+        onCancel={() => setClosing(null)}
+        onConfirm={() => {
+          if (closing) void onToggleStatus(closing.slug, false);
+          setClosing(null);
+        }}
+      />
+    </Panel>
+  );
+};

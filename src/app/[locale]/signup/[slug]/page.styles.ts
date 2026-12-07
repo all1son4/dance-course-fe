@@ -31,7 +31,7 @@ export const SignupSection = styled.section`
 
   @media (max-width: 767px) {
     gap: 20px;
-    padding: 0 16px;
+    padding: 0 var(--page-gutter);
     margin: 100px auto 60px;
   }
 
@@ -83,7 +83,7 @@ export const SignupTitle = styled.h1`
   overflow-wrap: anywhere;
 
   @media (max-width: 767px) {
-    font-size: 38px;
+    font-size: var(--text-display-sm);
   }
 `;
 
@@ -114,7 +114,7 @@ export const PhotoStage = styled.div<{ $hasPhoto: boolean }>`
           }
 
           @media (max-width: 767px) {
-            min-height: 440px;
+            min-height: 280px;
             padding: 10px;
             border-radius: 32px;
           }
@@ -158,7 +158,7 @@ export const InfoPlate = styled.div<{ $onPhoto: boolean }>`
   @media (max-width: 767px) {
     gap: 10px;
     padding: 18px;
-    border-radius: 24px;
+    border-radius: var(--radius-tile);
   }
 `;
 
@@ -172,7 +172,7 @@ export const PlateLead = styled.p`
 
 export const PlateDescription = styled.p`
   margin: 0;
-  color: rgba(26, 26, 26, 1);
+  color: var(--ink);
   font-size: var(--text-body-sm);
   font-weight: var(--weight-text);
   line-height: 1.6;
@@ -206,7 +206,7 @@ export const Fact = styled.div`
 export const FactLabel = styled.dt`
   color: var(--ink-muted);
   font-size: var(--text-caption);
-  font-weight: var(--weight-text);
+  font-weight: 400;
   line-height: 1.35;
 `;
 

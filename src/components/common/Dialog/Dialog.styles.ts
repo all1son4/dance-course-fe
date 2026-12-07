@@ -111,7 +111,7 @@ const contentEnter = keyframes`
 export const Overlay = styled(RadixDialog.Overlay)`
   position: fixed;
   inset: 0;
-  z-index: 1300;
+  z-index: var(--z-dialog);
   ${scrim({ blurPx: 8 })}
   /*
    * The blur is part of the scrim from the first frame to the last. Fading
@@ -154,7 +154,7 @@ export const Content = styled(RadixDialog.Content)<ContentStyleProps>`
   position: fixed;
   left: 50%;
   top: 50%;
-  z-index: 1301;
+  z-index: calc(var(--z-dialog) + 1);
   width: min(calc(100vw - 32px), ${({ $size }) => contentWidthBySize[$size]});
   max-height: min(calc(100dvh - 32px), 720px);
   overflow: auto;
@@ -189,7 +189,7 @@ export const Content = styled(RadixDialog.Content)<ContentStyleProps>`
       100dvh - 24px - var(--safe-area-top) - var(--sheet-keyboard-inset, 0px)
     );
     padding: 14px 20px calc(24px + var(--safe-area-bottom));
-    --glass-radius: 28px;
+    --glass-radius: var(--radius-sheet);
     border-radius: var(--glass-radius) var(--glass-radius) 0 0;
     transform: none;
     animation: ${sheetShow} var(--motion-slow, 320ms) var(--ease-emphasized, ease)

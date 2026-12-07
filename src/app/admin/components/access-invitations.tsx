@@ -1,6 +1,7 @@
 import {
   Archive,
   ArchiveRestore,
+  CircleAlert,
   Copy,
   Link2,
   Mail,
@@ -25,10 +26,12 @@ import {
   AdminButton,
   Badge,
   Callout,
+  capsLabel,
   Disclosure,
   EmptyState,
   FieldNote,
   Meta,
+  Muted,
   Panel,
   Skeleton,
   Stack,
@@ -107,11 +110,7 @@ const Group = styled.fieldset`
   > legend {
     margin-bottom: 10px;
     padding: 0;
-    color: var(--a-ink-3);
-    font-size: var(--a-text-xs);
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
+    ${capsLabel}
   }
 `;
 
@@ -161,11 +160,7 @@ const ChoiceField = styled.div`
 /* «КОМУ», «ДОСТУПЫ»: the same small caption over each block of an open entry. */
 const BlockLabel = styled.p`
   margin: 4px 0 0;
-  color: var(--a-ink-3);
-  font-size: var(--a-text-xs);
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  ${capsLabel}
 `;
 
 /* «Письмо отправлено → Telegram подтверждён»: plain text; a failed step is red. */
@@ -468,6 +463,7 @@ type InvitationFormState = ReturnType<typeof emptyForm>;
 /** Кому and Доступ of a new invitation; the parent owns the state and the sending. */
 const InvitationForm = ({
   canSend,
+  sendBlocker,
   emailHint,
   form,
   isSending,
@@ -478,6 +474,8 @@ const InvitationForm = ({
   update,
 }: {
   canSend: boolean;
+  /** Why the button is off, said next to it instead of a silent grey button. */
+  sendBlocker: string;
   emailHint: { email: string; text: string } | null;
   form: InvitationFormState;
   isSending: boolean;
@@ -612,6 +610,7 @@ const InvitationForm = ({
       >
         Отправить приглашение
       </AdminButton>
+      {!canSend && !isSending && sendBlocker && <Muted>{sendBlocker}</Muted>}
     </FormActions>
   </Form>
 );
@@ -631,6 +630,8 @@ export const AccessInvitations = ({
   const [target, setTarget] = useState<Target | null>(null);
   const [entries, setEntries] = useState<AdminInvitationEntry[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  // The last load failed: «Приглашений пока нет» would be untrue.
+  const [failed, setFailed] = useState(false);
   const [isSending, setIsSending] = useState(false);
   const [status, setStatus] = useState<StatusMessage>(null);
   const [emailHint, setEmailHint] = useState<{ email: string; text: string } | null>(
@@ -668,12 +669,14 @@ export const AccessInvitations = ({
     setIsLoading(false);
     if (result.unauthorized) return onUnauthorized();
     if (!result.ok) {
+      setFailed(true);
       setStatus({
         tone: "error",
         text: "Не получилось загрузить приглашения. Обнови страницу.",
       });
       return;
     }
+    setFailed(false);
     setTarget(result.data.target ?? null);
     setEntries(result.data.entries ?? []);
   }, [endpoint, onUnauthorized]);
@@ -939,6 +942,15 @@ export const AccessInvitations = ({
     !isSending &&
     form.firstName.trim() !== "" &&
     EMAIL_PATTERN.test(form.email.trim());
+  const missing = [
+    form.firstName.trim() === "" ? "имя" : "",
+    EMAIL_PATTERN.test(form.email.trim()) ? "" : "почта",
+  ].filter(Boolean);
+  const sendBlocker = !target
+    ? "Отправка ждёт, пока загрузится список приглашений."
+    : missing.length > 0
+      ? `Чтобы отправить, заполни: ${missing.join(" и ")}.`
+      : "";
   const where =
     target?.ready && scope === "group"
       ? `в текущий поток «${target.cohortTitle}» (чат «${target.chatTitle}»)`
@@ -961,6 +973,7 @@ export const AccessInvitations = ({
         ) : (
           <InvitationForm
             canSend={canSend}
+            sendBlocker={sendBlocker}
             emailHint={emailHint}
             form={form}
             isSending={isSending}
@@ -997,6 +1010,13 @@ export const AccessInvitations = ({
             <Skeleton $height={96} />
             <Skeleton $height={96} />
           </Stack>
+        ) : failed && entries.length === 0 ? (
+          <EmptyState
+            icon={<CircleAlert aria-hidden />}
+            title="Не удалось загрузить приглашения"
+            text="Пока список не загрузится, отправить новое приглашение нельзя."
+            action={<AdminButton onClick={() => void load()}>Повторить</AdminButton>}
+          />
         ) : entries.length === 0 ? (
           <EmptyState title="Приглашений пока нет" />
         ) : (

@@ -8,7 +8,7 @@ export const HeaderWrap = styled.header`
   top: calc(var(--header-top) + var(--safe-area-top));
   left: 0;
   right: 0;
-  z-index: 50;
+  z-index: var(--z-header);
   padding: 0 50px;
   width: 100%;
   max-width: 100%;
@@ -160,7 +160,7 @@ export const IconBox = styled.button<{ $isOpen: boolean }>`
   height: 44px;
   align-items: center;
   justify-content: center;
-  z-index: 55;
+  z-index: var(--z-header-menu);
   cursor: pointer;
 
   @media (max-width: 767px) {
@@ -215,7 +215,7 @@ export const Bottom = styled.div<{ $isOpen: boolean }>`
 
   @media (max-width: 767px) {
     display: flex;
-    z-index: 60;
+    z-index: var(--z-header-toggle);
     opacity: ${({ $isOpen }) => ($isOpen ? 1 : 0)};
     transform: ${({ $isOpen }) => ($isOpen ? "translateY(0)" : "translateY(-6px)")};
     transition:

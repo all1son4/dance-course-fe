@@ -1,6 +1,7 @@
 import styled from "styled-components";
 
 import { glass } from "@/styles/mixins/glass";
+import { hitArea } from "@/styles/mixins/hitArea";
 
 import { porcelain, quietAction } from "./page.styles";
 
@@ -45,10 +46,13 @@ export const CalendarApps = styled.div`
 `;
 
 export const CalendarApp = styled.a`
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: 7px;
   height: 34px;
+  /* Painted 34px tall; taps land on a 44px halo. */
+  ${hitArea()}
   padding: 0 14px 0 11px;
   border: 0;
   border-radius: var(--radius-pill);
@@ -126,7 +130,7 @@ export const CalendarApp = styled.a`
 export const CalendarHint = styled.p`
   animation: access-appear 260ms ease both;
   margin: 8px 0 0;
-  font-size: 12.5px;
+  font-size: var(--text-caption);
   line-height: 1.45;
   color: var(--ink-muted);
 `;
@@ -164,7 +168,7 @@ export const JourneyStep = styled.li<{ $live: boolean }>`
     font-size: 14px;
     line-height: 1;
     font-variant-numeric: tabular-nums;
-    color: ${({ $live }) => ($live ? "var(--danger)" : "rgba(18, 18, 18, 0.38)")};
+    color: ${({ $live }) => ($live ? "var(--danger)" : "rgba(0, 0, 0, 0.45)")};
   }
 
   /*
@@ -176,9 +180,9 @@ export const JourneyStep = styled.li<{ $live: boolean }>`
     margin-left: 8px;
     padding: 3px 5px 2px;
     border-radius: 3px;
-    background: rgba(212, 34, 52, 1);
+    background: var(--live);
     font-style: normal;
-    font-size: 9px;
+    font-size: 11px;
     font-weight: 700;
     line-height: 1;
     letter-spacing: 0.12em;
@@ -192,8 +196,9 @@ export const JourneyStep = styled.li<{ $live: boolean }>`
     100% {
       opacity: 1;
     }
+    /* Breathes, but never below readable: white on red stays above 4:1. */
     50% {
-      opacity: 0.55;
+      opacity: 0.8;
     }
   }
 
@@ -242,7 +247,7 @@ export const ShareHint = styled.span`
   border-radius: var(--radius-pill);
   background: var(--ink);
   color: var(--ink-inverse);
-  font-size: 12.5px;
+  font-size: var(--text-caption);
   font-weight: 500;
   line-height: 1.2;
   white-space: nowrap;
@@ -285,10 +290,13 @@ export const ShareHint = styled.span`
 
 /* A round share mark beside a step; a tick for a moment once the link is copied. */
 export const ShareButton = styled.button`
+  position: relative;
   display: grid;
   place-items: center;
   width: 32px;
   height: 32px;
+  /* Painted 32px; taps land on a 44px halo. */
+  ${hitArea()}
   padding: 0;
   border: 0;
   border-radius: 50%;
@@ -418,7 +426,7 @@ export const EmptyCard = styled.div`
   }
 
   @media (max-width: 550px) {
-    --glass-radius: 24px;
+    --glass-radius: var(--radius-tile);
     padding: 20px 18px;
   }
 `;
@@ -434,7 +442,7 @@ export const RequestCard = styled.div`
   }
 
   @media (max-width: 550px) {
-    --glass-radius: 24px;
+    --glass-radius: var(--radius-tile);
     padding: 20px 18px;
   }
 `;
@@ -468,6 +476,14 @@ export const RequestRow = styled.div`
       width: 100%;
     }
   }
+`;
+
+/* The «sent» note and, under it, the way back to the field. */
+export const RequestSent = styled.div`
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
 `;
 
 export const RequestMessage = styled.p<{ $tone: "info" | "error" }>`
