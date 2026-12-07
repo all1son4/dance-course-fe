@@ -116,7 +116,7 @@ test("the campaign tile says its state without opening it", () => {
     value: "—",
   });
   assert.deepEqual(describeCohortInviteTile(snapshot({ counts: { remaining: 0 } })), {
-    hint: "Поток 3.0 · отправлено 15",
+    hint: "Поток 3.0: отправлено 15",
     tone: "success",
     value: "Завершена",
   });
@@ -131,21 +131,21 @@ test("the campaign tile says its state without opening it", () => {
       }),
     ),
     {
-      hint: "На сегодня всё · продолжить после 19 ноября в 14:35",
+      hint: "На сегодня всё, продолжить можно после 19 ноября в 14:35",
       tone: "info",
       value: "40 получателей",
     },
   );
   assert.equal(
     describeCohortInviteTile(snapshot({ quota: { remainingToday: 0 } })).hint,
-    "На сегодня всё · продолжи завтра",
+    "На сегодня всё, продолжи завтра",
   );
   assert.equal(
     describeCohortInviteTile(snapshot()).hint,
-    "Поток 3.0 · идёт · отправлено 15 · сегодня можно ещё 12",
+    "Поток 3.0: отправлено 15, сегодня можно ещё 12",
   );
   assert.equal(
     describeCohortInviteTile(snapshot({ counts: { sent: 0 } })).hint,
-    "Поток 3.0 · ещё не начата · сегодня можно 12",
+    "Поток 3.0: ещё не начата, сегодня можно отправить 12",
   );
 });

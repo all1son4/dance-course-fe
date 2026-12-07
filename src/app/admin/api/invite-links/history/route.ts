@@ -62,7 +62,7 @@ const normalizeLanguageLabel = (value: string) => {
   return value.trim().toUpperCase();
 };
 
-/** The same line as the generator: "Разбор «Her Lies» · Без куратора · RU". */
+/** The same line as the generator: "Разбор «Her Lies» · Без куратора (RU)". */
 const buildSelectionLabel = ({
   language,
   offerId,
@@ -73,14 +73,14 @@ const buildSelectionLabel = ({
   offerId: string;
   offerLabel: string;
   productTitle: string;
-}) =>
-  [
+}) => {
+  const line =
     (offerId ? getAdminPurchaseLine(offerId) : null) ??
-      formatPurchaseLine(productTitle, offerLabel),
-    normalizeLanguageLabel(language),
-  ]
-    .filter(Boolean)
-    .join(" · ");
+    formatPurchaseLine(productTitle, offerLabel);
+  const languageLabel = normalizeLanguageLabel(language);
+
+  return line && languageLabel ? `${line} (${languageLabel})` : line || languageLabel;
+};
 
 const isFreshHistoryCache = (entry: HistoryCacheEntry) =>
   entry.cachedAt + HISTORY_CACHE_TTL_MS > Date.now();
