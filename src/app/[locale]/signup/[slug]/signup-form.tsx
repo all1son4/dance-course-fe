@@ -20,7 +20,9 @@ import Checkbox from "@/components/common/Checkbox";
 import EmailSuggestion from "@/components/common/EmailSuggestion";
 import Input from "@/components/common/Input";
 import type { InputOption } from "@/components/common/Input/Input.types";
+import { useFieldErrorAnnouncement } from "@/components/common/Input/useFieldErrorAnnouncement";
 import { SUPPORT_TELEGRAM_URL } from "@/constants/links";
+import { announce, quietFieldErrors } from "@/lib/announce";
 import { getEmailSuggestion } from "@/lib/email-suggestion";
 import { trackAnalyticsEvent } from "@/lib/mixpanel-analytics";
 import type { SignupLocale, SignupQuestionView } from "@/lib/signup-forms/form-state";
@@ -283,15 +285,20 @@ const moveToNextField = (event: KeyboardEvent<HTMLFormElement>) => {
   }
 };
 
+/**
+ * Read with its field (aria-describedby) and said aloud from here as it opens,
+ * not by a live row: a send's errors open quietly (see announce.ts).
+ */
 const ErrorLine = ({ id, message }: { id: string; message: string }) => {
+  const rowRef = useFieldErrorAnnouncement(message);
   const [shown, setShown] = useState(message);
   if (message && shown !== message) setShown(message);
   return (
     <ErrorReveal $isOpen={Boolean(message)}>
       <div>
         <ErrorText
+          ref={rowRef}
           id={id}
-          role="alert"
           aria-hidden={message ? undefined : true}
           $isVisible={Boolean(message)}
         >
@@ -486,8 +493,8 @@ export default function SignupForm({
         ? copy.errors.choiceRequired
         : copy.errors.textRequired;
 
-  const fieldMessage = (field: string): string => {
-    if (!isShown(field)) return "";
+  /** The words for a field's error, whether it is on screen yet or not. */
+  const errorText = (field: string): string => {
     const error = errors[field];
     switch (field) {
       case "fullName":
@@ -514,6 +521,7 @@ export default function SignupForm({
       }
     }
   };
+  const fieldMessage = (field: string) => (isShown(field) ? errorText(field) : "");
 
   const isComplete = (field: keyof Omit<Values, "answers">) =>
     Boolean(touched[field] && values[field].trim() && !errors[field]);
@@ -570,6 +578,9 @@ export default function SignupForm({
     ];
     const first = order.find((field) => errors[field]);
     if (!first) return;
+    const message = errorText(first);
+    // Every error opens at once; only the first is pointed at.
+    quietFieldErrors();
     window.setTimeout(() => {
       const element = document.getElementById(`signup-${first}`);
       // A choice question is a block: its chosen or first option takes the focus.
@@ -580,6 +591,9 @@ export default function SignupForm({
             element)
           : element;
       element?.scrollIntoView({ behavior: "smooth", block: "center" });
+      // The focus is read with the field's message. Already there (Enter on the
+      // consent box), it cannot move, so the message is said instead.
+      if (element?.contains(document.activeElement)) announce(message);
       target?.focus({ preventScroll: true });
     }, 30);
   };

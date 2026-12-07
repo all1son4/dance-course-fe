@@ -10,6 +10,7 @@ import Dialog from "@/components/common/Dialog";
 import EmailSuggestion from "@/components/common/EmailSuggestion";
 import Input from "@/components/common/Input";
 import StickyCta from "@/components/other/StickyCta";
+import { announce, quietFieldErrors } from "@/lib/announce";
 import { getEmailSuggestion } from "@/lib/email-suggestion";
 import { trackAnalyticsEvent, trackApiError } from "@/lib/mixpanel-analytics";
 import { prefersReducedMotion } from "@/lib/reveal";
@@ -199,6 +200,8 @@ export default function CourseSignupDialog({
       return;
     }
 
+    // Every error opens at once; only the first is pointed at.
+    quietFieldErrors();
     window.requestAnimationFrame(() => {
       const control = formRef.current?.querySelector<HTMLElement>(
         `[name="${SIGNUP_FIELD_CONTROL_NAMES[firstInvalidField]}"]`,
@@ -208,6 +211,11 @@ export default function CourseSignupDialog({
         return;
       }
 
+      // The focus is read with the field's message; already there (Enter in
+      // the field), it cannot move, so the message is said instead.
+      if (control === document.activeElement) {
+        announce(nextErrors[firstInvalidField] ?? "");
+      }
       control.focus({ preventScroll: true });
       control.scrollIntoView({
         behavior: prefersReducedMotion() ? "auto" : "smooth",
