@@ -145,7 +145,9 @@ function AdminApp() {
       isLoggingOut={auth.isLoggingOut}
       isRefreshingSession={auth.isRefreshingSession}
       isSessionCheckUnavailable={auth.isSessionCheckUnavailable}
-      onLogout={() => auth.logout({ onLoggedOut: inviteLinks.resetForLogout })}
+      onLogout={() =>
+        leaveFormThen(() => auth.logout({ onLoggedOut: inviteLinks.resetForLogout }))
+      }
       onNavigate={navigate}
       onRefreshSession={() => auth.refreshSession({ after: inviteLinks.loadJournal })}
       onSearch={openPurchase}

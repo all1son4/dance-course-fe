@@ -9,7 +9,10 @@ import { SELLABLE_PRODUCTS_LIST } from "@/constants/sellable-products";
 import { readSignupFormPage } from "@/db/signup-forms";
 import { getLocalizedSellableProductOfferLabel } from "@/lib/sellable-products-localization";
 import { buildPageMetadata } from "@/lib/seo";
-import { formatSignupClosesAt } from "@/lib/signup-forms/closing-date";
+import {
+  formatSignupClosesAt,
+  signupClosesAtShowsTime,
+} from "@/lib/signup-forms/closing-date";
 import { buildSignupFormRules, getSignupTariffs } from "@/lib/signup-forms/form-rules";
 import { pickLocalizedText, resolveSignupLocale } from "@/lib/signup-forms/form-state";
 import { isSignupPreviewTokenValid } from "@/lib/signup-forms/preview-token";
@@ -17,6 +20,7 @@ import { isSignupPreviewTokenValid } from "@/lib/signup-forms/preview-token";
 import {
   Fact,
   FactLabel,
+  FactNote,
   FactRow,
   FactValue,
   HeroColumn,
@@ -146,10 +150,15 @@ export default async function SignupPage({ params, searchParams }: SignupPagePro
       ? tariffs.find((tariff) => tariff.id === presetOfferId)
       : undefined;
   const hasFacts = Boolean(closesAt || seatsLeft !== null || presetTariff);
+  const closingNote = closesAt
+    ? t(signupClosesAtShowsTime(closesAt) ? "facts.closesAtTime" : "facts.closesAtDay")
+    : "";
 
   const copy: SignupFormCopy = {
     accepted: {
       back: t("accepted.back"),
+      contact: t("accepted.contact"),
+      fixHandle: t("accepted.fixHandle"),
       text: t.raw("accepted.text") as string,
       title: t("accepted.title"),
     },
@@ -182,6 +191,7 @@ export default async function SignupPage({ params, searchParams }: SignupPagePro
       instagramRequired: t("errors.instagramRequired"),
       network: t("errors.network"),
       rateLimited: t("errors.rateLimited"),
+      server: t("errors.server"),
       telegramInvalid: t("errors.telegramInvalid"),
       textRequired: t("errors.textRequired"),
       tooLong: t("errors.tooLong"),
@@ -244,6 +254,8 @@ export default async function SignupPage({ params, searchParams }: SignupPagePro
                     <Fact>
                       <FactLabel>{t("facts.closesAt")}</FactLabel>
                       <FactValue>{formatSignupClosesAt(closesAt, locale)}</FactValue>
+                      {/* A time is Warsaw's, a day alone counts in full. */}
+                      {closingNote ? <FactNote>{closingNote}</FactNote> : null}
                     </Fact>
                   ) : null}
                   {seatsLeft !== null && page.round?.seatLimit ? (
@@ -280,7 +292,9 @@ export default async function SignupPage({ params, searchParams }: SignupPagePro
           locale={locale}
           presetOfferId={presetOfferId ?? (tariffs.length === 1 ? tariffs[0].id : null)}
           previewNote={
-            isPreview
+            // An open form is the real one: a forwarded preview link must not stop
+            // anyone from signing up.
+            isPreview && page.state !== "open"
               ? "Предпросмотр: так форму видят на сайте. Ответ не отправится."
               : ""
           }

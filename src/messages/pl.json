@@ -1720,7 +1720,9 @@
       "closesAt": "Zapisy do",
       "seats": "Wolne miejsca",
       "seatsValue": "{left} z {total}",
-      "tariff": "Pakiet"
+      "tariff": "Pakiet",
+      "closesAtTime": "czasu polskiego",
+      "closesAtDay": "włącznie"
     },
     "optional": "opcjonalnie",
     "severalOptions": "można kilka",
@@ -1766,13 +1768,16 @@
       "tooLong": "Ta odpowiedź jest za długa",
       "consent": "Potwierdź zapoznanie się z polityką",
       "network": "Nie udało się wysłać. Sprawdź połączenie i spróbuj ponownie.",
-      "rateLimited": "Zbyt wiele prób. Poczekaj chwilę i spróbuj ponownie."
+      "rateLimited": "Zbyt wiele prób. Poczekaj chwilę i spróbuj ponownie.",
+      "server": "Nie udało się zapisać odpowiedzi: błąd po naszej stronie. Spróbuj za kilka minut."
     },
     "submit": "Zapisz się",
     "sending": "Wysyłamy",
     "accepted": {
       "title": "Odpowiedź przyjęta",
-      "text": "Dzięki, {name}! Jesteś na liście: „{form}”. Anna napisze do Ciebie na Instagramie, a miejsce będzie Twoje po opłaceniu.",
+      "text": "Dzięki, {name}! Jesteś na liście: „{form}”. Anna napisze do Ciebie na Instagramie ({instagram}), a miejsce będzie Twoje po opłaceniu.",
+      "fixHandle": "Błąd w nicku?",
+      "contact": "Napisz na Telegramie",
       "back": "Wróć na stronę"
     },
     "duplicate": {

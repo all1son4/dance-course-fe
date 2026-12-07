@@ -46,11 +46,11 @@ export const RaiseLimitDialog = ({
       busy={busy}
       confirmDisabled={!valid}
       confirmLabel="Поднять и открыть"
-      description="Чтобы открыть запись, подними лимит мест. Место занимает оплата: галочка «Оплачено» или покупка на сайте."
+      description={`Оплачено ${request?.paid ?? 0} из ${request?.seatLimit ?? 0}. Чтобы открыть запись, подними лимит мест. Место занимает оплата: галочка «Оплачено» или покупка на сайте.`}
       onCancel={onCancel}
       onConfirm={() => onConfirm(seatLimit)}
       open={Boolean(request)}
-      title={request ? `Все ${request.seatLimit} мест оплачены` : ""}
+      title="Все места оплачены"
     >
       <Field
         htmlFor={id}

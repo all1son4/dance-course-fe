@@ -327,6 +327,20 @@ export const ResultText = styled.p`
   }
 `;
 
+export const ResultLink = styled.a`
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  white-space: nowrap;
+`;
+
+export const SubmitContact = styled.a`
+  color: var(--ink);
+  font-size: var(--text-body-sm);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+`;
+
 export const ResultActions = styled.div`
   display: flex;
   flex-wrap: wrap;

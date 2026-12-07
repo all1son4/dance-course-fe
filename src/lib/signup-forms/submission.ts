@@ -15,7 +15,7 @@ import type { SignupQuestionView } from "./form-state";
 
 export const SIGNUP_SHORT_TEXT_MAX = 200;
 export const SIGNUP_LONG_TEXT_MAX = 1000;
-const FULL_NAME_MAX = 120;
+export const SIGNUP_FULL_NAME_MAX = 120;
 const EMAIL_MAX = 254;
 
 /** The checkout's Telegram rule: "@" and 1-32 Latin letters, digits or "_". */
@@ -64,17 +64,24 @@ export const normalizeSignupFullName = (value: string) =>
 export const normalizeSignupEmail = (value: string) => value.trim();
 export const normalizeSignupInstagram = (value: string) =>
   normalizePaymentCustomerFieldValue("instagram", value);
-/** A pasted t.me link becomes its handle; the checkout's rule does the rest. */
-export const normalizeSignupTelegram = (value: string) =>
-  normalizePaymentCustomerFieldValue(
-    "nickname",
-    value.trim().replace(/^(?:https?:\/\/)?(?:www\.)?(?:t\.me|telegram\.me)\//iu, ""),
-  );
+/**
+ * A pasted t.me link becomes its handle, with one «@» in front. Characters a
+ * handle cannot have stay, so the check can point at them: quietly dropping them
+ * («anna.k» → «@annak») could name someone else's account.
+ */
+export const normalizeSignupTelegram = (value: string) => {
+  const handle = value
+    .trim()
+    .replace(/^(?:https?:\/\/)?(?:www\.)?(?:t\.me|telegram\.me)\//iu, "")
+    .replace(/[/?#].*$/u, "")
+    .replace(/^@+/u, "");
+  return handle ? `@${handle}` : "";
+};
 
 export const validateSignupFullName = (value: string): SignupFieldError | null => {
   const name = normalizeSignupFullName(value);
   if (!name) return "required";
-  return name.length > FULL_NAME_MAX ? "too_long" : null;
+  return name.length > SIGNUP_FULL_NAME_MAX ? "too_long" : null;
 };
 
 export const validateSignupEmail = (value: string): SignupFieldError | null => {

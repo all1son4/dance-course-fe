@@ -25,7 +25,7 @@ type Wire<T> = T extends Date
 
 export type { SignupFormPhase };
 export type SignupBinding = Wire<SignupBindingView>;
-export type SignupFormEntry = Wire<SignupFormSummary> & { previewPath: string };
+export type SignupFormEntry = Wire<SignupFormSummary>;
 export type SignupFormFull = Wire<SignupFormDetail>;
 export type SignupBindingChoices = Wire<SignupBindingOptions>;
 export type SignupQuestion = SignupFormFull["questions"][number];
@@ -39,6 +39,10 @@ export type SignupAnswersData = Wire<SignupAnswersPage> & {
 export const signupFormsEndpoint = "/admin/api/signup-forms";
 export const signupFormEndpoint = (formId: string, ...rest: string[]) =>
   [signupFormsEndpoint, formId, ...rest].join("/");
+
+/** Opens the form on the site as a draft or while closed: a fresh signed link per click. */
+export const openSignupPreview = (formId: string) =>
+  window.open(signupFormEndpoint(formId, "preview"), "_blank", "noopener");
 
 export const SIGNUP_PLACE_LABELS: Record<"impro-room" | "offline-beginners", string> = {
   "impro-room": "Офлайн · Impro Room",
@@ -146,6 +150,10 @@ export const shortDateTime = (value: string) =>
 export const answersCountText = (count: number) =>
   `${count} ${plural(count, "ответ", "ответа", "ответов")}`;
 
+/** «1 ответ уйдёт», «3 ответа уйдут»: the verb agrees with the count. */
+export const answersLeaveText = (count: number) =>
+  `${answersCountText(count)} ${plural(count, "уйдёт", "уйдут", "уйдут")}`;
+
 /*
  * Row colours (owner, 2026-11-30): a mark tints the whole row softly, the way a
  * conditional format does in Google Sheets. «Оплачено» is green and wins; then
@@ -193,7 +201,8 @@ export const SIGNUP_ERROR_TEXTS: Record<string, string> = {
   closes_at_invalid: "Проверь дату закрытия.",
   closes_at_in_past:
     "Дата закрытия уже прошла: выбери будущую или закрой запись кнопкой.",
-  closes_at_passed: "Дата закрытия уже прошла. Поменяй её в «Текущем наборе» и сохрани.",
+  closes_at_passed:
+    "Дата закрытия уже прошла. Поставь новую в «Текущем наборе» и открой запись снова.",
   closes_at_required: "Укажи дату и время закрытия.",
   country_invalid: "Страна указана неверно.",
   description_required:
@@ -202,8 +211,11 @@ export const SIGNUP_ERROR_TEXTS: Record<string, string> = {
   fields_locked:
     "Пока запись открыта, поля формы не меняются. Закрой запись и попробуй снова.",
   form_has_answers: "На форму уже ответили: удалить её нельзя.",
+  form_changed:
+    "Набор поменяли в другой вкладке или на телефоне. Обнови страницу и внеси правку снова.",
   full_name_invalid: "Нужно имя.",
   instagram_invalid: "Проверь ник в Instagram.",
+  invalid_origin: "Не получилось. Обнови страницу и попробуй ещё раз.",
   invalid_request_body: "Не получилось. Обнови страницу и попробуй ещё раз.",
   mark_label_invalid: "Название отметки — до 40 знаков.",
   mark_label_taken: "Такая отметка уже есть.",
@@ -214,22 +226,27 @@ export const SIGNUP_ERROR_TEXTS: Record<string, string> = {
   option_label_required: "У каждого варианта нужен текст на английском.",
   options_required: "Добавь хотя бы один вариант.",
   options_too_many: "Вариантов не больше 30.",
+  payload_too_large: "Слишком много текста за один раз.",
   question_kind_invalid: "Выбери, как отвечают на вопрос.",
   question_label_required: "Нужен текст вопроса на английском.",
   questions_locked:
     "Пока запись открыта, вопросы не меняются. Закрой запись и попробуй снова.",
+  rate_limit_unavailable: "Сайт сейчас не принимает изменения. Попробуй через минуту.",
   rate_limited: "Слишком часто. Подожди минуту и попробуй снова.",
   round_archived: "Этот набор уже в архиве: строки добавляются в текущий.",
-  round_label_invalid: "Название набора — до 40 знаков.",
+  round_label_invalid: "Нужно название набора, до 40 знаков.",
   round_label_taken: "Набор с таким названием уже был. Придумай другое.",
   seat_limit_invalid: "Лимит — целое число мест больше нуля.",
   seats_full: "Все места оплачены.",
+  signup_forms_unavailable:
+    "Сайт не ответил вовремя. Подожди немного и попробуй ещё раз.",
   slug_invalid: "Адрес — латиница, цифры и дефис, до 60 знаков.",
   slug_locked: "На форму уже ответили, адрес не поменять.",
   slug_taken: "Такой адрес уже занят другой формой.",
   telegram_invalid: "Проверь ник в Telegram.",
   text_too_long: "Слишком длинный текст.",
   title_required: "Нужно название на английском.",
+  unsupported_media_type: "Не получилось. Обнови страницу и попробуй ещё раз.",
 };
 
 export const signupErrorText = (

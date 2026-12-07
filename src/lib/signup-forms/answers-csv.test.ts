@@ -15,12 +15,12 @@ test("text that a spreadsheet would run as a formula stays text", () => {
   assert.equal(csvCell("+48 600"), '"\'+48 600"');
 });
 
-test("the file starts with a BOM and uses CRLF rows", () => {
+test("the file starts with a BOM, splits cells by «;» and uses CRLF rows", () => {
   assert.equal(
     buildCsv([
       ["Имя", "Email"],
       ["Ola", "ola@example.com"],
     ]),
-    '\uFEFF"Имя","Email"\r\n"Ola","ola@example.com"\r\n',
+    '\uFEFF"Имя";"Email"\r\n"Ola";"ola@example.com"\r\n',
   );
 });

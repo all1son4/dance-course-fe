@@ -9,6 +9,7 @@ import type {
   SignupManualAnswerInput,
   SignupQuestionDraft,
 } from "@/lib/signup-forms/admin-input";
+import { isRoundTakingAnswers } from "@/lib/signup-forms/form-state";
 import { SIGNUP_ANSWERS_RETENTION_MONTHS } from "@/lib/signup-forms/retention";
 import {
   type SignupRoundLabelKind,
@@ -75,27 +76,37 @@ const UNIQUE_ERRORS: Record<string, string> = {
   signup_forms_slug_idx: "slug_taken",
 };
 
-/** The error code for a refused unique index, or null for any other failure. */
-const uniqueViolationError = (error: unknown) => {
+/* A row removed in another tab between the check and the write. */
+const FOREIGN_KEY_ERRORS: Record<string, string> = {
+  signup_answer_marks_answer_fk: "not_found",
+  signup_answer_marks_mark_fk: "mark_not_found",
+};
+
+/** The error code for a refused unique index or foreign key, or null for any other failure. */
+const constraintError = (error: unknown) => {
   let current: unknown = error;
   for (let depth = 0; depth < 5 && current instanceof Error; depth += 1) {
     const candidate = current as Error & { code?: unknown; constraint_name?: unknown };
-    if (candidate.code === "23505" && typeof candidate.constraint_name === "string") {
-      return UNIQUE_ERRORS[candidate.constraint_name] ?? null;
+    if (typeof candidate.constraint_name === "string") {
+      if (candidate.code === "23505")
+        return UNIQUE_ERRORS[candidate.constraint_name] ?? null;
+      if (candidate.code === "23503") {
+        return FOREIGN_KEY_ERRORS[candidate.constraint_name] ?? null;
+      }
     }
     current = current.cause;
   }
   return null;
 };
 
-/** Runs a write; a refused unique index becomes its error code instead of a throw. */
+/** Runs a write; a refused unique index or foreign key becomes its error code instead of a throw. */
 const withUniqueRefusals = async <T>(
   write: () => Promise<SignupAdminResult<T>>,
 ): Promise<SignupAdminResult<T>> => {
   try {
     return await write();
   } catch (error) {
-    const code = uniqueViolationError(error);
+    const code = constraintError(error);
     if (code) return refuse(code);
     throw error;
   }
@@ -149,7 +160,7 @@ const phaseOf = (
 ): SignupFormPhase => {
   if (!form.publishedAt) return "draft";
   if (!round || !round.isOpen) return "closed";
-  if (round.closesAt && round.closesAt.getTime() <= now.getTime()) return "ended";
+  if (!isRoundTakingAnswers(round, now)) return "ended";
   if (round.seatLimit !== null && paid >= round.seatLimit) return "full";
   return "open";
 };
@@ -311,30 +322,35 @@ export async function readSignupFormForAdmin(
   if (!row) return null;
   const { form } = row;
 
-  const [round, questions, marks, [answered], cohortTitle] = await Promise.all([
-    currentRound(database, form.id),
-    database
-      .select()
-      .from(signupFormQuestions)
-      .where(
-        and(
-          eq(signupFormQuestions.formId, form.id),
-          isNull(signupFormQuestions.retiredAt),
-        ),
-      )
-      .orderBy(asc(signupFormQuestions.position), asc(signupFormQuestions.createdAt)),
-    database
-      .select()
-      .from(signupFormMarks)
-      .where(eq(signupFormMarks.formId, form.id))
-      .orderBy(asc(signupFormMarks.position), asc(signupFormMarks.createdAt)),
-    database
-      .select({ id: signupAnswers.id })
-      .from(signupAnswers)
-      .where(eq(signupAnswers.formId, form.id))
-      .limit(1),
-    newestCohortTitle(database),
-  ]);
+  const [round, questions, marks, [answered], cohortTitle, roundLabels] =
+    await Promise.all([
+      currentRound(database, form.id),
+      database
+        .select()
+        .from(signupFormQuestions)
+        .where(
+          and(
+            eq(signupFormQuestions.formId, form.id),
+            isNull(signupFormQuestions.retiredAt),
+          ),
+        )
+        .orderBy(asc(signupFormQuestions.position), asc(signupFormQuestions.createdAt)),
+      database
+        .select()
+        .from(signupFormMarks)
+        .where(eq(signupFormMarks.formId, form.id))
+        .orderBy(asc(signupFormMarks.position), asc(signupFormMarks.createdAt)),
+      database
+        .select({ id: signupAnswers.id })
+        .from(signupAnswers)
+        .where(eq(signupAnswers.formId, form.id))
+        .limit(1),
+      newestCohortTitle(database),
+      database
+        .select({ label: signupFormRounds.label })
+        .from(signupFormRounds)
+        .where(eq(signupFormRounds.formId, form.id)),
+    ]);
   const counts = round
     ? await countRound(database, round, form.productId)
     : { answers: 0, paid: 0 };
@@ -360,6 +376,7 @@ export async function readSignupFormForAdmin(
       newestCohortTitle: cohortTitle,
       now,
       previousLabel: round?.label ?? "",
+      takenLabels: roundLabels.map((row) => row.label),
     }),
     phase: phaseOf(form, round, counts.paid, now),
     publishedAt: form.publishedAt,
@@ -517,6 +534,19 @@ export async function saveSignupForm(
       if (!locked) return refuse("not_found");
       const { form, round } = locked;
 
+      // The editor sends the round it loaded: a save from a stale tab or the
+      // phone must not put back a seat limit or a date changed elsewhere.
+      const expected = input.expectedRound;
+      if (
+        expected &&
+        round &&
+        (expected.id !== round.id ||
+          expected.label !== round.label ||
+          expected.seatLimit !== round.seatLimit ||
+          (expected.closesAt?.getTime() ?? null) !== (round.closesAt?.getTime() ?? null))
+      ) {
+        return refuse("form_changed");
+      }
       const bindingChanged = !sameBinding(form, input.binding);
       if (form.slug !== input.slug || bindingChanged) {
         if (await formHasAnswers(tx, formId)) {
@@ -524,7 +554,8 @@ export async function saveSignupForm(
         }
       }
       if (
-        round?.isOpen &&
+        round &&
+        isRoundTakingAnswers(round, now) &&
         (form.asksTelegram !== input.asksTelegram ||
           form.asksCountry !== input.asksCountry)
       ) {
@@ -563,12 +594,22 @@ export async function saveSignupForm(
         })
         .where(eq(signupForms.id, formId));
       if (round) {
+        // A round that closed by its date stays closed when the date moves on:
+        // «Сохранить» never reopens sign-up, «Открыть запись» does. Its close
+        // moment is the date that passed, where its answers' 12 months start.
+        const endedByDate =
+          round.isOpen &&
+          !isRoundTakingAnswers(round, now) &&
+          (input.round.closesAt?.getTime() ?? null) !== round.closesAt?.getTime();
         await tx
           .update(signupFormRounds)
           .set({
             closesAt: input.round.closesAt,
             label: input.round.label,
             seatLimit: input.round.seatLimit,
+            ...(endedByDate
+              ? { closedAt: round.closedAt ?? round.closesAt, isOpen: false }
+              : {}),
           })
           .where(eq(signupFormRounds.id, round.id));
       }
@@ -634,9 +675,14 @@ export async function closeSignupForm(
     // Closing a closed round (a second tab, a double click) keeps the first moment,
     // which is where its answers' 12 months start.
     if (!locked.round.isOpen) return { ok: true as const };
+    const { closesAt } = locked.round;
     await tx
       .update(signupFormRounds)
-      .set({ closedAt: now, isOpen: false })
+      .set({
+        // A round past its date was closed by that date, not by this click.
+        closedAt: closesAt && closesAt.getTime() <= now.getTime() ? closesAt : now,
+        isOpen: false,
+      })
       .where(eq(signupFormRounds.id, locked.round.id));
     return { ok: true as const };
   });
@@ -690,7 +736,9 @@ export async function deleteSignupForm(formId: string): Promise<SignupAdminResul
 const lockFormForQuestions = async (tx: DatabaseTransaction, formId: string) => {
   const locked = await lockForm(tx, formId);
   if (!locked) return refuse("not_found");
-  if (locked.round?.isOpen) return refuse("questions_locked");
+  if (locked.round && isRoundTakingAnswers(locked.round, new Date())) {
+    return refuse("questions_locked");
+  }
   return null;
 };
 
@@ -1166,10 +1214,14 @@ export async function changeSignupAnswer(
     if (!answer[0]) return refuse("not_found");
     if (!mark[0]) return refuse("mark_not_found");
     if (change.on) {
-      await database
-        .insert(signupAnswerMarks)
-        .values({ answerId, formId, markId: change.markId })
-        .onConflictDoNothing();
+      // The row or the mark can go in another tab between the reads and the insert.
+      return withUniqueRefusals(async () => {
+        await database
+          .insert(signupAnswerMarks)
+          .values({ answerId, formId, markId: change.markId })
+          .onConflictDoNothing();
+        return { ok: true as const };
+      });
     } else {
       await database
         .delete(signupAnswerMarks)

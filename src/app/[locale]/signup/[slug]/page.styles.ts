@@ -210,6 +210,13 @@ export const FactLabel = styled.dt`
   line-height: 1.35;
 `;
 
+export const FactNote = styled.dd`
+  margin: 0;
+  color: var(--ink-muted);
+  font-size: var(--text-caption);
+  line-height: 1.35;
+`;
+
 export const FactValue = styled.dd`
   margin: 0;
   color: var(--ink);

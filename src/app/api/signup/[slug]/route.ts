@@ -58,8 +58,16 @@ export async function POST(
   if (errorResponse) return errorResponse;
   if (!body) return jsonErrorNoStore("invalid_request_body", { status: 400 });
 
-  // A filled trap looks accepted to the bot and is never stored.
+  // A filled trap looks accepted to the bot and is never stored. It leaves a
+  // line in «Система», so a real person caught by it would not go unseen.
   if (typeof body.website === "string" && body.website.trim()) {
+    logSafeError(
+      "A sign-up form's bot trap was filled",
+      new Error("signup_trap_filled"),
+      {
+        severity: "warning",
+      },
+    );
     return jsonNoStore({ status: "accepted" });
   }
 
