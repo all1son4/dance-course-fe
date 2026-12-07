@@ -56,13 +56,13 @@ const ROUND: Record<
 
 const COPY = {
   en: {
-    subject: (title: string) => `${title} - join the new round 🤍`,
-    heading: (title: string) => `${title} — join the new round`,
+    subject: (title: string) => `Join ${title}, the new round 🤍`,
+    heading: (title: string) => `Join ${title}, the new round`,
     greeting: "Hi!",
     intro:
       "You've already danced with me online, and I'd love to see you in class again 🤍",
     open: (title: string, date: string) =>
-      `Registration for ${title} is open — we start on ${date}!`,
+      `Registration for ${title} is open, and we start on ${date}!`,
     weeks: (weeks: number, round: string) =>
       `This time, we'll spend ${weeks} ${weeks === 1 ? "week" : "weeks"} together${round}.`,
     choose: "Choose your option:",
@@ -78,19 +78,19 @@ const COPY = {
     unsubscribe: "Unsubscribe from these emails",
   },
   pl: {
-    subject: (title: string) => `${title} — dołącz do nowej edycji 🤍`,
-    heading: (title: string) => `${title} — dołącz do nowej edycji`,
+    subject: (title: string) => `Dołącz do nowej edycji ${title} 🤍`,
+    heading: (title: string) => `Dołącz do nowej edycji ${title}`,
     greeting: "Cześć!",
     intro:
       "Mamy już za sobą wspólne tańce online i bardzo się ucieszę, gdy znów zobaczę Cię na zajęciach 🤍",
     open: (title: string, date: string) =>
-      `Ruszyły zapisy do ${title} — startujemy ${date}!`,
+      `Ruszyły zapisy do ${title}, startujemy ${date}!`,
     weeks: (weeks: number, round: string) =>
       `Tym razem spędzimy razem ${weeks} ${pluralize("pl", weeks, ["tydzień", "tygodnie", "tygodni"])}${round}.`,
     choose: "Wybierz swoją opcję:",
     hubName: "Tylko Inspiration Hub",
     hub: (title: string) =>
-      `Dostęp do lekcji z poprzednich edycji i dodatkowych materiałów — bez udziału w ${title} i bez lekcji bieżącej edycji. Jeśli chcesz ćwiczyć samodzielnie albo wrócić do poprzednich lekcji, ta opcja jest dla Ciebie.`,
+      `Dostęp do lekcji z poprzednich edycji i dodatkowych materiałów, bez udziału w ${title} i bez lekcji bieżącej edycji. Jeśli chcesz ćwiczyć samodzielnie albo wrócić do poprzednich lekcji, ta opcja jest dla Ciebie.`,
     button: "Wybierz",
     signoff: "Do zobaczenia na zajęciach!",
     signature: "Anna 🤍",
@@ -100,24 +100,23 @@ const COPY = {
     unsubscribe: "Wypisz się z takich wiadomości",
   },
   ru: {
-    subject: (title: string) => `${title} — присоединяйся к новому потоку 🤍`,
-    heading: (title: string) => `${title} — присоединяйся к новому потоку`,
+    subject: (title: string) => `Присоединяйся к новому потоку ${title} 🤍`,
+    heading: (title: string) => `Присоединяйся к новому потоку ${title}`,
     greeting: "Привет!",
     intro:
       "Мы уже танцевали вместе онлайн, и я буду очень рада снова увидеть тебя на занятиях 🤍",
-    open: (title: string, date: string) =>
-      `Открыта запись в ${title} — стартуем ${date}!`,
+    open: (title: string, date: string) => `Открыта запись в ${title}, стартуем ${date}!`,
     weeks: (weeks: number, round: string) =>
       `В этот раз мы проведём вместе ${weeks} ${plural(weeks, "неделю", "недели", "недель")}${round}.`,
     choose: "Выбери свой вариант:",
     hubName: "Только Inspiration Hub",
     hub: (title: string) =>
-      `Доступ к урокам прошлых потоков и дополнительным материалам — без участия в ${title} и без уроков текущего потока. Если хочется заниматься самостоятельно или вернуться к прошлым урокам, этот вариант для тебя.`,
+      `Доступ к урокам прошлых потоков и дополнительным материалам, без участия в ${title} и без уроков текущего потока. Если хочется заниматься самостоятельно или вернуться к прошлым урокам, этот вариант для тебя.`,
     button: "Выбрать",
     signoff: "До встречи на занятиях!",
     signature: "Анна 🤍",
     myAccess:
-      "Хочется вспомнить, что уже было? Все твои курсы и доступы — на странице «Мой доступ».",
+      "Хочется вспомнить, что уже было? Все твои курсы и доступы есть на странице «Мой доступ».",
     support: "Нужна помощь? Напиши нам",
     unsubscribe: "Отписаться от таких писем",
   },
@@ -172,7 +171,7 @@ export const buildCohortInviteEmail = ({
     copy.choose,
     ...options.map(
       (option) =>
-        `✨ ${option.name} — ${option.description}\n${copy.button}: ${option.href}`,
+        `✨ ${option.name}: ${option.description}\n${copy.button}: ${option.href}`,
     ),
     `${copy.signoff}\n${copy.signature}`,
     myAccess.text,
@@ -186,7 +185,7 @@ export const buildCohortInviteEmail = ({
 <html lang="${locale}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
 <body style="margin:0;padding:32px 12px;background:#f3f2ef;font-family:Arial,Helvetica,sans-serif;color:#121212;">
   <div style="max-width:560px;margin:0 auto;background:#fff;border:1px solid #e8e4df;border-radius:24px;padding:32px;">
-    <p style="margin:0 0 20px;color:#7c0002;font-size:11px;font-weight:700;letter-spacing:1.5px;">ANNA STROK · FRAME UP STRIP</p>
+    <p style="margin:0 0 20px;color:#7c0002;font-size:11px;font-weight:700;letter-spacing:1.5px;">FRAME UP STRIP BY ANNA STROK</p>
     <h1 style="margin:0 0 16px;font-size:26px;line-height:1.25;font-weight:600;">${escapeEmailHtml(copy.heading(title))}</h1>
     <p style="margin:0 0 8px;font-size:16px;line-height:1.5;">${escapeEmailHtml(copy.greeting)}</p>
     <p style="margin:0 0 16px;font-size:16px;line-height:1.5;">${escapeEmailHtml(copy.intro)}</p>

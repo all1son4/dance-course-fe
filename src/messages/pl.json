@@ -81,7 +81,7 @@
   },
   "Header": {
     "aria": {
-      "home": "Anna Strok — Strona główna"
+      "home": "Anna Strok, strona główna"
     },
     "menu": {
       "offline": "Offline",
@@ -577,7 +577,7 @@
         },
         "library": {
           "title": "Plus",
-          "description": "Grupa online i biblioteka Inspiration HUB z lekcjami z poprzednich cykli — dostęp zaraz po płatności."
+          "description": "Grupa online i biblioteka Inspiration HUB z lekcjami z poprzednich cykli. Dostęp zaraz po płatności."
         }
       },
       "programButton": "Co na Ciebie czeka"
@@ -594,7 +594,7 @@
         "features": {
           "1": "5 nowych lekcji",
           "2": "Zadania domowe z feedbackiem",
-          "3": "Czas trwania cyklu — {weeks, plural, one {# tydzień} few {# tygodnie} many {# tygodni} other {# tygodnia}}",
+          "3": "Cykl trwa {weeks, plural, one {# tydzień} few {# tygodnie} many {# tygodni} other {# tygodnia}}",
           "4": "Dostęp do zamkniętego czatu na Telegramie",
           "5": "Kontakt i wsparcie w grupie",
           "6": "Dodatkowe materiały do inspiracji"
@@ -606,10 +606,10 @@
         "features": {
           "1": "5 nowych lekcji",
           "2": "Zadania domowe z feedbackiem",
-          "3": "Czas trwania cyklu — {weeks, plural, one {# tydzień} few {# tygodnie} many {# tygodni} other {# tygodnia}}",
+          "3": "Cykl trwa {weeks, plural, one {# tydzień} few {# tygodnie} many {# tygodni} other {# tygodnia}}",
           "4": "Dostęp do zamkniętego czatu na Telegramie",
           "5": "Kontakt i wsparcie w grupie",
-          "6": "Inspiration HUB — zaraz po płatności i przez cały cykl",
+          "6": "Inspiration HUB zaraz po płatności i przez cały cykl",
           "7": "Lekcje ze wszystkich poprzednich cykli",
           "8": "Dodatkowe ćwiczenia",
           "9": "Playlisty, moodboardy i inspirujące filmy",
@@ -729,7 +729,7 @@
     },
     "cta": {
       "title": "Dołącz do Inspiration HUB",
-      "text": "Wszystko w środku — od pierwszego dnia:",
+      "text": "Wszystko w środku od pierwszego dnia:",
       "items": {
         "1": "Pełne programy Online Group 1.0 i 2.0",
         "2": "Lekcje bonusowe i materiały",
@@ -739,7 +739,7 @@
       "priceLabel": "8 tygodni dostępu",
       "notes": {
         "1": "Bez automatycznych obciążeń",
-        "2": "Przy przedłużeniu — specjalna cena"
+        "2": "Przy przedłużeniu obowiązuje specjalna cena"
       }
     }
   },
@@ -831,22 +831,22 @@
       },
       "status": {
         "loading": "Przygotowujemy weryfikację...",
-        "ready": "Kliknij niebieską ikonę w polu — po sprawdzeniu otworzą się e-mail i pozostałe pola.",
+        "ready": "Kliknij niebieską ikonę w polu. Po sprawdzeniu otworzą się e-mail i pozostałe pola.",
         "openingTelegram": "Potwierdź logowanie w Telegramie. Po potwierdzeniu spróbujemy automatycznie przenieść Cię z powrotem do płatności.",
         "checkingMembership": "Sprawdzamy czat...",
         "verified": "Gotowe.",
         "verifiedAs": "Gotowe: {username}",
-        "verifiedAsWithProfile": "Gotowe: {username}. Dane zostały uzupełnione — sprawdź je.",
+        "verifiedAsWithProfile": "Gotowe: {username}. Dane zostały uzupełnione, sprawdź je.",
         "notMember": "Nie znaleźliśmy tego konta w starym czacie. Sprawdź nazwę użytkownika lub napisz do nas.",
         "usernameMismatch": "Nazwa użytkownika nie zgadza się z potwierdzonym kontem Telegram. Wpisz tę samą lub potwierdź ponownie.",
         "loadFailed": "Nie udało się rozpocząć weryfikacji. Odśwież stronę i spróbuj ponownie.",
-        "failed": "Nie udało się potwierdzić Telegrama. Spróbuj ponownie — albo otwórz tę stronę w Chrome lub Safari.",
+        "failed": "Nie udało się potwierdzić Telegrama. Spróbuj ponownie albo otwórz tę stronę w Chrome lub Safari.",
         "noTelegramWindow": "Jeśli okno Telegrama się nie otworzyło albo nie przeniosło Cię tutaj z powrotem, otwórz tę stronę w Chrome lub Safari i kliknij niebieską ikonę jeszcze raz.",
         "telegramClosed": "Okno Telegrama zamknęło się przed potwierdzeniem. Kliknij niebieską ikonę jeszcze raz."
       },
       "unavailable": {
         "title": "Przedłużenie niedostępne",
-        "description": "Napisz do nas — pomożemy przedłużyć udział."
+        "description": "Napisz do nas, a pomożemy przedłużyć udział."
       }
     },
     "hubDiscount": {
@@ -918,9 +918,9 @@
       "catalogButton": "Zobacz kursy"
     },
     "successVerification": {
-      "preparing": "Prawie gotowe — potwierdzamy płatność i przygotowujemy dostęp. Może to potrwać jeszcze kilka sekund…"
+      "preparing": "Prawie gotowe: potwierdzamy płatność i przygotowujemy dostęp. Może to potrwać jeszcze kilka sekund…"
     },
-    "paymentLockedHint": "Uzupełnij dane i zaznacz zgody — tutaj otworzy się formularz płatności.",
+    "paymentLockedHint": "Uzupełnij dane i zaznacz zgody, a tutaj otworzy się formularz płatności.",
     "offerUnavailable": {
       "title": "Ten pakiet jest niedostępny.",
       "selectButton": "Wybierz pakiet"
@@ -955,7 +955,7 @@
     "title": "Płatność zakończona pomyślnie",
     "verification": {
       "checking": "Sprawdzamy status płatności...",
-      "pending": "Płatność jest jeszcze przetwarzana — nie płać ponownie. Gdy tylko zostanie potwierdzona, linki dostępu pojawią się tutaj i wyślemy je również na Twój e-mail.",
+      "pending": "Płatność jest jeszcze przetwarzana, nie płać ponownie. Gdy tylko zostanie potwierdzona, linki dostępu pojawią się tutaj i wyślemy je również na Twój e-mail.",
       "refreshButton": "Sprawdź ponownie",
       "unavailable": "Nie udało się potwierdzić statusu płatności. Odśwież stronę lub napisz do nas i nie płać ponownie."
     },
@@ -1039,8 +1039,8 @@
     "status": {
       "preparing": "Przygotowujemy bezpieczną płatność przez Stripe...",
       "preparingSlow": "Przygotowanie trwa dłużej niż zwykle. Poczekaj chwilę lub odśwież stronę.",
-      "verifying": "Weryfikujemy Twoją płatność — nie płać ponownie. Zwykle trwa to kilka sekund.",
-      "verificationUnresolved": "Nie udało się jeszcze potwierdzić płatności — nie płać ponownie. Gdy zostanie potwierdzona, linki dostępu wyślemy na Twój e-mail. Jeśli nic nie przyjdzie, <link>napisz do nas</link>."
+      "verifying": "Weryfikujemy Twoją płatność, nie płać ponownie. Zwykle trwa to kilka sekund.",
+      "verificationUnresolved": "Nie udało się jeszcze potwierdzić płatności, nie płać ponownie. Gdy zostanie potwierdzona, linki dostępu wyślemy na Twój e-mail. Jeśli nic nie przyjdzie, <link>napisz do nas</link>."
     },
     "placeholder": {
       "missingPublishableKey": "Płatność jest chwilowo niedostępna."
@@ -1060,7 +1060,7 @@
       "renewalCampaignInactive": "Ten zakup jest obecnie niedostępny.",
       "renewalPaymentContextMismatch": "Ten link do przedłużenia jest niedostępny.",
       "confirmPaymentFailed": "Nie udało się dokończyć płatności. Spróbuj ponownie.",
-      "paymentFormBlocked": "Nie udało się wczytać formularza płatności — może go blokować rozszerzenie lub sieć. Wyłącz blokowanie albo otwórz stronę w innej przeglądarce.",
+      "paymentFormBlocked": "Nie udało się wczytać formularza płatności: może go blokować rozszerzenie lub sieć. Wyłącz blokowanie albo otwórz stronę w innej przeglądarce.",
       "rateLimited": "Zbyt wiele prób. Odczekaj minutę i spróbuj ponownie."
     },
     "decline": {
@@ -1074,10 +1074,10 @@
       },
       "authentication": {
         "title": "Bank nie potwierdził płatności",
-        "text": "Potwierdzenie w aplikacji banku nie powiodło się albo okno zostało zamknięte. Pieniądze nie zostały pobrane — spróbuj ponownie lub wybierz inną metodę powyżej."
+        "text": "Potwierdzenie w aplikacji banku nie powiodło się albo okno zostało zamknięte. Pieniądze nie zostały pobrane. Spróbuj ponownie lub wybierz inną metodę powyżej."
       },
-      "hintEps": "Dla kart z austriackich banków najszybciej działa EPS — płatność prosto z Twojego banku.",
-      "hintBlik": "Najszybciej — BLIK: kod z aplikacji banku.",
+      "hintEps": "Dla kart z austriackich banków najszybciej działa EPS: płatność prosto z Twojego banku.",
+      "hintBlik": "Najszybciej działa BLIK: kod z aplikacji banku.",
       "otherMethod": "Wybierz inną metodę"
     }
   },
@@ -1346,7 +1346,7 @@
         "text": "<p>Atmosfera, charakter, kolor, styl — wszystko, co pomaga poczuć choreografię jeszcze przed pierwszym krokiem:</p><list><item>paleta kolorów;</item><item>ubranie i buty;</item><item>włosy i makijaż;</item><item>światło i lokacja.</item></list>"
       },
       "access": {
-        "title": "Dostęp do materiałów — na zawsze",
+        "title": "Dostęp do materiałów na zawsze",
         "text": "Wygodny format: zdążysz przejść, powtórzyć i utrwalić wszystko we własnym tempie."
       },
       "telegram": {
@@ -1408,13 +1408,13 @@
       "name": "Legenda grupy",
       "label": "Pieczęć „Legenda grupy”: {count, plural, one {# cykl} few {# cykle} many {# cykli} other {# cyklu}} z rzędu od samego pierwszego",
       "unit": "{count, plural, one {cykl} few {cykle} many {cykli} other {cyklu}}",
-      "text": "Cykle od 1.0 do {last}.0 — bez ani jednej przerwy. Pieczęć zostaje, dopóki jesteś w każdym nowym cyklu."
+      "text": "Cykle od 1.0 do {last}.0 bez ani jednej przerwy. Pieczęć zostaje, dopóki jesteś w każdym nowym cyklu."
     },
     "inARow": {
       "name": "Z rzędu",
       "label": "Pieczęć „Z rzędu”: {count, plural, one {# cykl} few {# cykle} many {# cykli} other {# cyklu}} z rzędu, od {first}.0 do {last}.0",
       "unit": "{count, plural, one {cykl} few {cykle} many {cykli} other {cyklu}}",
-      "text": "Cykle od {first}.0 do {last}.0 — z rzędu, bez przerwy. Seria rośnie z każdym kolejnym cyklem."
+      "text": "Cykle od {first}.0 do {last}.0 z rzędu, bez przerwy. Seria rośnie z każdym kolejnym cyklem."
     },
     "freshman": {
       "name": "Debiut",
@@ -1443,7 +1443,7 @@
       "since": "Trwa od {date}"
     },
     "invite": {
-      "sent": "Gotowe — wiadomość z nowym linkiem jest w drodze. Jeśli jej nie ma, zajrzyj do spamu.",
+      "sent": "Gotowe, wiadomość z nowym linkiem jest w drodze. Jeśli jej nie ma, zajrzyj do spamu.",
       "limited": "Wiadomość już wysłana, kolejną możesz poprosić trochę później.",
       "failed": "Nie udało się wysłać.",
       "support": "Napisz do wsparcia"
@@ -1455,7 +1455,7 @@
       "google": "Google",
       "copied": "Skopiowano",
       "save": "Zapisz osobisty link",
-      "saved": "Skopiowano — ten link jest tylko dla Ciebie",
+      "saved": "Skopiowano. Ten link jest tylko dla Ciebie",
       "private": "Link prowadzi do tej strony i otwiera tylko Twoje zakupy. Nie przekazuj go innym.",
       "appleLabel": "Subskrybuj w Kalendarzu Apple",
       "googleLabel": "Subskrybuj w Kalendarzu Google",
@@ -1464,19 +1464,19 @@
       "copiedHint": "Adres kalendarza skopiowany. W swoim kalendarzu wybierz „Dodaj kalendarz” → „Z adresu URL” (lub „Subskrybuj”) i wklej go."
     },
     "empty": {
-      "text": "Nie masz teraz aktywnych dostępów. Zajrzyj do programów — znajdziesz tam wszystko, co możesz zacząć od razu.",
+      "text": "Nie masz teraz aktywnych dostępów. Zajrzyj do programów: znajdziesz tam wszystko, co możesz zacząć od razu.",
       "button": "Zobacz programy"
     },
     "next": {
       "eyebrow": "Dalej",
-      "title": "Nowy cykl · start {date}",
+      "title": "Nowy cykl startuje {date}",
       "titleStarted": "Nowy cykl trwa od {date}",
-      "renewal": "Dla osób z poprzedniego cyklu — przedłużenie w specjalnej cenie, bez przerwy między cyklami.",
+      "renewal": "Dla osób z poprzedniego cyklu jest przedłużenie w specjalnej cenie, bez przerwy między cyklami.",
       "join": "Grupa online: {weeks, plural, one {# tydzień} few {# tygodnie} many {# tygodni} other {# tygodnia}} na Telegramie.",
       "renewButton": "Przedłuż",
       "joinButton": "O grupie",
       "cohortTitle": "Nowy cykl grupy online",
-      "announcements": "Zapowiedzi nowych cykli — na Instagramie Anny",
+      "announcements": "Zapowiedzi nowych cykli pojawiają się na Instagramie Anny",
       "instagram": "@anna.strok_dance"
     },
     "journey": {
@@ -1497,7 +1497,7 @@
       "feedName": "Anna Strok"
     },
     "help": {
-      "text": "Coś nie tak z dostępem? Napisz do nas — pomożemy.",
+      "text": "Coś nie tak z dostępem? Napisz do nas, a pomożemy.",
       "button": "Napisz do wsparcia",
       "resend": "Wyślij link na e-mail"
     },
@@ -1525,9 +1525,9 @@
         "linkOnStart": "Link do wejścia przyjdzie mailem w dniu startu",
         "afterCohort": "Opłacone 8 tygodni po zakończeniu obecnego cyklu",
         "ended": "Dostęp zakończył się {date}",
-        "notJoinedExpired": "Czas już biegnie — nowy link wyślemy na e-mail z zakupu",
+        "notJoinedExpired": "Czas już biegnie. Nowy link wyślemy na e-mail z zakupu",
         "notJoinedInvited": "Czas już biegnie. Link do wejścia jest w wiadomości z zaproszeniem",
-        "notJoinedExpiredInvited": "Czas już biegnie — nowy link wyślemy na e-mail, na który przyszło zaproszenie",
+        "notJoinedExpiredInvited": "Czas już biegnie. Nowy link wyślemy na e-mail, na który przyszło zaproszenie",
         "renewalWaiting": "Przedłużenie gotowe"
       },
       "plusHub": {
@@ -1535,8 +1535,8 @@
         "duringCohort": "Dostęp trwa przez cały cykl i jeszcze 7 dni po nim",
         "closed": "Cykl się zakończył. Hub z pakietu Plus jest dostępny do {date}",
         "keep": "Przedłuż Plus albo sam Hub, aby nie stracić dostępu",
-        "until": "W Twoim pakiecie Plus — do {date}",
-        "duringCohortUntil": "Działa do końca cyklu (według planu — {date}) i jeszcze 7 dni po nim"
+        "until": "W Twoim pakiecie Plus do {date}",
+        "duringCohortUntil": "Działa do końca cyklu (według planu {date}) i jeszcze 7 dni po nim"
       },
       "group": {
         "running": "Cykl trwa",
@@ -1570,10 +1570,10 @@
       },
       "linkExpired": "Nowy wyślemy na e-mail z zakupu",
       "count": "{count, plural, one {# zakup} few {# zakupy} many {# zakupów} other {# zakupu}}",
-      "cycleWeek": "Tydzień {current} z {total} · według kalendarza cyklu",
+      "cycleWeek": "Tydzień {current} z {total} według kalendarza cyklu",
       "detail": {
         "hubUntil": "Dostęp do {date}",
-        "plusHubAfterCohort": "Cykl zakończony — Hub z Plus jest nadal otwarty",
+        "plusHubAfterCohort": "Cykl zakończony, ale Hub z Plus jest nadal otwarty",
         "cohortClosed": "Cykl zakończony",
         "startsOnJoin": "Czas ruszy w dniu wejścia do kanału"
       },
@@ -1604,13 +1604,13 @@
       "joinHint": "Link prowadzi prosto do Telegramu"
     },
     "confirm": {
-      "lead": "Naciśnij przycisk — otworzy się okno Telegramu. Potwierdź logowanie, a od razu pokażemy Twoje linki.",
+      "lead": "Naciśnij przycisk, a otworzy się okno Telegramu. Potwierdź logowanie, a od razu pokażemy Twoje linki.",
       "button": "Potwierdź przez Telegram",
       "opening": "Potwierdź logowanie w oknie Telegramu…",
       "checking": "Sprawdzamy konto…",
       "noWindow": "Jeśli okno Telegramu się nie otworzyło albo nie wróciło tutaj, otwórz tę stronę w Chrome lub Safari i naciśnij przycisk jeszcze raz.",
       "closed": "Okno Telegramu zamknęło się przed potwierdzeniem. Naciśnij przycisk jeszcze raz.",
-      "nonceRefreshed": "Strona się odświeżyła — naciśnij przycisk jeszcze raz.",
+      "nonceRefreshed": "Strona się odświeżyła. Naciśnij przycisk jeszcze raz.",
       "network": "Nie udało się połączyć ze stroną. Sprawdź internet i naciśnij przycisk jeszcze raz.",
       "failed": "Nie udało się potwierdzić Telegramu. Spróbuj jeszcze raz albo napisz do nas."
     },
@@ -1622,27 +1622,27 @@
       "mainButton": "Wejdź na czat edycji",
       "hubButton": "Otwórz Inspiration Hub",
       "linkNote": "Link jest osobisty: działa jeden raz.",
-      "member": "Już jesteś na tym czacie — nic nie trzeba robić.",
-      "extended": "Już jesteś w Hub — dostęp przedłużony do {date}.",
-      "extendedPlain": "Już jesteś w Hub — dostęp przedłużony.",
-      "scheduled": "Otworzy się {date} — link przyjdzie tego dnia.",
-      "scheduledPlain": "Otworzy się zaraz po obecnym dostępie — link przyjdzie tego dnia.",
-      "unavailable": "Nie udało się teraz utworzyć linku. Kliknij „Spróbuj ponownie” — jeśli nie zadziała, napisz do nas.",
+      "member": "Już jesteś na tym czacie, nic nie trzeba robić.",
+      "extended": "Już jesteś w Hub, dostęp przedłużony do {date}.",
+      "extendedPlain": "Już jesteś w Hub, dostęp przedłużony.",
+      "scheduled": "Otworzy się {date}, link przyjdzie tego dnia.",
+      "scheduledPlain": "Otworzy się zaraz po obecnym dostępie, link przyjdzie tego dnia.",
+      "unavailable": "Nie udało się teraz utworzyć linku. Kliknij „Spróbuj ponownie”. Jeśli nie zadziała, napisz do nas.",
       "emailed": "Linki wysłaliśmy też mailem.",
       "myAccess": "Mój dostęp",
-      "expired": "Link wygasł. Damy Ci nowy — tutaj i mailem.",
+      "expired": "Link wygasł. Nowy damy Ci tutaj i wyślemy mailem.",
       "retry": "Spróbuj ponownie",
       "newLink": "Odbierz nowy link",
-      "limited": "Nowe linki już wysłaliśmy — sprawdź skrzynkę. Kolejne możesz poprosić trochę później.",
-      "retryFailed": "Znowu się nie udało. Napisz do nas — pomożemy wejść."
+      "limited": "Nowe linki już wysłaliśmy, sprawdź skrzynkę. Kolejne możesz poprosić trochę później.",
+      "retryFailed": "Znowu się nie udało. Napisz do nas, a pomożemy wejść."
     },
     "errors": {
       "expiredTitle": "Link wygasł",
-      "expired": "Ten link już nie działa. Napisz do nas — wyślemy nowy.",
+      "expired": "Ten link już nie działa. Napisz do nas, a wyślemy nowy.",
       "invalidTitle": "Link się nie otwiera",
       "invalid": "Wygląda na to, że link nie skopiował się w całości. Otwórz go jeszcze raz z maila albo napisz do nas.",
       "revokedTitle": "Zaproszenie wycofane",
-      "revoked": "To zaproszenie już nie działa. Jeśli to pomyłka — napisz do nas.",
+      "revoked": "To zaproszenie już nie działa. Jeśli to pomyłka, napisz do nas.",
       "unavailableTitle": "Strona chwilowo niedostępna",
       "unavailable": "Spróbuj otworzyć ją nieco później albo napisz do nas.",
       "otherAccount": "To zaproszenie jest już potwierdzone innym kontem Telegram. Zaloguj się w Telegramie na konto, którym potwierdzano wcześniej, albo napisz do nas."
@@ -1694,7 +1694,7 @@
       "choreoLabel": "Black Friday −33%",
       "hubLabel": "Black Friday ×2",
       "hubPlate": "<n>16</n> tygodni w cenie 8",
-      "hubFactLabel": "Black Friday · dostęp"
+      "hubFactLabel": "Dostęp w Black Friday"
     },
     "hubPage": {
       "badge": "Black Friday",

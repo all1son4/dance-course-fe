@@ -708,7 +708,7 @@ const PaymentPage = observer(function PaymentPage({
       )
       .filter(Boolean);
 
-    return values.join(" · ");
+    return values.join(", ");
   };
   const checkoutSteps: CheckoutStepView[] = PAYMENT_STEPS.map((stepId, index) => ({
     // Before Telegram confirms a renewal there is nowhere to continue to.
@@ -1013,7 +1013,7 @@ const PaymentPage = observer(function PaymentPage({
               </CheckoutProgressTrack>
               <CheckoutProgressText>
                 {stepText}
-                {isCheckoutReady ? null : <span> · {t("progress.duration")}</span>}
+                {isCheckoutReady ? null : <span>, {t("progress.duration")}</span>}
               </CheckoutProgressText>
             </CheckoutProgress>
           )}

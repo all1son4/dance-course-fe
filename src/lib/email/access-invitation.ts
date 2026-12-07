@@ -39,7 +39,7 @@ const COPY = {
       subject: (what: string) => `Приглашение: ${what}`,
       heading: "Для тебя открыт доступ",
       intro: (what: string) =>
-        `Для тебя открыт доступ: ${what}. Ниже — личные ссылки для входа в Telegram.`,
+        `Для тебя открыт доступ: ${what}. Ниже твои личные ссылки для входа в Telegram.`,
       linksNote:
         "Ссылки личные: по каждой можно войти один раз, и действуют они 30 дней. Не пересылай их, пожалуйста.",
     },
@@ -47,7 +47,7 @@ const COPY = {
       subject: (what: string) => `Продление: ${what}`,
       heading: "Твоё продление готово",
       intro: (what: string) =>
-        `Для тебя открыто продление: ${what}. Осталось подтвердить твой Telegram — это займёт минуту.`,
+        `Для тебя открыто продление: ${what}. Осталось подтвердить твой Telegram, это займёт минуту.`,
       steps: ["Подтверди Telegram", "Получи ссылки", "Войди в чат"],
       button: "Подтвердить Telegram и получить доступ",
       note: "Ссылка на страницу действует 30 дней.",
@@ -56,7 +56,7 @@ const COPY = {
       subject: (what: string) => `Твои ссылки: ${what}`,
       heading: "Telegram подтверждён",
       intro:
-        "Вот твои личные ссылки — по каждой можно войти один раз, и действуют они 30 дней.",
+        "Вот твои личные ссылки. По каждой можно войти один раз, и действуют они 30 дней.",
     },
     buttons: {
       "main-group": "Войти в чат потока",
@@ -64,13 +64,13 @@ const COPY = {
     },
     extended: (date: string | null) =>
       date
-        ? `Ты уже в Inspiration Hub — доступ продлён до ${date}.`
-        : "Ты уже в Inspiration Hub — доступ продлён.",
+        ? `Ты уже в Inspiration Hub, доступ продлён до ${date}.`
+        : "Ты уже в Inspiration Hub, доступ продлён.",
     scheduled: (date: string | null) =>
       date
-        ? `Inspiration Hub откроется ${date} — ссылка придёт в этот день.`
-        : "Inspiration Hub откроется сразу после текущего доступа — ссылка придёт в этот день.",
-    myAccess: "Все твои доступы и сроки — на странице «Мой доступ».",
+        ? `Inspiration Hub откроется ${date}, ссылка придёт в этот день.`
+        : "Inspiration Hub откроется сразу после текущего доступа, ссылка придёт в этот день.",
+    myAccess: "Все твои доступы и сроки есть на странице «Мой доступ».",
     support: "Нужна помощь? Напиши нам",
   },
   pl: {
@@ -92,7 +92,7 @@ const COPY = {
       subject: (what: string) => `Przedłużenie: ${what}`,
       heading: "Twoje przedłużenie jest gotowe",
       intro: (what: string) =>
-        `Masz otwarte przedłużenie: ${what}. Wystarczy potwierdzić Twój Telegram — to zajmie minutę.`,
+        `Masz otwarte przedłużenie: ${what}. Wystarczy potwierdzić Twój Telegram, to zajmie minutę.`,
       steps: ["Potwierdź Telegram", "Odbierz linki", "Wejdź na czat"],
       button: "Potwierdź Telegram i odbierz dostęp",
       note: "Link do strony jest ważny 30 dni.",
@@ -100,7 +100,7 @@ const COPY = {
     links: {
       subject: (what: string) => `Twoje linki: ${what}`,
       heading: "Telegram potwierdzony",
-      intro: "Oto Twoje osobiste linki — każdy działa jeden raz i jest ważny 30 dni.",
+      intro: "Oto Twoje osobiste linki. Każdy działa jeden raz i jest ważny 30 dni.",
     },
     buttons: {
       "main-group": "Wejdź na czat edycji",
@@ -108,12 +108,12 @@ const COPY = {
     },
     extended: (date: string | null) =>
       date
-        ? `Już jesteś w Inspiration Hub — dostęp przedłużony do ${date}.`
-        : "Już jesteś w Inspiration Hub — dostęp przedłużony.",
+        ? `Już jesteś w Inspiration Hub, dostęp przedłużony do ${date}.`
+        : "Już jesteś w Inspiration Hub, dostęp przedłużony.",
     scheduled: (date: string | null) =>
       date
-        ? `Inspiration Hub otworzy się ${date} — link przyjdzie tego dnia.`
-        : "Inspiration Hub otworzy się zaraz po obecnym dostępie — link przyjdzie tego dnia.",
+        ? `Inspiration Hub otworzy się ${date}, link przyjdzie tego dnia.`
+        : "Inspiration Hub otworzy się zaraz po obecnym dostępie, link przyjdzie tego dnia.",
     myAccess: "Wszystkie Twoje dostępy i terminy są na stronie „Mój dostęp”.",
     support: "Potrzebujesz pomocy? Napisz do nas",
   },
@@ -136,7 +136,7 @@ const COPY = {
       subject: (what: string) => `Your renewal: ${what}`,
       heading: "Your renewal is ready",
       intro: (what: string) =>
-        `Your renewal is open: ${what}. All that's left is to confirm your Telegram — it takes a minute.`,
+        `Your renewal is open: ${what}. All that's left is to confirm your Telegram, which takes a minute.`,
       steps: ["Confirm Telegram", "Get your links", "Join the chat"],
       button: "Confirm Telegram and get access",
       note: "The page link stays valid for 30 days.",
@@ -144,8 +144,7 @@ const COPY = {
     links: {
       subject: (what: string) => `Your links: ${what}`,
       heading: "Telegram confirmed",
-      intro:
-        "Here are your personal links — each works once and stays valid for 30 days.",
+      intro: "Here are your personal links. Each works once and stays valid for 30 days.",
     },
     buttons: {
       "main-group": "Join the cohort chat",
@@ -153,12 +152,12 @@ const COPY = {
     },
     extended: (date: string | null) =>
       date
-        ? `You're already in Inspiration Hub — your access is extended until ${date}.`
-        : "You're already in Inspiration Hub — your access is extended.",
+        ? `You're already in Inspiration Hub, your access is extended until ${date}.`
+        : "You're already in Inspiration Hub, your access is extended.",
     scheduled: (date: string | null) =>
       date
-        ? `Inspiration Hub opens on ${date} — the link comes that day.`
-        : "Inspiration Hub opens right after your current access — the link comes that day.",
+        ? `Inspiration Hub opens on ${date}, and the link comes that day.`
+        : "Inspiration Hub opens right after your current access, and the link comes that day.",
     myAccess: "All your access and dates are on the “My access” page.",
     support: "Need help? Message us",
   },
@@ -203,7 +202,7 @@ const layout = ({
 <html lang="${locale}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
 <body style="margin:0;padding:32px 12px;background:#f3f2ef;font-family:Arial,Helvetica,sans-serif;color:#121212;">
   <div style="max-width:560px;margin:0 auto;background:#fff;border:1px solid #e8e4df;border-radius:24px;padding:32px;">
-    <p style="margin:0 0 20px;color:#7c0002;font-size:11px;font-weight:700;letter-spacing:1.5px;">ANNA STROK · FRAME UP STRIP</p>
+    <p style="margin:0 0 20px;color:#7c0002;font-size:11px;font-weight:700;letter-spacing:1.5px;">FRAME UP STRIP BY ANNA STROK</p>
     <h1 style="margin:0 0 12px;font-size:26px;line-height:1.25;font-weight:600;">${escapeEmailHtml(heading)}</h1>
     ${body}
     <p style="margin:26px 0 0;padding-top:18px;border-top:1px solid #ece8e3;font-size:12px;line-height:1.5;">

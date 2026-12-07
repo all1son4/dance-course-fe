@@ -9,7 +9,7 @@ import { resolveSellableProductsLocale } from "@/lib/sellable-products-localizat
 const COPY = {
   ru: {
     button: "Мой доступ",
-    blockLine: "Все твои доступы и сроки — на странице «Мой доступ».",
+    blockLine: "Все твои доступы и сроки есть на странице «Мой доступ».",
     subject: "Твоя ссылка на «Мой доступ»",
     heading: "Твоя ссылка на «Мой доступ»",
     intro:
@@ -100,7 +100,7 @@ export const buildMyAccessLinkEmail = ({
 <html lang="${resolvedLocale}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
 <body style="margin:0;padding:32px 12px;background:#f3f2ef;font-family:Arial,Helvetica,sans-serif;color:#121212;">
   <div style="max-width:560px;margin:0 auto;background:#fff;border:1px solid #e8e4df;border-radius:24px;padding:32px;">
-    <p style="margin:0 0 20px;color:#7c0002;font-size:11px;font-weight:700;letter-spacing:1.5px;">ANNA STROK · FRAME UP STRIP</p>
+    <p style="margin:0 0 20px;color:#7c0002;font-size:11px;font-weight:700;letter-spacing:1.5px;">FRAME UP STRIP BY ANNA STROK</p>
     <h1 style="margin:0 0 12px;font-size:26px;line-height:1.25;font-weight:600;">${escapeEmailHtml(copy.heading)}</h1>
     <p style="margin:0 0 24px;font-size:16px;line-height:1.5;">${escapeEmailHtml(copy.intro)}</p>
     <a href="${escapeEmailHtml(url)}" style="display:inline-block;padding:13px 22px;background:#7c0002;border-radius:999px;color:#fff;text-decoration:none;font-size:14px;font-weight:600;">${escapeEmailHtml(copy.button)}</a>

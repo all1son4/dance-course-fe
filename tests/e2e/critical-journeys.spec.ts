@@ -438,7 +438,7 @@ test("success result stays pending until Stripe confirms success", async ({ page
 
   await expect(page.getByText("Payment successful")).toHaveCount(0);
   await expect(
-    page.getByText("Your payment is still processing — please do not pay again", {
+    page.getByText("Your payment is still processing, so please do not pay again", {
       exact: false,
     }),
   ).toBeVisible();
