@@ -147,6 +147,10 @@ export default function ChoreoCard({
                 {firstButtonOptions?.text && (
                   <Button
                     buttonText={firstButtonOptions.text}
+                    // Cards repeat the same button text; screen readers get the product too.
+                    aria-label={
+                      title ? `${firstButtonOptions.text} — ${title}` : undefined
+                    }
                     href={firstButtonOptions.href}
                     prefetch={false}
                     rel="nofollow"
@@ -157,6 +161,9 @@ export default function ChoreoCard({
                   <Button
                     variant={hasFirstButton ? "secondary" : "primary"}
                     buttonText={secondButtonOptions.text}
+                    aria-label={
+                      title ? `${secondButtonOptions.text} — ${title}` : undefined
+                    }
                     href={secondButtonOptions.href}
                     prefetch={false}
                     rel="nofollow"

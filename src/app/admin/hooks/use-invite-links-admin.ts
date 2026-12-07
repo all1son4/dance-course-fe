@@ -38,6 +38,9 @@ export const useInviteLinksAdmin = ({
   const [hasLoadedJournalOnce, setHasLoadedJournalOnce] = useState(false);
   const [isJournalLoading, setIsJournalLoading] = useState(false);
   const [recentLinks, setRecentLinks] = useState<GeneratedLinkEntry[]>([]);
+  // No toast for a failed history load (it must not get in the way), but the
+  // journal itself says it could not load instead of «Ссылок пока нет».
+  const [journalFailed, setJournalFailed] = useState(false);
   const journalLoadInFlightRef = useRef(false);
 
   const resolvedChoreoSelection = selectedChoreoKey
@@ -75,7 +78,10 @@ export const useInviteLinksAdmin = ({
       } else if (result.ok) {
         // A failed history request stays silent by design: it must not block
         // admin actions.
+        setJournalFailed(false);
         setRecentLinks(Array.isArray(result.data.items) ? result.data.items : []);
+      } else {
+        setJournalFailed(true);
       }
 
       setHasLoadedJournalOnce(true);
@@ -239,6 +245,7 @@ export const useInviteLinksAdmin = ({
     isGenerateDisabled,
     isGenerating,
     isJournalInitialLoading,
+    journalFailed,
     isJournalLoading,
     kind,
     kindSelectOptions,

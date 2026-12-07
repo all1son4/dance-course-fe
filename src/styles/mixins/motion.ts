@@ -1,8 +1,9 @@
 import { css, keyframes } from "styled-components";
 
 /**
- * The one "this opens" hint for every chevron on the site: a continuous,
- * quiet 3px bob at 1.25s, ease-in-out, no pauses. Direction follows the
+ * The one "this opens" hint for every chevron on the site: a
+ * quiet 3px bob at 1.25s, ease-in-out, three times and then still
+ * (WCAG 2.2.2: motion that does not stop is a distraction). Direction follows the
  * layout - a chevron sitting on a card's bottom edge nudges up, one sitting
  * inline after text nudges down towards the content it reveals.
  */
@@ -27,7 +28,7 @@ export type ChevronHintDirection = "up" | "down";
 
 export const chevronHint = (direction: ChevronHintDirection) => css`
   animation: ${direction === "up" ? chevronHintUp : chevronHintDown}
-    ${CHEVRON_HINT_DURATION} ease-in-out infinite;
+    ${CHEVRON_HINT_DURATION} ease-in-out 3;
 `;
 
 /**

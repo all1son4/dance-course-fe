@@ -192,7 +192,7 @@ export const ErrorReveal = styled.div<{ $isOpen: boolean }>`
 export const ErrorText = styled.p<{ $isVisible: boolean }>`
   margin: 6px 0 0 2px;
   color: var(--danger);
-  font-size: 12px;
+  font-size: var(--text-caption);
   font-weight: 500;
   line-height: 1.35;
   opacity: ${({ $isVisible }) => ($isVisible ? 1 : 0)};
@@ -201,8 +201,8 @@ export const ErrorText = styled.p<{ $isVisible: boolean }>`
 
 export const Hint = styled.p`
   margin: 6px 0 0 2px;
-  color: rgba(72, 72, 72, 0.86);
-  font-size: 12.5px;
+  color: var(--ink-subtle);
+  font-size: var(--text-caption);
   font-weight: 400;
   line-height: 1.35;
 `;
@@ -268,18 +268,9 @@ export const ResultIcon = styled.span<{ $tone: "success" | "info" | "muted" }>`
   width: 96px;
   height: 96px;
   border-radius: 50%;
-  color: ${({ $tone }) =>
-    $tone === "success"
-      ? "var(--success)"
-      : $tone === "info"
-        ? "#2b4a6f"
-        : "var(--ink-muted)"};
+  color: ${({ $tone }) => ($tone === "success" ? "var(--success)" : "var(--ink-muted)")};
   background: ${({ $tone }) =>
-    $tone === "success"
-      ? "rgba(24, 112, 58, 0.1)"
-      : $tone === "info"
-        ? "rgba(43, 74, 111, 0.1)"
-        : "rgba(72, 72, 72, 0.08)"};
+    $tone === "success" ? "rgba(24, 112, 58, 0.1)" : "rgba(72, 72, 72, 0.08)"};
 
   @media (prefers-reduced-motion: no-preference) {
     animation: ${pop} 480ms cubic-bezier(0.34, 1.4, 0.64, 1) both !important;

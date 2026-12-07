@@ -142,7 +142,7 @@ export const QuestionBox = styled.button<{ $isOpened: boolean }>`
     ${({ $isOpened }) =>
       $isOpened &&
       `
-      color: rgba(124, 0, 2, 1);
+      color: var(--brand);
     `}
   }
 
@@ -156,17 +156,17 @@ export const QuestionBox = styled.button<{ $isOpened: boolean }>`
     ${({ $isOpened }) =>
       $isOpened &&
       `
-      stroke: rgba(124, 0, 2, 1);
+      stroke: var(--brand);
     `}
   }
 
   @media (hover: hover) and (pointer: fine) {
     &:hover > p {
-      color: rgba(124, 0, 2, 1);
+      color: var(--brand);
     }
 
     &:hover svg path {
-      stroke: rgba(124, 0, 2, 1);
+      stroke: var(--brand);
     }
   }
 
@@ -177,7 +177,8 @@ export const QuestionBox = styled.button<{ $isOpened: boolean }>`
   }
 `;
 
-export const Question = styled.p`
+export const Question = styled.span`
+  display: block;
   font-weight: 400;
   font-style: normal;
   font-size: var(--text-lead);
@@ -219,7 +220,9 @@ export const Answer = styled.p`
   line-height: 1.5;
   margin: 0;
   white-space: pre-line;
-  color: rgba(36, 36, 36, 1);
+  color: var(--ink);
+  /* About 64 characters a line on wide screens, the comfortable measure. */
+  max-width: 64ch;
 
   & strong {
     font-weight: 600;

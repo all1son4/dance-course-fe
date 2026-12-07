@@ -81,6 +81,8 @@ export const usePurchasesAdmin = ({
   const seededSearch = initialSearch.trim();
   const [isLoading, setIsLoading] = useState(false);
   const [hasLoaded, setHasLoaded] = useState(false);
+  // The last load failed: the screen says so instead of showing «no data».
+  const [failed, setFailed] = useState(false);
   const [overview, setOverview] = useState<PurchasesOverview | null>(null);
   const [monthValue, setMonthValue] = useState("");
   const [searchInput, setSearchInput] = useState(seededSearch);
@@ -126,11 +128,13 @@ export const usePurchasesAdmin = ({
       if (result.unauthorized) {
         onUnauthorized();
       } else if (!result.ok) {
+        setFailed(true);
         setStatus({
           text: LOAD_ERROR_MESSAGES[result.errorCode] ?? "Не удалось загрузить покупки.",
           tone: "error",
         });
       } else {
+        setFailed(false);
         const { months, previousSummary, products, purchases, summary } = result.data;
 
         setOverview({
@@ -445,6 +449,7 @@ export const usePurchasesAdmin = ({
     appliedSearch,
     clearSearch,
     downloadReport,
+    failed,
     isDownloadingReport,
     isLoading,
     isSendingReport,

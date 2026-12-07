@@ -69,6 +69,7 @@ const metricLines = ({
   const lines = renderToStaticMarkup(
     createElement(PurchasesWorkspace, {
       appliedSearch: "",
+      failed: false,
       isDownloadingReport: false,
       isLoading: false,
       isSendingReport: false,

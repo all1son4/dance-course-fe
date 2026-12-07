@@ -83,13 +83,20 @@ const Toggle = styled.button`
   padding: 0;
   border: 0;
   background: none;
-  color: var(--a-accent);
+  color: var(--a-ink);
   font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
   cursor: pointer;
 
   svg {
     width: 14px;
     height: 14px;
+    transition: transform var(--a-motion-fast) var(--a-ease);
+  }
+
+  &[aria-expanded="true"] svg {
+    transform: rotate(180deg);
   }
 `;
 
@@ -105,7 +112,7 @@ const Step = ({
   title: string;
 }) => (
   <StepRoot $done={done}>
-    <Marker $done={done} aria-label={done ? "Сделано" : `Шаг ${index}`}>
+    <Marker $done={done} role="img" aria-label={done ? "Сделано" : `Шаг ${index}`}>
       {done ? <Check aria-hidden /> : index}
     </Marker>
     <StepBody>

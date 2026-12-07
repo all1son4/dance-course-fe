@@ -10,6 +10,8 @@ export const BLACK_FRIDAY_INK = "#0c0b0d";
 /** Large dark areas: the home section. */
 export const blackFridaySurface = css`
   color: var(--ink-inverse);
+  /* Keyboard rings inside the dark area: the wine ring disappears on it. */
+  --focus-ring: var(--focus-ring-inverse);
   background:
     radial-gradient(120% 140% at 0% 0%, rgba(124, 0, 2, 0.75), transparent 52%),
     radial-gradient(90% 120% at 100% 100%, rgba(124, 0, 2, 0.45), transparent 58%),

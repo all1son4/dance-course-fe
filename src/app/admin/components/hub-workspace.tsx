@@ -24,7 +24,8 @@ import type { ReissuedLink, ReissueOutcome } from "../hooks/use-hub-admin";
 import { formatDayMonthTime } from "../lib/admin.utils";
 import type { AdminTone } from "../styles/tokens.styles";
 import { CopyField } from "../ui/copy";
-import { TextField, useToast } from "../ui/feedback";
+import { useToast } from "../ui/feedback";
+import { Input, SegmentedChoice } from "../ui/forms";
 import {
   AdminButton,
   Badge,
@@ -35,7 +36,6 @@ import {
   PageHeader,
   Panel,
   Row,
-  SegmentedTabs,
   Skeleton,
   Stack,
   StatTile,
@@ -45,6 +45,7 @@ import {
 import { CellPrimary, CellSecondary, DataTable, TableScroller } from "../ui/table";
 import { AccessInvitations } from "./access-invitations";
 import { BotRightsCheck } from "./bot-rights-check";
+import { useShownRows } from "./shown-rows";
 
 const STATE_LABELS: Record<HubPeriodState, { label: string; tone: AdminTone }> = {
   active: { label: "Идёт", tone: "success" },
@@ -54,6 +55,17 @@ const STATE_LABELS: Record<HubPeriodState, { label: string; tone: AdminTone }> =
 };
 
 type Filter = "all" | "active" | "endingSoon" | "upcoming" | "ended";
+
+const FILTERS: { label: string; value: Filter }[] = [
+  { label: "Все", value: "all" },
+  { label: "Идут", value: "active" },
+  { label: "Скоро закончатся", value: "endingSoon" },
+  { label: "Начнутся", value: "upcoming" },
+  { label: "Закончились", value: "ended" },
+];
+
+/** The table shows this many periods first, the rest under «Показать ещё». */
+const SHOWN_PERIODS = 50;
 
 /** The same 7-day window as the overview counts (ENDING_SOON_DAYS in hub-admin.ts). */
 const ENDING_SOON_MS = 7 * DAY_MS;
@@ -91,6 +103,22 @@ const RemovalList = styled.ul`
     height: 16px;
     color: var(--a-ink-3);
   }
+`;
+
+/* The panel's own inset, 16px on phones like its header. */
+const TableArea = styled.div`
+  padding: 0 20px 20px;
+
+  @media (max-width: 640px) {
+    padding: 0 16px 16px;
+  }
+`;
+
+const FilterCount = styled.span`
+  margin-left: 6px;
+  color: var(--a-ink-3);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
 `;
 
 const SearchBox = styled.div`
@@ -181,21 +209,23 @@ export const HubWorkspace = ({
   const [filter, setFilter] = useState<Filter>("all");
   const [search, setSearch] = useState("");
 
-  const periods = useMemo(() => {
+  // Search first, then each filter over what the search left: the counts on the
+  // filter options always add up to what the table would show.
+  const { counts, periods } = useMemo(() => {
     const tokens = toAdminSearchTokens(search);
     // Counted from the moment the server built the overview, like the tile itself.
     const endingSoonBefore = Date.parse(hub?.generatedAt ?? "") + ENDING_SOON_MS;
-    return (hub?.periods ?? []).filter((period) => {
-      const matchesFilter =
-        filter === "all" ||
-        (filter === "active" && period.state === "active") ||
-        (filter === "endingSoon" &&
-          period.state === "active" &&
-          period.expiresAt !== null &&
-          Date.parse(period.expiresAt) <= endingSoonBefore) ||
-        (filter === "upcoming" &&
-          (period.state === "scheduled" || period.state === "waiting")) ||
-        (filter === "ended" && period.state === "ended");
+    const matches = (period: HubAdminOverview["periods"][number], value: Filter) =>
+      value === "all" ||
+      (value === "active" && period.state === "active") ||
+      (value === "endingSoon" &&
+        period.state === "active" &&
+        period.expiresAt !== null &&
+        Date.parse(period.expiresAt) <= endingSoonBefore) ||
+      (value === "upcoming" &&
+        (period.state === "scheduled" || period.state === "waiting")) ||
+      (value === "ended" && period.state === "ended");
+    const found = (hub?.periods ?? []).filter((period) => {
       const haystack = [
         period.customerName,
         period.customerEmail,
@@ -206,10 +236,22 @@ export const HubWorkspace = ({
       ]
         .join(" ")
         .toLowerCase();
-      const matchesSearch = tokens.every((token) => haystack.includes(token));
-      return matchesFilter && matchesSearch;
+      return tokens.every((token) => haystack.includes(token));
     });
+    return {
+      counts: Object.fromEntries(
+        FILTERS.map(({ value }) => [
+          value,
+          found.filter((period) => matches(period, value)).length,
+        ]),
+      ) as Record<Filter, number>,
+      periods: found.filter((period) => matches(period, filter)),
+    };
   }, [filter, hub, search]);
+  const shown = useShownRows(periods, SHOWN_PERIODS);
+  /** A tile sets its filter; pressed again, it goes back to all periods. */
+  const toggleFilter = (value: Filter) =>
+    setFilter((current) => (current === value ? "all" : value));
 
   if (!hub) {
     return (
@@ -346,14 +388,16 @@ export const HubWorkspace = ({
           icon={<LibraryBig aria-hidden />}
           label="Периодов идёт"
           value={hub.counts.active}
-          onClick={() => setFilter("active")}
+          onClick={() => toggleFilter("active")}
+          selected={filter === "active"}
         />
         <StatTile
           icon={<CalendarClock aria-hidden />}
           label="Начнутся позже"
           value={hub.counts.scheduled}
           hint="Ссылка придёт в день начала"
-          onClick={() => setFilter("upcoming")}
+          onClick={() => toggleFilter("upcoming")}
+          selected={filter === "upcoming"}
         />
         <StatTile
           icon={<TriangleAlert aria-hidden />}
@@ -365,7 +409,8 @@ export const HubWorkspace = ({
               ? "Хороший момент напомнить о продлении"
               : "Спокойная неделя"
           }
-          onClick={() => setFilter("endingSoon")}
+          onClick={() => toggleFilter("endingSoon")}
+          selected={filter === "endingSoon"}
         />
       </TileGrid>
 
@@ -396,7 +441,7 @@ export const HubWorkspace = ({
           description={`Это предпросмотр — он никого не удаляет. Ближайшая проверка: ${formatDayMonthTime(hub.nextCronAt)}. Можно выбрать другую дату.`}
           actions={
             <Row $gap={6}>
-              <TextField
+              <Input
                 type="date"
                 aria-label="Дата проверки"
                 // The server previews at most 120 days ahead.
@@ -410,7 +455,7 @@ export const HubWorkspace = ({
                     event.target.value ? `${event.target.value}T03:00:00.000Z` : "",
                   )
                 }
-                style={{ width: 160, minHeight: 34 }}
+                style={{ width: 160 }}
               />
               {previewAt && (
                 <AdminButton
@@ -453,35 +498,39 @@ export const HubWorkspace = ({
           <Row $gap={8}>
             <SearchBox>
               <Search aria-hidden />
-              <TextField
+              <Input
                 type="search"
                 placeholder="Найти"
                 aria-label="Найти покупку библиотеки"
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
-                style={{ minHeight: 34 }}
               />
             </SearchBox>
-            <SegmentedTabs<Filter>
+            <SegmentedChoice<Filter>
               label="Фильтр периодов"
+              name="hub-period-filter"
               value={filter}
               onChange={setFilter}
-              items={[
-                { id: "all", label: "Все" },
-                { id: "active", label: "Идут" },
-                { id: "endingSoon", label: "Скоро закончатся" },
-                { id: "upcoming", label: "Начнутся" },
-                { id: "ended", label: "Закончились" },
-              ]}
+              options={FILTERS.map(({ label, value }) => ({
+                label: (
+                  <>
+                    {label}
+                    <FilterCount>{counts[value]}</FilterCount>
+                  </>
+                ),
+                value,
+              }))}
             />
           </Row>
         }
       >
-        <div style={{ padding: "0 20px 20px" }}>
-          {periods.length === 0 ? (
+        <TableArea>
+          {hub.periods.length === 0 ? (
+            <EmptyState title="Периодов пока нет" />
+          ) : periods.length === 0 ? (
             <EmptyState title="Ничего не найдено" text="Измени фильтр или поиск." />
           ) : (
-            <TableScroller>
+            <TableScroller $stickyHead>
               <DataTable>
                 <thead>
                   <tr>
@@ -494,7 +543,7 @@ export const HubWorkspace = ({
                   </tr>
                 </thead>
                 <tbody>
-                  {periods.map((period) => {
+                  {shown.rows.map((period) => {
                     const state = STATE_LABELS[period.state];
                     const links = reissued[period.paymentIntentId];
                     const isOwnerless = ownerless.includes(period.paymentIntentId);
@@ -530,9 +579,12 @@ export const HubWorkspace = ({
                             <Muted>После окончания потока</Muted>
                           )}
                         </td>
-                        <td data-label="Telegram">
+                        <td data-label="Telegram" data-nowrap>
                           {period.telegramUsername ? (
-                            `@${period.telegramUsername}`
+                            <HandleLink
+                              handle={period.telegramUsername}
+                              network="telegram"
+                            />
                           ) : period.telegramUserId ? (
                             <Muted>ID {period.telegramUserId}</Muted>
                           ) : (
@@ -593,7 +645,8 @@ export const HubWorkspace = ({
               </DataTable>
             </TableScroller>
           )}
-        </div>
+          {shown.toggle}
+        </TableArea>
       </Panel>
 
       <AccessInvitations scope="hub" onUnauthorized={onUnauthorized} />

@@ -240,13 +240,21 @@ export default function Button<T extends ElementType = "button">({
       $isLoading={isButtonLoading}
       {...buttonProps}
       onClick={(event) => {
+        // Loading is aria-disabled rather than disabled, so keyboard focus
+        // stays on the button; a click (or Enter in the form) does nothing.
+        if (isButtonLoading) {
+          event.preventDefault();
+          return;
+        }
+
         buttonProps.onClick?.(event);
 
         if (!event.defaultPrevented) {
           trackSemanticClick();
         }
       }}
-      disabled={buttonProps.disabled || isButtonLoading}
+      disabled={buttonProps.disabled}
+      aria-disabled={isButtonLoading || undefined}
       aria-busy={isButtonLoading || undefined}
       type={buttonProps.type ?? DEFAULT_BUTTON_TYPE}
     >

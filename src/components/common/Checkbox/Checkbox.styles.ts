@@ -41,7 +41,7 @@ export const Label = styled.label`
 
   &:has(input:disabled) {
     cursor: not-allowed;
-    opacity: 0.56;
+    opacity: var(--opacity-disabled);
   }
 
   @media (hover: hover) and (pointer: fine) {
@@ -69,7 +69,7 @@ export const InputField = styled.input`
   pointer-events: none;
 `;
 
-export const Mark = styled.div<MarkStyleProps>`
+export const Mark = styled.span<MarkStyleProps>`
   display: flex;
   align-items: center;
   justify-content: center;
@@ -109,7 +109,7 @@ export const PlaceholderText = styled.span`
   color: var(--ink-muted);
   font-weight: 400;
   font-style: normal;
-  font-size: 14px;
+  font-size: var(--text-meta);
   line-height: 1.2;
   letter-spacing: 0;
   position: relative;
@@ -124,7 +124,7 @@ export const ErrorMessage = styled.p<{ $isVisible: boolean }>`
   margin: 6px 0 0 31px;
   color: var(--danger);
   font-weight: 500;
-  font-size: 12px;
+  font-size: var(--text-caption);
   line-height: 1.35;
   opacity: ${({ $isVisible }) => ($isVisible ? 1 : 0)};
   transition: opacity var(--motion-base, 220ms) var(--ease-standard, ease);

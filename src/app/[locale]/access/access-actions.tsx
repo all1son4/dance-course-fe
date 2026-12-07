@@ -379,12 +379,9 @@ export function SavePageLink({
         {saved ? <CheckIcon /> : <LockIcon />}
         {saved ? texts.saved : texts.save}
       </QuietButton>
-      {/* Once copied, the confirmation says the same: the tip steps aside. */}
-      {!saved && (
-        <SaveTip id="access-save-tip" role="tooltip">
-          {texts.private}
-        </SaveTip>
-      )}
+      <SaveTip id="access-save-tip" role="tooltip" $saved={saved}>
+        {texts.private}
+      </SaveTip>
     </SaveSpot>
   );
 }
