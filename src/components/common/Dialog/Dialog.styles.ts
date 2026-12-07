@@ -170,9 +170,10 @@ export const Content = styled(RadixDialog.Content)<ContentStyleProps>`
       ${CLOSE_SETTLE} both;
   }
 
+  /* The window holds the focus when it opens (see Dialog.tsx); a ring around
+     the whole window says nothing, its controls keep theirs. */
   &:focus-visible {
-    outline: var(--focus-ring);
-    outline-offset: 4px;
+    outline: none;
   }
 
   /* Bottom sheet on phones: full width, pinned to the bottom edge (lifted by
