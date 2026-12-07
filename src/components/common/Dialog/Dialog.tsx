@@ -166,6 +166,13 @@ export default function Dialog({
           ref={contentRef}
           $size={size}
           className={className}
+          // The window itself takes the focus when it opens, not its first
+          // control (owner, 2026-12-07: nothing gets focus by itself). Tab goes
+          // on from here; the title is read out as the dialog's name.
+          onOpenAutoFocus={(event) => {
+            event.preventDefault();
+            contentRef.current?.focus({ preventScroll: true });
+          }}
           // Radix warns when neither a Description nor an explicit
           // `aria-describedby={undefined}` is given.
           {...(description ? {} : { "aria-describedby": undefined })}
