@@ -5,6 +5,8 @@ import { IIconProps } from "@/types/icons";
 export const MenuButton: FC<IIconProps> = ({ width = 24, height = 24 }) => {
   return (
     <svg
+      aria-hidden="true"
+      focusable="false"
       width={width}
       height={height}
       viewBox="0 0 24 24"

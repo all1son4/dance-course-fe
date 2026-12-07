@@ -143,6 +143,7 @@ export default function Header() {
   const router = useRouter();
   const previousPathnameRef = useRef(pathname);
   const menuRevealRef = useRef<HTMLDivElement>(null);
+  const menuToggleRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     document.documentElement.lang = locale;
@@ -185,6 +186,10 @@ export default function Header() {
 
     const handleEscape = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
+        // Closing makes the menu inert; focus inside it would drop to <body>.
+        if (menuRevealRef.current?.contains(document.activeElement)) {
+          menuToggleRef.current?.focus();
+        }
         setMenuIsOpen(false);
       }
     };
@@ -407,11 +412,27 @@ export default function Header() {
         $isOpen={isMobileViewport && menuIsOpen}
         onClick={() => setMenuIsOpen(false)}
       />
-      <Pill $isOpen={menuIsOpen}>
+      <Pill
+        $isOpen={menuIsOpen}
+        onBlur={(event) => {
+          // Tab past the last item closes the menu instead of moving focus
+          // into the page underneath it.
+          const next = event.relatedTarget;
+          if (
+            isMobileViewport &&
+            menuIsOpen &&
+            next instanceof Node &&
+            !event.currentTarget.contains(next)
+          ) {
+            setMenuIsOpen(false);
+          }
+        }}
+      >
         <Brand href="/" aria-label={t("aria.home")} onClick={onBrandClick}>
           <Logo />
         </Brand>
         <IconBox
+          ref={menuToggleRef}
           type="button"
           aria-controls={MOBILE_MENU_ID}
           aria-expanded={menuIsOpen}

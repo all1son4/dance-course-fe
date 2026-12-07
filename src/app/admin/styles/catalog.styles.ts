@@ -95,7 +95,7 @@ export const CatalogArchive = styled.details`
     gap: 8px;
     min-height: 36px;
     padding: 0 10px 0 6px;
-    border-radius: 999px;
+    border-radius: var(--a-radius-pill);
     color: var(--a-ink);
     font-size: var(--a-text-sm);
     font-weight: 600;
@@ -111,7 +111,7 @@ export const CatalogArchive = styled.details`
       width: 16px;
       height: 16px;
       color: var(--a-ink-2);
-      transition: transform 160ms ease;
+      transition: transform var(--a-motion-fast) var(--a-ease);
     }
 
     &:hover {
@@ -120,7 +120,7 @@ export const CatalogArchive = styled.details`
   }
 
   &[open] > summary svg {
-    transform: rotate(90deg);
+    transform: rotate(180deg);
   }
 
   > p {

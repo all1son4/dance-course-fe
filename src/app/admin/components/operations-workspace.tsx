@@ -1,4 +1,4 @@
-import { Check, ChevronRight, EyeOff, RefreshCw, RotateCcw } from "lucide-react";
+import { Check, ChevronDown, EyeOff, RefreshCw, RotateCcw } from "lucide-react";
 import styled from "styled-components";
 
 import type {
@@ -8,7 +8,7 @@ import type {
   ReissuedAccessLink,
   StatusMessage,
 } from "../lib/admin.types";
-import { formatDateTime } from "../lib/admin.utils";
+import { formatDateTime, plural } from "../lib/admin.utils";
 import {
   buildSystems,
   type DeadLetterEntry,
@@ -34,6 +34,7 @@ import {
   AdminButton,
   Badge,
   Callout,
+  capsLabel,
   EmptyState,
   Meta,
   Mono,
@@ -45,11 +46,14 @@ import { CellPrimary, CellSecondary, DataTable, TableScroller } from "../ui/tabl
 
 const JournalAreaTitle = styled.h3`
   margin: 0;
-  color: var(--a-ink-3);
-  font-size: var(--a-text-xs);
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  ${capsLabel}
+`;
+
+/* How many in the area: quieter than the title, its digits aligned. */
+const AreaCount = styled.span`
+  margin-left: 6px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
 `;
 
 /* The code and record on the left, the action on the right; they wrap on a phone. */
@@ -140,16 +144,13 @@ const EntitlementCard = ({
       {entitlement.customerName && entitlement.customerEmail && (
         <Meta>{entitlement.customerEmail}</Meta>
       )}
-      <Meta>
-        {entitlement.productTitle || "Покупка"} · обновлено{" "}
-        {formatDateTime(entitlement.updatedAt)}
-      </Meta>
+      <Meta>{entitlement.productTitle || "Покупка"}</Meta>
+      <Meta>Обновлено {formatDateTime(entitlement.updatedAt)}</Meta>
       <Mono>{entitlement.paymentIntentId}</Mono>
       {entitlement.status === "link_failed" ? (
         <div>
           <AdminButton
             size="sm"
-            variant="primary"
             icon={<RotateCcw aria-hidden />}
             loading={isReissuing}
             disabled={Boolean(reissuingPaymentIntentId) && !isReissuing}
@@ -200,7 +201,7 @@ const DeadLetterTable = ({
               <td data-label="Ошибка">
                 <CellSecondary>
                   {entry.errorCode || "неизвестно"}
-                  {entry.errorMessage ? ` — ${entry.errorMessage}` : ""}
+                  {entry.errorMessage ? `: ${entry.errorMessage}` : ""}
                 </CellSecondary>
               </td>
               <td data-label="Когда">
@@ -231,7 +232,7 @@ const DeadLetterTable = ({
                         key: entry.itemKey,
                         queue: entry.queue,
                       },
-                      "Отмечено как решённое — задача ушла из тревог.",
+                      "Отмечено как решённое, задача ушла из тревог.",
                     )
                   }
                 >
@@ -307,7 +308,7 @@ export const OperationsWorkspace = ({
 
       <Panel
         title="Что нужно починить"
-        description={`Строки со сбоем раскрыты сразу; внутри — что случилось и кнопка починки. Проверено в ${formatDateTime(snapshot.capturedAt)}.`}
+        description={`Строки со сбоем раскрыты сразу: внутри написано, что случилось, и есть кнопка починки. Проверено в ${formatDateTime(snapshot.capturedAt)}.`}
         actions={refreshButton}
       >
         <SystemList>
@@ -328,7 +329,7 @@ export const OperationsWorkspace = ({
                 </SystemInfo>
                 <SystemSummaryEnd>
                   <Badge $tone={badge.tone}>{badge.label}</Badge>
-                  {hasExpandableContent && <ChevronRight aria-hidden data-chevron />}
+                  {hasExpandableContent && <ChevronDown aria-hidden data-chevron />}
                 </SystemSummaryEnd>
               </>
             );
@@ -379,8 +380,8 @@ export const OperationsWorkspace = ({
                             <Badge $tone="success">Готово</Badge>
                           </ItemHead>
                           <Meta>
-                            Доступ восстановлен — скопируй ссылки и отправь покупателю
-                            (или переотправь письмо в разделе «Покупки»).
+                            Доступ восстановлен. Скопируй ссылки и отправь покупателю (или
+                            переотправь письмо в разделе «Покупки»).
                           </Meta>
                           <Mono>{paymentIntentId}</Mono>
                           <ReissuedLinks links={links} />
@@ -395,14 +396,17 @@ export const OperationsWorkspace = ({
 
         <TechDetails>
           <summary>
-            <ChevronRight aria-hidden />
+            <ChevronDown aria-hidden />
             Технические детали
           </summary>
           <dl>
             <div>
               <dt>Доставлено не с первой попытки</dt>
               <dd>
-                события: {snapshot.inbox.retries} · письма: {snapshot.outbox.retries}
+                {snapshot.inbox.retries}{" "}
+                {plural(snapshot.inbox.retries, "событие", "события", "событий")} и{" "}
+                {snapshot.outbox.retries}{" "}
+                {plural(snapshot.outbox.retries, "письмо", "письма", "писем")}
               </dd>
             </div>
             <div>
@@ -462,7 +466,8 @@ const EventJournal = ({
           return [
             <Stack $gap={8} key={area}>
               <JournalAreaTitle>
-                {AREA_TITLES[area]} · {group.length}
+                {AREA_TITLES[area]}
+                <AreaCount>{group.length}</AreaCount>
               </JournalAreaTitle>
               {group.map((event) => (
                 <ItemCard key={`${event.event}|${event.code}`}>
@@ -475,12 +480,18 @@ const EventJournal = ({
                   <Meta>{event.explanation}</Meta>
                   <Meta>
                     {event.days > 1
-                      ? `${event.days} дн. · с ${formatDateTime(event.firstSeenAt)} · последний раз ${formatDateTime(event.lastSeenAt)}`
+                      ? `Дней со сбоем: ${event.days}. Впервые ${formatDateTime(event.firstSeenAt)}, последний раз ${formatDateTime(event.lastSeenAt)}`
                       : `Последний раз ${formatDateTime(event.lastSeenAt)}`}
                   </Meta>
                   <JournalFoot>
                     <Mono>
-                      {[event.code, event.lastReference].filter(Boolean).join(" · ")}
+                      {event.code}
+                      {event.lastReference ? (
+                        <>
+                          <br />
+                          {event.lastReference}
+                        </>
+                      ) : null}
                     </Mono>
                     <AdminButton
                       size="sm"
@@ -494,7 +505,7 @@ const EventJournal = ({
                             code: event.code,
                             event: event.event,
                           },
-                          "Строка убрана — вернётся, если случится снова.",
+                          "Строка убрана. Вернётся, если случится снова.",
                         )
                       }
                     >

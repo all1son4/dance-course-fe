@@ -268,7 +268,7 @@ const getFirstTouchEmailCopy = (locale: string) => {
     return {
       button: "Przejdź do płatności",
       contactIntro:
-        "Jeśli masz pytania, zmieniły Ci się plany albo nie wiesz, jaki jest kolejny krok, napisz do nas — pomożemy.",
+        "Jeśli masz pytania, zmieniły Ci się plany albo nie wiesz, jaki jest kolejny krok, napisz do nas, a pomożemy.",
       contactTelegramButton: "Napisz do wsparcia",
       description: [
         "First Touch to kurs dla początkujących osób, które nigdy nie tańczyły, ale chcą nauczyć się czucia ciała, pewności siebie i ruchu.",
@@ -290,7 +290,7 @@ const getFirstTouchEmailCopy = (locale: string) => {
   return {
     button: "Перейти к оплате",
     contactIntro:
-      "Если есть вопросы, изменились планы или есть сомнения насчёт следующего шага, напиши нам — поможем.",
+      "Если есть вопросы, изменились планы или есть сомнения насчёт следующего шага, напиши нам, и мы поможем.",
     contactTelegramButton: "Написать в поддержку",
     description: [
       "First Touch — курс для тех, кто никогда не танцевал, но хочет научиться чувствовать тело, уверенность и движение.",
@@ -327,7 +327,7 @@ const buildFirstTouchSalesStartEmail = (lead: EmailCampaignLeadRecord) => {
     html: `
       <div style="margin:0;padding:32px 12px;background:#f3f2ef;font-family:Arial,'Helvetica Neue',Helvetica,sans-serif;color:#121212;">
         <div style="max-width:620px;margin:0 auto;background:#ffffff;border:1px solid rgba(18,18,18,0.08);border-radius:24px;padding:32px;">
-          <p style="margin:0 0 10px 0;font-size:12px;line-height:18px;letter-spacing:0.1em;text-transform:uppercase;color:#7c0002;font-weight:700;">Anna Strok · Frame Up Strip</p>
+          <p style="margin:0 0 10px 0;font-size:12px;line-height:18px;letter-spacing:0.1em;text-transform:uppercase;color:#7c0002;font-weight:700;">Frame Up Strip by Anna Strok</p>
           <h1 style="margin:0 0 12px 0;font-size:28px;line-height:34px;font-weight:700;color:#121212;">${safeTitle}</h1>
           <p style="margin:0 0 18px 0;font-size:15px;line-height:24px;color:#444444;">${safeIntro}</p>
           ${safeDescription

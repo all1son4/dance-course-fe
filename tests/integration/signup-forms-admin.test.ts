@@ -792,3 +792,197 @@ test("closing twice keeps the first moment; reopening starts the retention clock
   assert.equal(reopened?.round.eraseAfter, null);
   await client`DELETE FROM signup_forms WHERE id = ${formId}`;
 });
+
+test("a round past its date is closed for every lock, and a new date does not reopen it", async () => {
+  const {
+    addSignupQuestion,
+    closeSignupForm,
+    openSignupForm,
+    readSignupFormForAdmin,
+    saveSignupForm,
+  } = await admin();
+  const formId = await createDraft("ended");
+  assert.equal((await openSignupForm(formId)).ok, true);
+  // The date passes while the round is open: `is_open` stays true until Anna acts.
+  const passed = new Date(Date.now() - 60 * 60_000);
+  await client`
+    UPDATE signup_form_rounds SET closes_at = ${passed}
+    WHERE form_id = ${formId} AND archived_at IS NULL`;
+  assert.equal((await readSignupFormForAdmin(formId))?.phase, "ended");
+
+  // Nothing is answering any more: questions and fields can change.
+  const question = await addSignupQuestion(formId, {
+    isRequired: false,
+    kind: "short_text",
+    labelEn: "City?",
+    labelPl: null,
+    labelRu: null,
+    options: null,
+  });
+  assert.equal(question.ok, true, JSON.stringify(question));
+  const unchangedDate = settings("ended", {
+    asksTelegram: true,
+    round: { closesAt: passed, label: "Ноябрь 2026", seatLimit: null },
+  });
+  assert.equal((await saveSignupForm(formId, unchangedDate)).ok, true);
+
+  // A new date keeps the round closed, closed at the date that passed.
+  const later = new Date(Date.now() + 7 * 24 * 60 * 60_000);
+  assert.equal(
+    (
+      await saveSignupForm(
+        formId,
+        settings("ended", {
+          asksTelegram: true,
+          round: { closesAt: later, label: "Ноябрь 2026", seatLimit: null },
+        }),
+      )
+    ).ok,
+    true,
+  );
+  const [closed] = await client<{ closed_at: Date | null; is_open: boolean }[]>`
+    SELECT closed_at, is_open FROM signup_form_rounds
+    WHERE form_id = ${formId} AND archived_at IS NULL`;
+  assert.equal(closed?.is_open, false);
+  assert.equal(closed?.closed_at?.getTime(), passed.getTime());
+  assert.equal((await readSignupFormForAdmin(formId))?.phase, "closed");
+
+  // «Открыть запись» opens it; «Закрыть» on a round past its date keeps that date.
+  assert.equal((await openSignupForm(formId)).ok, true);
+  assert.equal((await readSignupFormForAdmin(formId))?.phase, "open");
+  await client`
+    UPDATE signup_form_rounds SET closes_at = ${passed}
+    WHERE form_id = ${formId} AND archived_at IS NULL`;
+  assert.equal((await closeSignupForm(formId)).ok, true);
+  const [byDate] = await client<{ closed_at: Date | null }[]>`
+    SELECT closed_at FROM signup_form_rounds
+    WHERE form_id = ${formId} AND archived_at IS NULL`;
+  assert.equal(byDate?.closed_at?.getTime(), passed.getTime());
+});
+
+test("a save from a stale tab cannot put back a round changed elsewhere", async () => {
+  const { openSignupForm, readSignupFormForAdmin, saveSignupForm } = await admin();
+  const formId = await createDraft("stale");
+  const loaded = (await readSignupFormForAdmin(formId))!.round!;
+  const expectedRound = {
+    closesAt: loaded.closesAt,
+    id: loaded.id,
+    label: loaded.label,
+    seatLimit: loaded.seatLimit,
+  };
+
+  // The phone raises the limit; the laptop still has the old round.
+  assert.equal(
+    (
+      await saveSignupForm(
+        formId,
+        settings("stale", {
+          expectedRound,
+          round: { closesAt: null, label: loaded.label, seatLimit: 15 },
+        }),
+      )
+    ).ok,
+    true,
+  );
+  const stale = await saveSignupForm(
+    formId,
+    settings("stale", {
+      expectedRound,
+      round: { closesAt: null, label: loaded.label, seatLimit: 12 },
+      titleEn: "Form stale, typo fixed",
+    }),
+  );
+  assert.deepEqual(stale, { details: undefined, error: "form_changed", ok: false });
+  const [round] = await client<{ seat_limit: number | null }[]>`
+    SELECT seat_limit FROM signup_form_rounds WHERE form_id = ${formId} AND archived_at IS NULL`;
+  assert.equal(round?.seat_limit, 15);
+
+  // A save from the current state goes through; an old client without it too.
+  const fresh = (await readSignupFormForAdmin(formId))!.round!;
+  assert.equal(
+    (
+      await saveSignupForm(
+        formId,
+        settings("stale", {
+          expectedRound: { ...expectedRound, seatLimit: fresh.seatLimit },
+          round: { closesAt: null, label: loaded.label, seatLimit: 15 },
+        }),
+      )
+    ).ok,
+    true,
+  );
+  assert.equal((await openSignupForm(formId)).ok, true);
+});
+
+test("the cards judge a passed closing date by the clock, not by the cached read", async () => {
+  const { openSignupForm, saveSignupForm } = await admin();
+  const { readPublishedSignupFormRounds, withSignupStates } =
+    await import("@/db/signup-forms");
+  const [product] = await client<{ id: string }[]>`
+    INSERT INTO products (code, external_product_id, slug, type, title, description, description_keys)
+    VALUES (${slug("clock")}, ${`prd_clock_${run}`}, ${slug("clock")}, 'course', 'Clock test', '[]'::jsonb, '[]'::jsonb)
+    RETURNING id`;
+  const binding = { kind: "product" as const, productId: product!.id };
+  const formId = await createDraft("clock", binding);
+  const closesAt = new Date(Date.now() + 60 * 60_000);
+  assert.equal(
+    (
+      await saveSignupForm(
+        formId,
+        settings("clock", {
+          binding,
+          round: { closesAt, label: "Декабрь", seatLimit: null },
+        }),
+      )
+    ).ok,
+    true,
+  );
+  assert.equal((await openSignupForm(formId)).ok, true);
+  // What the cache keeps is plain data, the same after a JSON round trip.
+  const cached = JSON.parse(
+    JSON.stringify(
+      (await readPublishedSignupFormRounds()).filter(
+        (form) => form.slug === slug("clock"),
+      ),
+    ),
+  );
+  assert.equal(withSignupStates(cached, new Date())[0]?.state, "open");
+  assert.equal(
+    withSignupStates(cached, new Date(closesAt.getTime() + 1000))[0]?.state,
+    "closed",
+  );
+});
+
+test("one purchase pays one seat: the buyer's email wins over a friend's handle", async () => {
+  const { openSignupForm, readSignupAnswers } = await admin();
+  const [product] = await client<{ id: string }[]>`
+    INSERT INTO products (code, external_product_id, slug, type, title, description, description_keys)
+    VALUES (${slug("gift")}, ${`prd_gift_${run}`}, ${slug("gift")}, 'course', 'Gift test', '[]'::jsonb, '[]'::jsonb)
+    RETURNING id`;
+  const formId = await createDraft("gift", { kind: "product", productId: product!.id });
+  assert.equal((await openSignupForm(formId)).ok, true);
+  const buyer = await siteAnswer(formId, "buyer");
+  const friend = await siteAnswer(formId, "friend");
+  const alone = await siteAnswer(formId, "alone");
+  const buy = (key: string, email: string, instagram: string) =>
+    client`
+      INSERT INTO purchases (payment_intent_id, product_id, customer_email_snapshot,
+        customer_instagram_username_snapshot, amount_minor, currency, stripe_status, outcome,
+        source, succeeded_at)
+      VALUES (${`pi_${run}_${key}`}, ${product!.id}, ${email}, ${instagram}, 5000, 'pln',
+        'succeeded', 'succeeded', 'stripe', now())`;
+  // A gift: the buyer's own email, the friend's Instagram. Both signed up.
+  await buy("gift", buyer.email, friend.instagram);
+  // A gift for someone whose buyer did not sign up: the handle pays.
+  await buy("present", `giver@${run}.test`, alone.instagram);
+
+  const page = await readSignupAnswers(formId, buyer.roundId);
+  const byName = new Map(page?.answers.map((answer) => [answer.fullName, answer]));
+  assert.ok(byName.get("Person buyer")?.paidOnSiteAt instanceof Date);
+  assert.equal(byName.get("Person friend")?.paidOnSiteAt, null);
+  assert.ok(byName.get("Person alone")?.paidOnSiteAt instanceof Date);
+  assert.equal(page?.round.paid, 2);
+
+  await client`DELETE FROM purchases WHERE payment_intent_id IN (${`pi_${run}_gift`}, ${`pi_${run}_present`})`;
+  await client`DELETE FROM signup_forms WHERE id = ${formId}`;
+});

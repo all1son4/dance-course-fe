@@ -117,7 +117,7 @@ export const SystemPulsePanel = ({ onUnauthorized }: { onUnauthorized: () => voi
       title="Пульс"
       description={
         pulse
-          ? `Обновляется сам раз в минуту · ${formatTime(pulse.generatedAt)}`
+          ? `Обновляется сам раз в минуту, последний раз в ${formatTime(pulse.generatedAt)}`
           : "Живые показатели оплат, очереди и Telegram-бота."
       }
     >

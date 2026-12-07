@@ -46,7 +46,7 @@ const EMAIL_COPY = {
     telegramGroupName: "Telegram group",
     accessAlreadyActive: "access is already active",
     accessExpired: "the access period has ended",
-    accessNeedsSupport: "we couldn't prepare the invite — please contact support",
+    accessNeedsSupport: "we couldn't prepare the invite, please contact support",
     offerLabel: "Plan",
     paymentSucceededText: "Payment successful",
     productLabel: "Product",
@@ -67,7 +67,7 @@ const EMAIL_COPY = {
       },
       privateLesson: {
         title: "Your lesson",
-        body: `If the date and time are already agreed, see you at the lesson. If not yet, we will get in touch to arrange them, or you can message us on Telegram ${PERSONAL_TELEGRAM_HANDLE} or Instagram @${INSTAGRAM_PROFILE_HANDLE} — that may be faster.`,
+        body: `If the date and time are already agreed, see you at the lesson. If not yet, we will get in touch to arrange them, or you can message us on Telegram ${PERSONAL_TELEGRAM_HANDLE} or Instagram @${INSTAGRAM_PROFILE_HANDLE}, which may be faster.`,
       },
       support: {
         title: "Access details",
@@ -102,7 +102,7 @@ const EMAIL_COPY = {
         title: "Join the Online Group",
         ready:
           "Use the button below to join your Telegram group. The personal invite is valid for 30 days; after joining, your group access has no automatic expiry.",
-        active: "You're already in the Telegram group — your access is active.",
+        active: "You're already in the Telegram group, and your access is active.",
         pending:
           "Your personal Telegram group invite is being prepared. If the button is missing, contact support and we will send access manually.",
         cta: "Open Telegram group",
@@ -112,7 +112,7 @@ const EMAIL_COPY = {
         ready:
           "Use the button below to join Inspiration Hub. The personal invite works once and is valid for up to 30 days. Your {weeks} count from payment, not from joining the library.",
         active:
-          "You're already in Inspiration Hub — your access is extended, nothing to do.",
+          "You're already in Inspiration Hub, and your access is extended. Nothing to do.",
         pending:
           "Your personal Inspiration Hub invite is being prepared. If the button is missing, contact support and we will send access manually.",
         scheduled:
@@ -125,7 +125,7 @@ const EMAIL_COPY = {
         title: "Join the new Online Group cycle",
         ready:
           "Use the button below to join your new Telegram group. The personal invite is valid for 30 days; after joining, your group access has no automatic expiry.",
-        active: "You're already in the new Telegram group — your access is active.",
+        active: "You're already in the new Telegram group, and your access is active.",
         pending:
           "Your personal Telegram group invite link is being prepared. If the button is missing, contact support and we will send access manually.",
         cta: "Open new Telegram group",
@@ -161,7 +161,7 @@ const EMAIL_COPY = {
     accessAlreadyActive: "dostęp jest już aktywny",
     accessExpired: "okres dostępu dobiegł końca",
     accessNeedsSupport:
-      "nie udało się przygotować zaproszenia — skontaktuj się ze wsparciem",
+      "nie udało się przygotować zaproszenia, skontaktuj się ze wsparciem",
     offerLabel: "Pakiet",
     paymentSucceededText: "Płatność zakończyła się sukcesem",
     productLabel: "Produkt",
@@ -182,7 +182,7 @@ const EMAIL_COPY = {
       },
       privateLesson: {
         title: "Twoje zajęcia",
-        body: `Jeśli data i godzina są już ustalone — do zobaczenia na zajęciach. Jeśli jeszcze nie, skontaktujemy się z Tobą, aby je ustalić — możesz też napisać do nas na Telegramie ${PERSONAL_TELEGRAM_HANDLE} lub Instagramie @${INSTAGRAM_PROFILE_HANDLE}, tak może być szybciej.`,
+        body: `Jeśli data i godzina są już ustalone, do zobaczenia na zajęciach. Jeśli jeszcze nie, skontaktujemy się z Tobą, aby je ustalić. Możesz też napisać do nas na Telegramie ${PERSONAL_TELEGRAM_HANDLE} lub Instagramie @${INSTAGRAM_PROFILE_HANDLE}, tak może być szybciej.`,
       },
       support: {
         title: "Szczegóły dostępu",
@@ -218,7 +218,7 @@ const EMAIL_COPY = {
         title: "Dostęp do grupy online",
         ready:
           "Użyj przycisku poniżej, aby dołączyć do grupy Telegram. Osobisty link jest ważny przez 30 dni; po dołączeniu dostęp do grupy nie wygasa automatycznie.",
-        active: "Jesteś już w grupie Telegram — dostęp jest aktywny.",
+        active: "Jesteś już w grupie Telegram i dostęp jest aktywny.",
         pending:
           "Twój osobisty link zaproszenia do grupy Telegram jest przygotowywany. Jeśli nie widzisz przycisku, skontaktuj się ze wsparciem, a wyślemy dostęp ręcznie.",
         cta: "Otwórz grupę Telegram",
@@ -228,7 +228,7 @@ const EMAIL_COPY = {
         ready:
           "Użyj przycisku poniżej, aby dołączyć do Inspiration Hub. Osobisty link działa jeden raz i jest ważny do 30 dni. {weeks} liczy się od płatności, a nie od wejścia do biblioteki.",
         active:
-          "Jesteś już w Inspiration Hub — dostęp został przedłużony, nic nie musisz robić.",
+          "Jesteś już w Inspiration Hub i dostęp został przedłużony. Nic nie musisz robić.",
         pending:
           "Twój osobisty link do Inspiration Hub jest przygotowywany. Jeśli nie widzisz przycisku, skontaktuj się ze wsparciem, a wyślemy dostęp ręcznie.",
         scheduled:
@@ -241,7 +241,7 @@ const EMAIL_COPY = {
         title: "Dostęp do nowego cyklu grupy online",
         ready:
           "Użyj przycisku poniżej, aby dołączyć do nowej grupy Telegram. Osobisty link jest ważny przez 30 dni; po dołączeniu dostęp do grupy nie wygasa automatycznie.",
-        active: "Jesteś już w nowej grupie Telegram — dostęp jest aktywny.",
+        active: "Jesteś już w nowej grupie Telegram i dostęp jest aktywny.",
         pending:
           "Twój osobisty link zaproszenia do grupy Telegram jest przygotowywany. Jeśli nie widzisz przycisku, skontaktuj się ze wsparciem, a wyślemy dostęp ręcznie.",
         cta: "Otwórz nową grupę Telegram",
@@ -255,13 +255,13 @@ const EMAIL_COPY = {
         `${days} ${pluralize("ru", days, ["день", "дня", "дней"])} с момента вступления`,
       lifetime: "навсегда",
       onlineGroup: "без ограничения по сроку",
-      privateLesson: "дата и время — по договорённости",
+      privateLesson: "дата и время по договорённости",
     },
     formatDays: (days: number) =>
       `${days} ${pluralize("ru", days, ["день", "дня", "дней"])}`,
     formatWeeks: (weeks: number) =>
       `${weeks} ${pluralize("ru", weeks, ["неделя", "недели", "недель"])}`,
-    inspirationHubAccessUntil: "Доступ к Inspiration Hub — до {date}",
+    inspirationHubAccessUntil: "Доступ к Inspiration Hub до {date}",
     amountLabel: "Сумма",
     autoReplyNote:
       "Это автоматическое письмо. Если у тебя есть вопросы, свяжись с поддержкой",
@@ -278,7 +278,7 @@ const EMAIL_COPY = {
     telegramGroupName: "Telegram-группа",
     accessAlreadyActive: "доступ уже активен",
     accessExpired: "срок доступа завершён",
-    accessNeedsSupport: "не удалось подготовить приглашение — напиши в поддержку",
+    accessNeedsSupport: "не удалось подготовить приглашение, напиши в поддержку",
     offerLabel: "Тариф",
     paymentSucceededText: "Оплата прошла успешно",
     productLabel: "Продукт",
@@ -299,7 +299,7 @@ const EMAIL_COPY = {
       },
       privateLesson: {
         title: "Твоё занятие",
-        body: `Если дата и время уже согласованы — ждём тебя на занятии. Если ещё нет, мы свяжемся с тобой, чтобы договориться, — или напиши нам в Telegram ${PERSONAL_TELEGRAM_HANDLE} или Instagram @${INSTAGRAM_PROFILE_HANDLE}, так может быть быстрее.`,
+        body: `Если дата и время уже согласованы, ждём тебя на занятии. Если ещё нет, мы свяжемся с тобой, чтобы договориться. Или напиши нам в Telegram ${PERSONAL_TELEGRAM_HANDLE} или Instagram @${INSTAGRAM_PROFILE_HANDLE}, так может быть быстрее.`,
       },
       support: {
         title: "Детали доступа",
@@ -310,7 +310,7 @@ const EMAIL_COPY = {
         ready:
           "Нажми кнопку ниже, чтобы открыть персональную одноразовую ссылку-приглашение в приватный Telegram-канал. Доступ к материалам предоставляется на {days} с момента вступления.",
         pending:
-          "Персональная ссылка-приглашение в Telegram-канал готовится. Доступ к материалам предоставляется на {days} с момента вступления. Если кнопки нет, напиши в поддержку — пришлём доступ вручную.",
+          "Персональная ссылка-приглашение в Telegram-канал готовится. Доступ к материалам предоставляется на {days} с момента вступления. Если кнопки нет, напиши в поддержку, и мы пришлём доступ вручную.",
         cta: "Открыть Telegram-канал",
         mentorNote: "Администратор отдельно напишет тебе насчёт обратной связи.",
       },
@@ -319,7 +319,7 @@ const EMAIL_COPY = {
         ready:
           "Нажми кнопку ниже, чтобы открыть персональную одноразовую ссылку-приглашение в приватный Telegram-канал. Доступ к материалам остаётся навсегда.",
         pending:
-          "Персональная ссылка-приглашение в Telegram-канал готовится. Доступ к материалам остаётся навсегда. Если кнопки нет, напиши в поддержку — пришлём доступ вручную.",
+          "Персональная ссылка-приглашение в Telegram-канал готовится. Доступ к материалам остаётся навсегда. Если кнопки нет, напиши в поддержку, и мы пришлём доступ вручную.",
         cta: "Открыть Telegram-канал",
       },
       telegramChat: {
@@ -327,25 +327,25 @@ const EMAIL_COPY = {
         ready:
           "Нажми кнопку ниже, чтобы открыть персональную одноразовую ссылку-приглашение в приватную Telegram-группу с материалами курса. Доступ к урокам предоставляется на {days} с момента вступления.",
         pending:
-          "Персональная ссылка-приглашение в Telegram-группу готовится. Доступ к урокам предоставляется на {days} с момента вступления. Если кнопки нет, напиши в поддержку — пришлём доступ вручную.",
+          "Персональная ссылка-приглашение в Telegram-группу готовится. Доступ к урокам предоставляется на {days} с момента вступления. Если кнопки нет, напиши в поддержку, и мы пришлём доступ вручную.",
         cta: "Открыть Telegram-группу",
       },
       telegramOnlineGroup: {
         title: "Доступ в онлайн-группу",
         ready:
           "Нажми кнопку ниже, чтобы вступить в Telegram-группу. Персональная ссылка действует 30 дней; после вступления доступ к группе автоматически не ограничивается.",
-        active: "Ты уже в Telegram-группе — доступ активен, ничего делать не нужно.",
+        active: "Ты уже в Telegram-группе, и доступ активен. Ничего делать не нужно.",
         pending:
-          "Персональная ссылка-приглашение в Telegram-группу готовится. Если кнопки нет, напиши в поддержку — пришлём доступ вручную.",
+          "Персональная ссылка-приглашение в Telegram-группу готовится. Если кнопки нет, напиши в поддержку, и мы пришлём доступ вручную.",
         cta: "Открыть Telegram-группу",
       },
       telegramInspirationHub: {
         title: "Доступ в Inspiration Hub",
         ready:
           "Нажми кнопку ниже, чтобы войти в Inspiration Hub. Персональная ссылка одноразовая и действует до 30 дней. {weeks} считаются с момента оплаты, а не со входа в библиотеку.",
-        active: "Ты уже в Inspiration Hub — доступ продлён, ничего делать не нужно.",
+        active: "Ты уже в Inspiration Hub, и доступ продлён. Ничего делать не нужно.",
         pending:
-          "Персональная ссылка в Inspiration Hub готовится. Если кнопки нет, напиши в поддержку — пришлём доступ вручную.",
+          "Персональная ссылка в Inspiration Hub готовится. Если кнопки нет, напиши в поддержку, и мы пришлём доступ вручную.",
         scheduled:
           "Оплаченные {weeks} начнутся {date}. В этот день на этот адрес придёт персональная ссылка для входа в Inspiration Hub.",
         scheduledAfterCohort:
@@ -357,9 +357,9 @@ const EMAIL_COPY = {
         ready:
           "Нажми кнопку ниже, чтобы вступить в новую Telegram-группу. Персональная ссылка действует 30 дней; после вступления доступ к группе автоматически не ограничивается.",
         active:
-          "Ты уже в новой Telegram-группе — доступ активен, ничего делать не нужно.",
+          "Ты уже в новой Telegram-группе, и доступ активен. Ничего делать не нужно.",
         pending:
-          "Персональная ссылка-приглашение в Telegram-группу готовится. Если кнопки нет, напиши в поддержку — пришлём доступ вручную.",
+          "Персональная ссылка-приглашение в Telegram-группу готовится. Если кнопки нет, напиши в поддержку, и мы пришлём доступ вручную.",
         cta: "Открыть новую Telegram-группу",
       },
     },
@@ -884,7 +884,7 @@ const renderPurchaseSuccessEmailHtml = ({
 }): string => `
     <div style="margin:0;padding:32px 12px;background:#f3f2ef;font-family:Arial,'Helvetica Neue',Helvetica,sans-serif;color:#121212;">
       <div style="max-width:620px;margin:0 auto;background:#ffffff;border:1px solid rgba(18,18,18,0.08);border-radius:28px;padding:32px;">
-        <p style="margin:0 0 10px 0;font-size:12px;line-height:18px;letter-spacing:0.1em;text-transform:uppercase;color:#7a7064;font-weight:700;">Anna Strok · Frame Up Strip</p>
+        <p style="margin:0 0 10px 0;font-size:12px;line-height:18px;letter-spacing:0.1em;text-transform:uppercase;color:#7a7064;font-weight:700;">Frame Up Strip by Anna Strok</p>
         <h1 style="margin:0 0 12px 0;font-size:28px;line-height:34px;font-weight:700;color:#121212;">
           ${copy.heading}
         </h1>

@@ -122,7 +122,7 @@ export type CheckoutStepView = {
   meta: string;
   number: number;
   state: CheckoutStepState;
-  /** What a finished step holds, shown while it is folded ("email · @handle"). */
+  /** What a finished step holds, shown while it is folded ("email, @handle"). */
   summary: string;
   title: string;
 };

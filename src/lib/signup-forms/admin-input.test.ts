@@ -28,9 +28,27 @@ const settings = (overrides: Record<string, unknown> = {}) => ({
 });
 
 test("a title becomes an address Anna can keep", () => {
-  assert.equal(slugFromTitle("Online Group 4.0"), "online-group-4-0");
-  assert.equal(slugFromTitle("  Impro Room — Grudzień "), "impro-room-grudzien");
-  assert.equal(slugFromTitle("Начинающие — январь"), "nachinayuschie-yanvar");
+  assert.equal(slugFromTitle("Online Group 4.0"), "online-group-4");
+  assert.equal(slugFromTitle("Online Group 4.5"), "online-group-4-5");
+  assert.equal(slugFromTitle("  Impro Room — Grudzień "), "impro-room-december");
+  assert.equal(slugFromTitle("Начинающие — январь"), "beginners-january");
+  assert.equal(slugFromTitle("Воркшоп в январе"), "workshop-january");
+  assert.equal(
+    slugFromTitle("Запись на мастер-класс по хореографии"),
+    "masterclass-choreography",
+  );
+  assert.equal(slugFromTitle("Продолжающие, февраль 2027"), "advanced-february-2027");
+  assert.equal(
+    slugFromTitle("Warsztaty dla początkujących — maj"),
+    "workshop-beginners-may",
+  );
+  // Words the list does not know are spelled softly, whole words only.
+  assert.equal(slugFromTitle("Летний интенсив"), "letny-intensive");
+  assert.equal(slugFromTitle("Хилс с Анной"), "khils-anna");
+  assert.equal(slugFromTitle("Красный зал"), "krasny-zal");
+  assert.equal(slugFromTitle("Marcin & friends"), "marcin-friends");
+  assert.equal(slugFromTitle("— в —"), "");
+  assert.ok(slugFromTitle("Очень ".repeat(20)).length <= 60);
 });
 
 test("a new form needs an English title, a valid address and a binding", () => {

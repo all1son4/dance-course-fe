@@ -17,11 +17,11 @@ export const SkipLinkAnchor = styled.a`
   position: fixed;
   top: calc(12px + var(--safe-area-top, 0px));
   left: 12px;
-  z-index: 200;
+  z-index: var(--z-skip);
   width: max-content;
   max-width: calc(100vw - 24px);
   padding: 12px 18px;
-  color: rgba(11, 11, 11, 1);
+  color: var(--ink);
   font-size: var(--text-small);
   font-weight: 500;
   line-height: 1.2;

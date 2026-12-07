@@ -21,7 +21,7 @@ export const useShownRows = <T,>(rows: readonly T[], limit = SHOWN_ROWS) => {
           <TextButton type="button" onClick={() => setIsExpanded(!isExpanded)}>
             {isExpanded ? "Свернуть" : `Показать ещё ${hidden}`}
           </TextButton>
-          {isExpanded ? "" : ` · всего ${rows.length}`}
+          {isExpanded ? "" : ` из ${rows.length}`}
         </FieldNote>
       ) : null,
   };

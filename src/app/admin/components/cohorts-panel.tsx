@@ -9,19 +9,20 @@ import { formatDayMonth, formatDayMonthTime, plural } from "../lib/admin.utils";
 import type { AdminTone } from "../styles/tokens.styles";
 import { CopyField } from "../ui/copy";
 import { ConfirmDialog, SheetDialog, useToast } from "../ui/feedback";
-import { Input, Switch } from "../ui/forms";
+import { Checkbox, Input, Switch, Textarea } from "../ui/forms";
 import {
   AdminButton,
   Badge,
   Callout,
   EmptyState,
+  FieldError,
   FieldNote,
-  focusVisible,
   Muted,
   Panel,
   Row,
   Skeleton,
   Stack,
+  ToneButton,
 } from "../ui/primitives";
 import { BotRightsCheck } from "./bot-rights-check";
 import {
@@ -72,7 +73,7 @@ const cohortStatus = (
   }
   const started = Date.parse(cohort.startsAt) <= now;
   if (cohort.salesEnabled)
-    return { label: started ? "Идёт · продаётся" : "Продаётся", tone: "success" };
+    return { label: started ? "Идёт и продаётся" : "Продаётся", tone: "success" };
   const previous = cohorts.find((candidate) => candidate.id === cohort.previousCohortId);
   if (previous && !previous.closedAt)
     return { label: "Ждёт закрытия предыдущего", tone: "warning" };
@@ -286,42 +287,10 @@ const orderCohorts = (cohorts: CohortOverview[], now: number) => {
   });
 };
 
-const Check = styled.label`
-  display: flex;
-  gap: 10px;
-  align-items: flex-start;
-  padding: 10px 12px;
-  border: 1px solid var(--a-border);
-  border-radius: 10px;
-  cursor: pointer;
-  font-size: var(--a-text);
-
-  input {
-    width: 18px;
-    height: 18px;
-    margin-top: 1px;
-    accent-color: var(--a-accent);
-    flex-shrink: 0;
-  }
-
-  small {
-    display: block;
-    color: var(--a-ink-2);
-    font-size: var(--a-text-sm);
-  }
-`;
-
-const PostEditor = styled.textarea`
-  width: 100%;
+/* The post is long: a taller field in the smaller text of the preview. */
+const PostEditor = styled(Textarea)`
   min-height: 220px;
-  padding: 10px 12px;
-  border: 1px solid var(--a-border-strong);
-  border-radius: var(--a-radius-sm);
-  font: inherit;
   font-size: var(--a-text-sm);
-  line-height: 1.5;
-  resize: vertical;
-  ${focusVisible}
 
   @media (max-width: 640px) {
     font-size: 16px;
@@ -382,12 +351,16 @@ export const CohortsPanel = ({
   const [durationDrafts, setDurationDrafts] = useState<Record<string, string>>({});
   const [savingDurationId, setSavingDurationId] = useState("");
 
+  const isDurationInvalid = (cohortId: string) => {
+    const draft = durationDrafts[cohortId];
+    if (draft === undefined) return false;
+    const weeks = Number(draft);
+    return !Number.isInteger(weeks) || weeks < 1 || weeks > 26;
+  };
+
   const saveDuration = async (cohort: CohortOverview) => {
     const weeks = Number(durationDrafts[cohort.id]);
-    if (!Number.isInteger(weeks) || weeks < 1 || weeks > 26) {
-      toast({ tone: "danger", title: "Длительность — целое число недель от 1 до 26." });
-      return;
-    }
+    if (isDurationInvalid(cohort.id)) return;
     setSavingDurationId(cohort.id);
     const ok = await onSetDurationWeeks(cohort.id, weeks);
     setSavingDurationId("");
@@ -511,7 +484,7 @@ export const CohortsPanel = ({
       title: `«${closing.title}» закрыт`,
       description:
         result.postStatus && result.postStatus !== "sent"
-          ? "Пост не отправился — повтори его в карточке потока."
+          ? "Пост не отправился. Повтори его в карточке потока."
           : result.nextCohortSalesOpened
             ? "Продажи следующего потока открыты."
             : undefined,
@@ -521,7 +494,7 @@ export const CohortsPanel = ({
         tone: "danger",
         title: "Следующий поток не стал текущим",
         description:
-          "Открой «Настройки потока» → «Исправить название или дату», сохрани без изменений — следующий поток станет текущим. Пока этого нет, ссылки продления не открывают оплату.",
+          "Открой «Настройки потока» → «Исправить название или дату», сохрани без изменений, и следующий поток станет текущим. Пока этого нет, ссылки продления не открывают оплату.",
       });
     }
     if (result.continuations.failures.length > 0) {
@@ -546,6 +519,15 @@ export const CohortsPanel = ({
           },
     );
   };
+
+  // Why «Завести поток» is off, said next to it instead of a silent grey button.
+  const nextMissing = nextForm
+    ? [
+        nextForm.title.trim() ? "" : "название",
+        nextForm.mainChatId ? "" : "чат",
+        nextForm.startsAt ? "" : "дату старта",
+      ].filter(Boolean)
+    : [];
 
   return (
     <Panel title="Потоки" description="Записи потоков: даты, продажи, ссылки и закрытие.">
@@ -572,7 +554,7 @@ export const CohortsPanel = ({
       ) : ordered.length === 0 ? (
         <EmptyState
           title="Записей потоков пока нет"
-          text="Потоков пока нет. Напиши разработчику — первый поток заводится вместе с ним."
+          text="Потоков пока нет. Напиши разработчику: первый поток заводится вместе с ним."
         />
       ) : (
         <List>
@@ -604,13 +586,13 @@ export const CohortsPanel = ({
                   <h3>{cohort.title}</h3>
                   <Badge $tone={status.tone}>{status.label}</Badge>
                   {isCurrent && (
-                    <AdminButton
-                      variant="primary"
+                    <ToneButton
+                      $tone="warning"
                       icon={<Lock aria-hidden />}
                       onClick={() => openCloseWindow(cohort)}
                     >
                       Закрыть поток
-                    </AdminButton>
+                    </ToneButton>
                   )}
                 </CardHead>
                 <CardBody>
@@ -621,7 +603,7 @@ export const CohortsPanel = ({
                       <dt>Длительность</dt>
                       <dd>
                         {cohort.durationWeeks}{" "}
-                        {plural(cohort.durationWeeks, "неделя", "недели", "недель")} · по
+                        {plural(cohort.durationWeeks, "неделя", "недели", "недель")}, по
                         плану до {formatDayMonth(cohort.plannedEndsAt)}
                       </dd>
                       {cohort.closedAt && (
@@ -675,6 +657,12 @@ export const CohortsPanel = ({
                           min={1}
                           max={26}
                           inputMode="numeric"
+                          aria-invalid={isDurationInvalid(cohort.id) || undefined}
+                          aria-describedby={
+                            isDurationInvalid(cohort.id)
+                              ? `cohort-weeks-${cohort.id}-error`
+                              : undefined
+                          }
                           value={
                             durationDrafts[cohort.id] ?? String(cohort.durationWeeks)
                           }
@@ -688,6 +676,7 @@ export const CohortsPanel = ({
                         <AdminButton
                           disabled={
                             savingDurationId === cohort.id ||
+                            isDurationInvalid(cohort.id) ||
                             durationDrafts[cohort.id] === undefined ||
                             durationDrafts[cohort.id] === String(cohort.durationWeeks)
                           }
@@ -697,9 +686,14 @@ export const CohortsPanel = ({
                         </AdminButton>
                       </DurationEditor>
                     )}
+                    {!cohort.closedAt && isDurationInvalid(cohort.id) && (
+                      <FieldError id={`cohort-weeks-${cohort.id}-error`} role="alert">
+                        Длительность должна быть целым числом недель от 1 до 26.
+                      </FieldError>
+                    )}
                     {!cohort.closedAt && (
                       <FieldNote>
-                        Меняет дату окончания по плану — её видят покупатели Plus в «Моём
+                        Меняет дату окончания по плану. Её видят покупатели Plus в «Моём
                         доступе». Сам поток закрывается только кнопкой «Закрыть поток».
                       </FieldNote>
                     )}
@@ -858,7 +852,7 @@ export const CohortsPanel = ({
             )}
             {!closing.next && (
               <Callout tone="warning" icon={<CircleAlert aria-hidden />}>
-                Следующий поток не заведён — продажи открывать нечему.
+                Следующий поток не заведён, поэтому продажи открывать нечему.
               </Callout>
             )}
             {loadedAt < Date.parse(closing.plannedEndsAt) && (
@@ -866,65 +860,51 @@ export const CohortsPanel = ({
                 По плану поток идёт до {formatDayMonth(closing.plannedEndsAt)} (
                 {closing.durationWeeks}{" "}
                 {plural(closing.durationWeeks, "неделя", "недели", "недель")}). Если
-                закрыть сейчас, библиотека у Plus закончится раньше — через 7 дней после
+                закрыть сейчас, библиотека у Plus закончится раньше: через 7 дней после
                 закрытия.
               </Callout>
             )}
-            <Check>
-              <input
-                type="checkbox"
-                checked={lessonsCleared}
-                onChange={(event) => setLessonsCleared(event.target.checked)}
-              />
-              <span>
-                Уроки из чата убраны
-                <small>Сначала проверь, что они сохранены в библиотеке.</small>
-              </span>
-            </Check>
+            <Checkbox
+              boxed
+              checked={lessonsCleared}
+              onChange={setLessonsCleared}
+              label={<>Уроки из чата убраны</>}
+              description={<>Сначала проверь, что они сохранены в библиотеке.</>}
+            />
             {!lessonsCleared && (
               <FieldNote>
                 Пока галочка «Уроки из чата убраны» не стоит, закрыть поток нельзя.
               </FieldNote>
             )}
             {closing.next && (
-              <Check>
-                <input
-                  type="checkbox"
-                  checked={openNext}
-                  onChange={(event) => setOpenNext(event.target.checked)}
-                />
-                <span>
-                  Открыть продажи «{closing.next.title}»
-                  <small>Старт {formatDayMonth(closing.next.startsAt)}.</small>
-                </span>
-              </Check>
+              <Checkbox
+                boxed
+                checked={openNext}
+                onChange={setOpenNext}
+                label={<>Открыть продажи «{closing.next.title}»</>}
+                description={<>Старт {formatDayMonth(closing.next.startsAt)}.</>}
+              />
             )}
             {closing.draftPost && (
               <>
-                <Check>
-                  <input
-                    type="checkbox"
-                    checked={publish}
-                    onChange={(event) => setPublish(event.target.checked)}
-                  />
-                  <span>
-                    Опубликовать пост в чате потока
-                    <small>Бот отправит его сразу после закрытия.</small>
-                  </span>
-                </Check>
+                <Checkbox
+                  boxed
+                  checked={publish}
+                  onChange={setPublish}
+                  label={<>Опубликовать пост в чате потока</>}
+                  description={<>Бот отправит его сразу после закрытия.</>}
+                />
                 {publish && (
                   <>
-                    <Check>
-                      <input
-                        type="checkbox"
-                        checked={pin}
-                        onChange={(event) => setPin(event.target.checked)}
-                      />
-                      <span>Закрепить пост</span>
-                    </Check>
+                    <Checkbox
+                      boxed
+                      checked={pin}
+                      onChange={setPin}
+                      label="Закрепить пост"
+                    />
                     <Muted>
-                      Пост на английском — чаты международные. Цены и даты уже
-                      подставлены, ссылки на оплату — кнопками под постом.
+                      Пост на английском, потому что чаты международные. Цены и даты уже
+                      подставлены, ссылки на оплату будут кнопками под постом.
                     </Muted>
                     {isEditingPost ? (
                       <>
@@ -934,8 +914,8 @@ export const CohortsPanel = ({
                           onChange={(event) => setPostText(event.target.value)}
                         />
                         <Muted>
-                          *Звёздочки* — жирный, ~тильды~ — зачёркнутый, строки с «&gt; » в
-                          начале — цитата.
+                          *Звёздочки* делают текст жирным, ~тильды~ зачёркивают, строка с
+                          «&gt; » в начале становится цитатой.
                         </Muted>
                       </>
                     ) : (
@@ -990,16 +970,21 @@ export const CohortsPanel = ({
           onClose={() => setNextForm(null)}
           title="Завести следующий поток"
           footer={
-            <AdminButton
-              variant="primary"
-              loading={isCreatingNext}
-              disabled={
-                !nextForm.title.trim() || !nextForm.mainChatId || !nextForm.startsAt
-              }
-              onClick={() => void submitNextCohort()}
-            >
-              Завести поток
-            </AdminButton>
+            <Row $gap={10}>
+              <AdminButton
+                variant="primary"
+                loading={isCreatingNext}
+                disabled={
+                  !nextForm.title.trim() || !nextForm.mainChatId || !nextForm.startsAt
+                }
+                onClick={() => void submitNextCohort()}
+              >
+                Завести поток
+              </AdminButton>
+              {nextMissing.length > 0 && (
+                <Muted>Чтобы завести поток, укажи {nextMissing.join(", ")}.</Muted>
+              )}
+            </Row>
           }
         >
           <NextCohortForm

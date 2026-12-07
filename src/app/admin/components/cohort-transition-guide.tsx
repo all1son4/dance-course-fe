@@ -83,13 +83,20 @@ const Toggle = styled.button`
   padding: 0;
   border: 0;
   background: none;
-  color: var(--a-accent);
+  color: var(--a-ink);
   font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
   cursor: pointer;
 
   svg {
     width: 14px;
     height: 14px;
+    transition: transform var(--a-motion-fast) var(--a-ease);
+  }
+
+  &[aria-expanded="true"] svg {
+    transform: rotate(180deg);
   }
 `;
 
@@ -105,7 +112,7 @@ const Step = ({
   title: string;
 }) => (
   <StepRoot $done={done}>
-    <Marker $done={done} aria-label={done ? "Сделано" : `Шаг ${index}`}>
+    <Marker $done={done} role="img" aria-label={done ? "Сделано" : `Шаг ${index}`}>
       {done ? <Check aria-hidden /> : index}
     </Marker>
     <StepBody>
@@ -234,7 +241,7 @@ export const CohortTransitionGuide = ({
           </p>
           {!linksReady && (
             <Warning>
-              Сначала создай обе ссылки продления — иначе пост уйдёт без Plus и Standard.
+              Сначала создай обе ссылки продления, иначе пост уйдёт без Plus и Standard.
             </Warning>
           )}
           <Actions>
@@ -285,7 +292,7 @@ export const CohortTransitionBanner = ({
             Переход «{running.title}» → «{running.next.title}»
           </b>
           <Muted>
-            Старт {formatDayMonth(running.next.startsAt)} · готово {done} из 5 шагов
+            Старт {formatDayMonth(running.next.startsAt)}, готово {done} из 5 шагов
           </Muted>
         </div>
         <AdminButton
@@ -372,7 +379,7 @@ export const NextCohortForm = ({
     <Muted>
       Это только запись потока: продажи откроются, когда закроешь «{latest.title}».
       Сначала создай чат потока в Telegram, добавь бота администратором и отправь в чате
-      /register_chat — тогда он появится в списке.
+      /register_chat, тогда он появится в списке.
     </Muted>
     <Field label="Название" htmlFor="next-cohort-title">
       <Input

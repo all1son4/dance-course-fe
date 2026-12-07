@@ -9,6 +9,7 @@ import {
 } from "react";
 import styled, { css, keyframes } from "styled-components";
 
+import { hitArea } from "@/styles/mixins/hitArea";
 import { gridRowReveal } from "@/styles/mixins/motion";
 
 import { type AdminTone, toneColors } from "../styles/tokens.styles";
@@ -23,6 +24,15 @@ export const focusVisible = css`
   }
 `;
 
+/** The small grey caps caption over a block: «КОМУ», «ДОСТУПЫ», journal areas. */
+export const capsLabel = css`
+  color: var(--a-ink-3);
+  font-size: var(--a-text-xs);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+`;
+
 /* ---------- Button ---------- */
 
 type ButtonVariant = "primary" | "secondary" | "ghost" | "danger";
@@ -30,7 +40,7 @@ type ButtonVariant = "primary" | "secondary" | "ghost" | "danger";
 const variantStyles: Record<ButtonVariant, ReturnType<typeof css>> = {
   danger: css`
     background: var(--a-danger);
-    color: #fff;
+    color: var(--a-on-accent);
     border-color: transparent;
     &:hover:not(:disabled) {
       filter: brightness(0.92);
@@ -47,7 +57,7 @@ const variantStyles: Record<ButtonVariant, ReturnType<typeof css>> = {
   `,
   primary: css`
     background: var(--a-accent);
-    color: #fff;
+    color: var(--a-on-accent);
     border-color: transparent;
     &:hover:not(:disabled) {
       background: var(--a-accent-hover);
@@ -77,7 +87,7 @@ const StyledButton = styled.button<{
   min-height: ${({ $size }) => ($size === "sm" ? "32px" : "40px")};
   padding: ${({ $size }) => ($size === "sm" ? "0 14px" : "0 18px")};
   border: 1px solid transparent;
-  border-radius: 999px;
+  border-radius: var(--a-radius-pill);
   font: inherit;
   font-size: ${({ $size }) => ($size === "sm" ? "var(--a-text-sm)" : "var(--a-text)")};
   font-weight: 600;
@@ -85,9 +95,9 @@ const StyledButton = styled.button<{
   white-space: nowrap;
   cursor: pointer;
   transition:
-    background-color 140ms ease,
-    color 140ms ease,
-    filter 140ms ease;
+    background-color var(--a-motion-fast) var(--a-ease),
+    color var(--a-motion-fast) var(--a-ease),
+    filter var(--a-motion-fast) var(--a-ease);
   ${({ $variant }) => variantStyles[$variant]}
   ${focusVisible}
 
@@ -106,8 +116,9 @@ const StyledButton = styled.button<{
     animation: ${spin} 900ms linear infinite;
   }
 
+  /* Phones: every button is a 44px target, the small ones included. */
   @media (max-width: 640px) {
-    min-height: ${({ $size }) => ($size === "sm" ? "36px" : "44px")};
+    min-height: 44px;
   }
 `;
 
@@ -145,6 +156,24 @@ export const AdminButton = ({
   </StyledButton>
 );
 
+/**
+ * A state action in its tone (owner rule): open = green, close = amber with a
+ * lock, a new round = blue, «Ответы» = soft wine. Never the wine primary.
+ */
+type ButtonTone = Extract<AdminTone, "accent" | "info" | "success" | "warning">;
+
+export const ToneButton = styled(AdminButton)<{ $tone: ButtonTone }>`
+  ${({ $tone }) => css`
+    background: ${toneColors[$tone].background};
+    border-color: color-mix(in srgb, ${toneColors[$tone].color} 24%, transparent);
+    color: ${toneColors[$tone].color};
+
+    &:hover:not(:disabled) {
+      background: color-mix(in srgb, ${toneColors[$tone].color} 12%, white);
+    }
+  `}
+`;
+
 export const IconButton = styled.button`
   display: inline-grid;
   place-items: center;
@@ -153,11 +182,11 @@ export const IconButton = styled.button`
   flex-shrink: 0;
   padding: 0;
   border: 1px solid transparent;
-  border-radius: 999px;
+  border-radius: var(--a-radius-pill);
   background: transparent;
   color: var(--a-ink-2);
   cursor: pointer;
-  transition: background-color 140ms ease;
+  transition: background-color var(--a-motion-fast) var(--a-ease);
   ${focusVisible}
 
   &:hover:not(:disabled) {
@@ -180,8 +209,8 @@ export const IconButton = styled.button`
   }
 
   @media (max-width: 640px) {
-    width: 42px;
-    height: 42px;
+    width: 44px;
+    height: 44px;
   }
 `;
 
@@ -193,7 +222,7 @@ export const Badge = styled.span<{ $tone?: AdminTone }>`
   gap: 5px;
   min-height: 22px;
   padding: 0 8px;
-  border-radius: 999px;
+  border-radius: var(--a-radius-pill);
   font-size: var(--a-text-xs);
   font-weight: 600;
   line-height: 1;
@@ -334,7 +363,7 @@ const DisclosureButton = styled.button<{ $open: boolean }>`
   font: inherit;
   text-align: left;
   cursor: pointer;
-  transition: background-color 140ms ease;
+  transition: background-color var(--a-motion-fast) var(--a-ease);
   ${focusVisible}
 
   &:hover {
@@ -544,7 +573,7 @@ export const PageHeader = ({
 
 /* ---------- Stat tile ---------- */
 
-const TileRoot = styled.div<{ $interactive: boolean }>`
+const TileRoot = styled.div<{ $interactive: boolean; $selected: boolean }>`
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -561,13 +590,30 @@ const TileRoot = styled.div<{ $interactive: boolean }>`
   }
   font: inherit;
   color: inherit;
+  /* A tile that leads somewhere wears a field-strength edge at rest, so it reads
+     as pressable on a phone too, where there is no hover. */
   ${({ $interactive }) =>
     $interactive &&
     css`
+      border-color: var(--a-border-control);
       cursor: pointer;
-      transition: border-color 140ms ease;
+      transition:
+        border-color var(--a-motion-fast) var(--a-ease),
+        box-shadow var(--a-motion-fast) var(--a-ease);
       &:hover {
-        border-color: var(--a-border-strong);
+        border-color: var(--a-ink-3);
+      }
+    `}
+  /* The filter it set is on: an ink edge, doubled inside. */
+  ${({ $selected }) =>
+    $selected &&
+    css`
+      &,
+      &:hover {
+        border-color: var(--a-ink);
+        box-shadow:
+          inset 0 0 0 1px var(--a-ink),
+          var(--a-shadow);
       }
     `}
   ${focusVisible}
@@ -615,6 +661,7 @@ export const StatTile = ({
   icon,
   label,
   onClick,
+  selected,
   value,
 }: {
   hint?: ReactNode;
@@ -622,13 +669,17 @@ export const StatTile = ({
   icon?: ReactNode;
   label: ReactNode;
   onClick?: () => void;
+  /** For a tile that sets a filter: whether that filter is on (aria-pressed). */
+  selected?: boolean;
   value: ReactNode;
 }) => (
   <TileRoot
     $interactive={Boolean(onClick)}
+    $selected={Boolean(selected)}
     as={onClick ? "button" : "div"}
     onClick={onClick}
     type={onClick ? "button" : undefined}
+    aria-pressed={onClick && selected !== undefined ? selected : undefined}
   >
     <TileLabel>
       {icon}
@@ -766,7 +817,7 @@ const TabsRoot = styled.div`
   max-width: 100%;
   gap: 2px;
   padding: 3px;
-  border-radius: 999px;
+  border-radius: var(--a-radius-pill);
   background: var(--a-surface-hover);
 
   /* Phones: an even grid instead of a strip that would scroll out of view. */
@@ -795,7 +846,7 @@ const Tab = styled.button<{ $active: boolean }>`
   min-height: 32px;
   padding: 0 12px;
   border: 0;
-  border-radius: 999px;
+  border-radius: var(--a-radius-pill);
   font: inherit;
   font-size: var(--a-text-sm);
   font-weight: 600;
@@ -811,15 +862,21 @@ const Tab = styled.button<{ $active: boolean }>`
   }
 `;
 
+/** The id of a tab, for the panel's aria-labelledby when the tabs get a panelId. */
+export const segmentedTabId = (panelId: string, id: string) => `${panelId}-tab-${id}`;
+
 export const SegmentedTabs = <T extends string>({
   items,
   label,
   onChange,
+  panelId,
   value,
 }: {
   items: { id: T; label: ReactNode; count?: number }[];
   label: string;
   onChange: (value: T) => void;
+  /** The tabpanel these tabs switch; it labels itself with segmentedTabId. */
+  panelId?: string;
   value: T;
 }) => {
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
@@ -841,8 +898,9 @@ export const SegmentedTabs = <T extends string>({
           ref={(element) => {
             refs.current[index] = element;
           }}
-          id={`${baseId}-${item.id}`}
+          id={panelId ? segmentedTabId(panelId, item.id) : `${baseId}-${item.id}`}
           role="tab"
+          aria-controls={panelId}
           type="button"
           aria-selected={item.id === value}
           tabIndex={item.id === value ? 0 : -1}
@@ -889,11 +947,14 @@ export const Meta = styled.p`
 
 /** A link-looking button that sits inside a sentence, on its baseline. */
 export const TextButton = styled.button`
+  position: relative;
+  /* A word in a sentence; taps land on a 44px halo. */
+  ${hitArea()}
   display: inline;
   padding: 0;
   border: 0;
   background: none;
-  color: var(--a-accent);
+  color: var(--a-ink);
   font: inherit;
   font-weight: 600;
   text-decoration: underline;
@@ -902,8 +963,21 @@ export const TextButton = styled.button`
   ${focusVisible}
 
   &:hover {
-    color: var(--a-accent-hover);
+    color: var(--a-ink-2);
   }
+`;
+
+/**
+ * What is wrong with a value, right under its field (owner rule: toasts are for
+ * results of actions; what a field needs stays at the field).
+ */
+export const FieldError = styled.p`
+  margin: 0;
+  max-width: 560px;
+  color: var(--a-danger);
+  font-size: var(--a-text-xs);
+  font-weight: 600;
+  line-height: 1.45;
 `;
 
 /** Small grey help text under a control. */

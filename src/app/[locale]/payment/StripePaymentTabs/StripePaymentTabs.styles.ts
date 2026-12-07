@@ -1,6 +1,7 @@
 import styled, { css, keyframes } from "styled-components";
 
 import { glass } from "@/styles/mixins/glass";
+import { hitArea } from "@/styles/mixins/hitArea";
 
 export const Card = styled.div`
   display: flex;
@@ -78,9 +79,9 @@ export const PaymentElementShell = styled.div`
 export const StatusText = styled.p`
   margin: 0;
   color: var(--ink-muted);
-  font-weight: var(--weight-text);
+  font-weight: 400;
   font-style: normal;
-  font-size: 14px;
+  font-size: var(--text-meta);
   line-height: 1.4;
   letter-spacing: 0;
   max-width: 580px;
@@ -137,9 +138,12 @@ export const DeclineNotice = styled.div`
 
 /* Back up to the payment methods: on a phone they are a screen above the button. */
 export const DeclineAction = styled.button`
+  position: relative;
   display: inline-flex;
   align-items: center;
   min-height: 40px;
+  /* Taps land on a 44px halo without moving the panel. */
+  ${hitArea()}
   margin: 2px 0 0;
   padding: 0;
   border: 0;

@@ -177,8 +177,22 @@ export type SignupFormSettingsInput = SignupFormTexts & {
   asksCountry: boolean;
   asksTelegram: boolean;
   binding: SignupBindingInput;
+  /** The round as the editor loaded it: a save from a stale tab is refused. */
+  expectedRound?: SignupRoundSettings & { id: string };
   round: SignupRoundSettings;
   slug: string;
+};
+
+const parseExpectedRound = (
+  value: unknown,
+): AdminInputResult<(SignupRoundSettings & { id: string }) | undefined> => {
+  if (value === undefined || value === null) return ok(undefined);
+  if (typeof value !== "object" || !isUuid((value as { id?: unknown }).id)) {
+    return fail("invalid_request_body");
+  }
+  const round = parseRound(value);
+  if (!round.ok) return fail("invalid_request_body");
+  return ok({ ...round.value, id: (value as { id: string }).id });
 };
 
 export const parseSignupFormSettings = (
@@ -194,6 +208,8 @@ export const parseSignupFormSettings = (
   if (!binding.ok) return fail(binding.error);
   const round = parseRound(body.round);
   if (!round.ok) return fail(round.error);
+  const expectedRound = parseExpectedRound(body.expectedRound);
+  if (!expectedRound.ok) return fail(expectedRound.error);
   if (typeof body.asksTelegram !== "boolean" || typeof body.asksCountry !== "boolean") {
     return fail("invalid_request_body");
   }
@@ -202,6 +218,7 @@ export const parseSignupFormSettings = (
     asksCountry: body.asksCountry,
     asksTelegram: body.asksTelegram,
     binding: binding.value,
+    ...(expectedRound.value ? { expectedRound: expectedRound.value } : {}),
     round: round.value,
     slug: slug.value,
   });

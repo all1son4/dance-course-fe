@@ -1,5 +1,5 @@
 import { Plus, X } from "lucide-react";
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 
 import { useSignupApi } from "../hooks/use-signup-api";
 import {
@@ -93,6 +93,18 @@ const kindOf = (draft: Draft) =>
       ? "multi_choice"
       : "single_choice";
 
+/** What a save would send, so «changed» ignores the editor's own option keys. */
+const meaningOf = (draft: Draft) =>
+  JSON.stringify({
+    isRequired: draft.isRequired,
+    kind: kindOf(draft),
+    label: draft.label,
+    options:
+      draft.answer === "choice"
+        ? draft.options.map((option) => [option.code ?? null, option.labels])
+        : null,
+  });
+
 export const SignupQuestionDialog = ({
   formId,
   onClose,
@@ -123,6 +135,9 @@ export const SignupQuestionDialog = ({
     setLang("en");
     setError("");
   }, [open, question]);
+
+  const baseline = useMemo(() => meaningOf(draftOf(question)), [question]);
+  const dirty = meaningOf(draft) !== baseline;
 
   const update = (patch: Partial<Draft>) =>
     setDraft((current) => ({ ...current, ...patch }));
@@ -195,6 +210,8 @@ export const SignupQuestionDialog = ({
   return (
     <>
       <SheetDialog
+        busy={busy}
+        dirty={dirty}
         open={open}
         onClose={onClose}
         title={question ? "Вопрос" : "Новый вопрос"}
@@ -217,7 +234,7 @@ export const SignupQuestionDialog = ({
             hint={
               lang === "en"
                 ? undefined
-                : "Пусто — на этом языке покажется английский текст."
+                : "Если оставить пустым, на этом языке покажется английский текст."
             }
           >
             <Input
@@ -257,8 +274,8 @@ export const SignupQuestionDialog = ({
                 name={`${ids}-size`}
                 onChange={(size) => update({ size })}
                 options={[
-                  { label: "Немного — одна строка", value: "short" },
-                  { label: "Много — большое поле", value: "long" },
+                  { label: "Одна строка", value: "short" },
+                  { label: "Большое поле", value: "long" },
                 ]}
                 value={draft.size}
               />
@@ -279,7 +296,7 @@ export const SignupQuestionDialog = ({
               </Field>
               <Field
                 label="Варианты"
-                hint="Переводы вариантов — во вкладках RU и PL. В ответах варианты видны по-русски, даже если человек выбирал по-польски."
+                hint="Переводы вариантов во вкладках «Русский» и «Polski». В ответах варианты видны по-русски, даже если человек выбирал по-польски."
               >
                 <OptionRows>
                   {draft.options.map((option, index) => (

@@ -130,7 +130,6 @@ export const AttentionList = ({
               {item.fix ? (
                 <AdminButton
                   size="sm"
-                  variant="primary"
                   loading={fixingId === item.id}
                   onClick={() => void runFix(item)}
                 >

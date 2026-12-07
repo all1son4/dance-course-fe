@@ -28,7 +28,7 @@ type UseOnlineGroupAdminOptions = {
 const RENEWAL_ERROR_MESSAGES: Record<string, string> = {
   network_error: "Нет связи с сайтом. Проверь интернет и попробуй ещё раз.",
   renewal_campaign_sources_changed:
-    "Ссылка на этот тариф уже есть — для других чатов. Скопируй её из списка ниже. Если чаты правда нужно поменять, нажми «Заменить ссылку новой».",
+    "Ссылка на этот тариф уже есть, но для других чатов. Скопируй её из списка ниже. Если чаты правда нужно поменять, нажми «Заменить ссылку новой».",
   renewal_offer_not_seeded: "Тариф продления не найден. Напиши разработчику.",
   same_source_and_target_chat:
     "Чат, в который ведёт ссылка, не может быть среди источников: сними его галочку.",
@@ -41,9 +41,9 @@ const SETTINGS_ERROR_MESSAGES: Record<string, string> = {
   invalid_start_date: "Укажи дату и время старта.",
   missing_chat_selection: "Выбери чат потока.",
   network_error: "Нет связи с сайтом. Проверь интернет и попробуй ещё раз.",
-  online_group_cohort_closed: "Этот поток уже закрыт — его дату менять нельзя.",
+  online_group_cohort_closed: "Этот поток уже закрыт, его дату менять нельзя.",
   online_group_cohort_main_chat_fixed:
-    "Чат потока меняется сам, когда закрываешь поток в «Потоках». Ссылки продления на следующий поток — там же, в «Настроить переход».",
+    "Чат потока меняется сам, когда закрываешь поток в «Потоках». Ссылки продления на следующий поток создаются там же, в «Настроить переход».",
   online_group_cohort_start_has_continuations:
     "С этой даты уже начинаются оплаченные периоды библиотеки. Перенести дату может только разработчик.",
   same_main_and_inspiration_chat: "Чат потока и группа библиотеки должны отличаться.",
@@ -53,7 +53,7 @@ const SETTINGS_ERROR_MESSAGES: Record<string, string> = {
 
 const RENEWAL_TOGGLE_ERROR_MESSAGES: Record<string, string> = {
   network_error: "Нет связи с сайтом. Проверь интернет и попробуй ещё раз.",
-  renewal_campaign_inactive: "Эта ссылка ведёт в прошлый поток — включить её нельзя.",
+  renewal_campaign_inactive: "Эта ссылка ведёт в прошлый поток, включить её нельзя.",
   renewal_campaign_not_found: "Ссылка продления не найдена.",
 };
 
@@ -291,7 +291,7 @@ export const useOnlineGroupAdmin = ({
         setGeneratedRenewalLink(campaign.checkoutUrl);
         setRenewalStatus({
           text: reused
-            ? "Такая ссылка уже есть — можно копировать."
+            ? "Такая ссылка уже есть, её можно копировать."
             : "Ссылка продления готова.",
           tone: "success",
         });

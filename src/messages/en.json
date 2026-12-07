@@ -81,7 +81,7 @@
   },
   "Header": {
     "aria": {
-      "home": "Anna Strok — Home"
+      "home": "Anna Strok, home"
     },
     "menu": {
       "offline": "Offline",
@@ -577,7 +577,7 @@
         },
         "library": {
           "title": "Plus",
-          "description": "Online Group and the Inspiration HUB library with lessons from previous cycles — access right after payment."
+          "description": "Online Group and the Inspiration HUB library with lessons from previous cycles. Access right after payment."
         }
       },
       "programButton": "What to expect"
@@ -594,7 +594,7 @@
         "features": {
           "1": "5 new lessons",
           "2": "Homework with feedback",
-          "3": "Cycle duration — {weeks, plural, one {# week} other {# weeks}}",
+          "3": "The cycle lasts {weeks, plural, one {# week} other {# weeks}}",
           "4": "Access to the private Telegram chat",
           "5": "Communication and support within the group",
           "6": "Extra materials for inspiration"
@@ -606,10 +606,10 @@
         "features": {
           "1": "5 new lessons",
           "2": "Homework with feedback",
-          "3": "Cycle duration — {weeks, plural, one {# week} other {# weeks}}",
+          "3": "The cycle lasts {weeks, plural, one {# week} other {# weeks}}",
           "4": "Access to the private Telegram chat",
           "5": "Communication and support within the group",
-          "6": "Inspiration HUB — right after payment and for the whole cycle",
+          "6": "Inspiration HUB right after payment and for the whole cycle",
           "7": "Lessons from all previous cycles",
           "8": "Additional exercises",
           "9": "Playlists, moodboards and inspiration videos",
@@ -831,16 +831,16 @@
       },
       "status": {
         "loading": "Preparing check…",
-        "ready": "Tap the blue icon in the field — once Telegram is checked, the email and the rest of the form open.",
+        "ready": "Tap the blue icon in the field. Once Telegram is checked, the email and the rest of the form open.",
         "openingTelegram": "Confirm the login in Telegram. After confirmation, we will try to return you to checkout automatically.",
         "checkingMembership": "Checking chat…",
         "verified": "Done.",
         "verifiedAs": "Done: {username}",
-        "verifiedAsWithProfile": "Done: {username}. Your details are filled in — please review them.",
+        "verifiedAsWithProfile": "Done: {username}. Your details are filled in, please review them.",
         "notMember": "We couldn't find this account in the Online Group chat. Check the username or message support.",
         "usernameMismatch": "The username does not match the confirmed Telegram account. Enter the same one or confirm again.",
         "loadFailed": "We could not start the check. Refresh the page and try again.",
-        "failed": "Could not confirm Telegram. Please try again — or open this page in Chrome or Safari.",
+        "failed": "Could not confirm Telegram. Please try again or open this page in Chrome or Safari.",
         "noTelegramWindow": "If the Telegram window did not open or did not bring you back here, open this page in Chrome or Safari and tap the blue icon again.",
         "telegramClosed": "The Telegram window closed before the confirmation. Tap the blue icon again."
       },
@@ -918,9 +918,9 @@
       "catalogButton": "Browse courses"
     },
     "successVerification": {
-      "preparing": "Almost there — confirming your payment and preparing your access. This can take a few more seconds…"
+      "preparing": "Almost there: confirming your payment and preparing your access. This can take a few more seconds…"
     },
-    "paymentLockedHint": "Fill in the details and accept the agreements — the payment form will open here.",
+    "paymentLockedHint": "Fill in the details and accept the agreements, and the payment form will open here.",
     "offerUnavailable": {
       "title": "This plan is unavailable.",
       "selectButton": "Choose a plan"
@@ -943,7 +943,7 @@
     },
     "progress": {
       "step": "Step {current} of {total}",
-      "ready": "All set — just pay",
+      "ready": "All set, just pay",
       "duration": "about a minute"
     },
     "paymentLocked": {
@@ -955,7 +955,7 @@
     "title": "Payment successful",
     "verification": {
       "checking": "Checking your payment status…",
-      "pending": "Your payment is still processing — please do not pay again. As soon as it is confirmed, your access links will appear here and will also be sent to your email.",
+      "pending": "Your payment is still processing, so please do not pay again. As soon as it is confirmed, your access links will appear here and will also be sent to your email.",
       "refreshButton": "Check again",
       "unavailable": "We couldn't confirm the payment status. Refresh this page or contact support, and do not pay again."
     },
@@ -1039,8 +1039,8 @@
     "status": {
       "preparing": "Preparing secure payment with Stripe…",
       "preparingSlow": "Preparation is taking longer than usual. Please wait a bit or refresh the page.",
-      "verifying": "We're verifying your payment — please don't pay again. This usually takes a few seconds.",
-      "verificationUnresolved": "We couldn't confirm your payment yet — please don't pay again. Once it's confirmed, your access links will be sent to your email. If nothing arrives, <link>contact support</link>."
+      "verifying": "We're verifying your payment, so please don't pay again. This usually takes a few seconds.",
+      "verificationUnresolved": "We couldn't confirm your payment yet, so please don't pay again. Once it's confirmed, your access links will be sent to your email. If nothing arrives, <link>contact support</link>."
     },
     "placeholder": {
       "missingPublishableKey": "Payment is temporarily unavailable."
@@ -1060,7 +1060,7 @@
       "renewalCampaignInactive": "This purchase is currently unavailable.",
       "renewalPaymentContextMismatch": "This renewal link is unavailable.",
       "confirmPaymentFailed": "Failed to complete the payment. Please try again.",
-      "paymentFormBlocked": "We could not load the payment form — an extension or your network may be blocking it. Turn the blocker off or open the page in another browser.",
+      "paymentFormBlocked": "We could not load the payment form: an extension or your network may be blocking it. Turn the blocker off or open the page in another browser.",
       "rateLimited": "Too many attempts. Wait a minute and try again."
     },
     "decline": {
@@ -1074,9 +1074,9 @@
       },
       "authentication": {
         "title": "Your bank didn’t confirm the payment",
-        "text": "The confirmation in your banking app didn’t go through or the window was closed. Nothing was charged — try again or choose another method above."
+        "text": "The confirmation in your banking app didn’t go through or the window was closed. Nothing was charged. Try again or choose another method above."
       },
-      "hintEps": "For cards from Austrian banks, EPS is the quickest — you pay straight from your bank.",
+      "hintEps": "For cards from Austrian banks, EPS is the quickest: you pay straight from your bank.",
       "hintBlik": "The quickest is BLIK: a code from your banking app.",
       "otherMethod": "Choose another method"
     }
@@ -1346,7 +1346,7 @@
         "text": "<p>Atmosphere, character, colour, style — everything that helps you feel the choreography before the very first step:</p><list><item>the colour palette;</item><item>clothes and shoes;</item><item>hair and make-up;</item><item>light and location.</item></list>"
       },
       "access": {
-        "title": "Access to the materials — forever",
+        "title": "Access to the materials forever",
         "text": "A comfortable format: you have time to go through everything, repeat it and make it yours at your own pace."
       },
       "telegram": {
@@ -1443,7 +1443,7 @@
       "since": "Running since {date}"
     },
     "invite": {
-      "sent": "Done — an email with a new link is on its way. If it isn't there, check your spam folder.",
+      "sent": "Done, an email with a new link is on its way. If it isn't there, check your spam folder.",
       "limited": "The email has already been sent; you can ask for another one a little later.",
       "failed": "Couldn't send it.",
       "support": "Contact support"
@@ -1455,7 +1455,7 @@
       "google": "Google",
       "copied": "Copied",
       "save": "Save your personal link",
-      "saved": "Copied — this link is just for you",
+      "saved": "Copied. This link is just for you",
       "private": "The link leads to this page and opens only your purchases. Don't pass it on.",
       "appleLabel": "Subscribe in Apple Calendar",
       "googleLabel": "Subscribe in Google Calendar",
@@ -1464,12 +1464,12 @@
       "copiedHint": "The calendar address is copied. In your calendar choose “Add calendar” → “From URL” (or “Subscribe”) and paste it."
     },
     "empty": {
-      "text": "You have no active access right now. Have a look at the programmes — everything you can start today is there.",
+      "text": "You have no active access right now. Have a look at the programmes: everything you can start today is there.",
       "button": "See the programmes"
     },
     "next": {
       "eyebrow": "Next",
-      "title": "New cycle · starts {date}",
+      "title": "New cycle starts {date}",
       "titleStarted": "A new cycle has been running since {date}",
       "renewal": "For members of the previous cycle: a renewal at a special price, with no break between cycles.",
       "join": "Online Group: {weeks, plural, one {# week} other {# weeks}} in Telegram.",
@@ -1509,6 +1509,8 @@
       "submit": "Send the link",
       "sent": "If this address has purchases, we have sent the link to it. Check your spam folder too.",
       "invalid": "Check the email",
+      "otherEmail": "Use a different email",
+      "rateLimited": "Too many requests in a row. Wait about ten minutes and try again.",
       "error": "Could not send. Please try again a little later."
     },
     "cards": {
@@ -1525,9 +1527,9 @@
         "linkOnStart": "The link to join will arrive by email on the start day",
         "afterCohort": "8 weeks paid, starting when the current cycle ends",
         "ended": "Access ended on {date}",
-        "notJoinedExpired": "Your time is running — we'll send a new link to the email you bought with",
+        "notJoinedExpired": "Your time is running. We'll send a new link to the email you bought with",
         "notJoinedInvited": "Your time is already running. The link to join is in your invitation email",
-        "notJoinedExpiredInvited": "Your time is running — we'll send a new link to the email your invitation came to",
+        "notJoinedExpiredInvited": "Your time is running. We'll send a new link to the email your invitation came to",
         "renewalWaiting": "Your renewal is ready"
       },
       "plusHub": {
@@ -1535,7 +1537,7 @@
         "duringCohort": "Access lasts for the cycle and 7 more days after it",
         "closed": "The cycle has ended. Your Plus Hub stays open until {date}",
         "keep": "Renew Plus or just the Hub to keep your access",
-        "until": "Included in your Plus — until {date}",
+        "until": "Included in your Plus until {date}",
         "duringCohortUntil": "Lasts until the cycle ends (planned for {date}) and 7 more days after it"
       },
       "group": {
@@ -1570,10 +1572,10 @@
       },
       "linkExpired": "We'll send a new one to the email you bought with",
       "count": "{count, plural, one {# purchase} other {# purchases}}",
-      "cycleWeek": "Week {current} of {total} · by the cycle calendar",
+      "cycleWeek": "Week {current} of {total} in the cycle calendar",
       "detail": {
         "hubUntil": "Access until {date}",
-        "plusHubAfterCohort": "The cycle has ended — the Hub from Plus is still open",
+        "plusHubAfterCohort": "The cycle has ended, but the Hub from Plus is still open",
         "cohortClosed": "The cycle has ended",
         "startsOnJoin": "The time starts on the day you join the channel"
       },
@@ -1610,7 +1612,7 @@
       "checking": "Checking the account…",
       "noWindow": "If the Telegram window didn't open or didn't bring you back here, open this page in Chrome or Safari and press the button again.",
       "closed": "The Telegram window closed before confirming. Press the button again.",
-      "nonceRefreshed": "The page has refreshed — press the button again.",
+      "nonceRefreshed": "The page has refreshed. Press the button again.",
       "network": "Couldn't reach the site. Check your connection and press the button again.",
       "failed": "Couldn't confirm Telegram. Try again or message us."
     },
@@ -1622,18 +1624,18 @@
       "mainButton": "Join the cohort chat",
       "hubButton": "Open Inspiration Hub",
       "linkNote": "The link is personal: it works once.",
-      "member": "You're already in this chat — nothing to do.",
-      "extended": "You're already in the Hub — access extended until {date}.",
-      "extendedPlain": "You're already in the Hub — access extended.",
-      "scheduled": "Opens on {date} — the link comes that day.",
-      "scheduledPlain": "Opens right after your current access — the link comes that day.",
-      "unavailable": "Couldn't create the link just now. Press “Try again” — if it still doesn't work, message us.",
+      "member": "You're already in this chat, nothing to do.",
+      "extended": "You're already in the Hub, access extended until {date}.",
+      "extendedPlain": "You're already in the Hub, access extended.",
+      "scheduled": "Opens on {date}, and the link comes that day.",
+      "scheduledPlain": "Opens right after your current access, and the link comes that day.",
+      "unavailable": "Couldn't create the link just now. Press “Try again”. If it still doesn't work, message us.",
       "emailed": "We've also sent the links to your email.",
       "myAccess": "My access",
-      "expired": "The link has expired. We'll give you a new one — here and by email.",
+      "expired": "The link has expired. We'll give you a new one here and by email.",
       "retry": "Try again",
       "newLink": "Get a new link",
-      "limited": "New links have already been sent — check your email. You can ask again a little later.",
+      "limited": "New links have already been sent, check your email. You can ask again a little later.",
       "retryFailed": "It didn't work again. Message us and we'll help you get in."
     },
     "errors": {
@@ -1694,7 +1696,7 @@
       "choreoLabel": "Black Friday −33%",
       "hubLabel": "Black Friday ×2",
       "hubPlate": "<n>16</n> weeks for the price of 8",
-      "hubFactLabel": "Black Friday · access"
+      "hubFactLabel": "Black Friday access"
     },
     "hubPage": {
       "badge": "Black Friday",
@@ -1720,7 +1722,9 @@
       "closesAt": "Sign up by",
       "seats": "Places left",
       "seatsValue": "{left} of {total}",
-      "tariff": "Plan"
+      "tariff": "Plan",
+      "closesAtTime": "Warsaw time",
+      "closesAtDay": "until the end of the day"
     },
     "optional": "optional",
     "severalOptions": "you can choose several",
@@ -1766,13 +1770,17 @@
       "tooLong": "That answer is too long",
       "consent": "Please confirm you have read the policy",
       "network": "Couldn't send it. Check your connection and try again.",
-      "rateLimited": "Too many attempts. Wait a little and try again."
+      "rateLimited": "Too many attempts. Wait a little and try again.",
+      "server": "Couldn't save your answer: something went wrong on our side. Try again in a couple of minutes."
     },
     "submit": "Sign up",
     "sending": "Sending",
+    "noScript": "To send the form, turn on JavaScript in your browser.",
     "accepted": {
       "title": "Answer received",
-      "text": "Thank you, {name}! You're on the list for “{form}”. Anna will message you on Instagram, and your place is secured once you pay.",
+      "text": "Thank you, {name}! You're on the list for “{form}”. Anna will message you on Instagram ({instagram}), and your place is secured once you pay.",
+      "fixHandle": "Wrong username?",
+      "contact": "Message on Telegram",
       "back": "Back to the site"
     },
     "duplicate": {

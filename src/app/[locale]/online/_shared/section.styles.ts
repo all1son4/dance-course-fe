@@ -145,7 +145,7 @@ export const DescriptionParagraph = styled.p`
   line-height: 1.5;
   letter-spacing: 0;
   margin: 0;
-  color: rgba(12, 12, 12, 1);
+  color: var(--ink);
 `;
 
 export const InfoBoxGroup = styled.div`
