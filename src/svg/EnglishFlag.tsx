@@ -5,6 +5,8 @@ import { IIconProps } from "@/types/icons";
 export const EnglishFlag: FC<IIconProps> = ({ width = 18, height = 18 }) => {
   return (
     <svg
+      aria-hidden="true"
+      focusable="false"
       width={width}
       height={height}
       viewBox="0 0 18 18"

@@ -8,6 +8,7 @@ import {
   blackFridayPill,
   blackFridayStampIn,
 } from "@/styles/mixins/blackFriday";
+import { metaLabel } from "@/styles/mixins/metaLabel";
 
 import type { InteractiveCardOccasionTheme } from "./InteractiveCard.types";
 
@@ -96,11 +97,8 @@ export const OccasionPhotoBadge = styled.span`
 
 export const OccasionInlineLabel = styled.span`
   color: var(--card-occasion-accent);
-  font-size: 11px;
-  font-weight: 600;
+  ${metaLabel}
   line-height: 1.5;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
   white-space: nowrap;
 `;
 

@@ -12,7 +12,6 @@ import {
   invalidInputResponse,
   readAdminWrite,
   resultResponse,
-  signupPreviewPath,
   unauthorizedResponse,
 } from "./route-guard";
 
@@ -26,13 +25,7 @@ export async function GET(request: Request) {
       listSignupFormsForAdmin(),
       readSignupBindingOptions(),
     ]);
-    return jsonNoStore({
-      bindings,
-      forms: forms.map((form) => ({
-        ...form,
-        previewPath: signupPreviewPath(form.slug),
-      })),
-    });
+    return jsonNoStore({ bindings, forms });
   } catch (error) {
     return failureResponse("Failed to list sign-up forms", error);
   }

@@ -35,9 +35,12 @@ const warsawMonth = (now: Date) => {
 const monthLabel = (month: number, year: number, withYear: boolean) =>
   withYear ? `${MONTHS[month]} ${year}` : MONTHS[month];
 
-/** «Online Group 4.0» or «4.0» → 4. */
+/**
+ * «Online Group 4.0», «4.0» or «4» → 4. A year is not a cohort: a round named
+ * «Декабрь 2026» must not suggest «2027.0».
+ */
 const cohortNumber = (title: string | null | undefined) => {
-  const match = /(\d+)(?:\.\d+)?/u.exec(title ?? "");
+  const match = /(?:^|\s)(\d{1,3})(?:\.\d+)?(?=\s|$)/u.exec(title?.trim() ?? "");
   return match ? Number(match[1]) : null;
 };
 
@@ -69,17 +72,24 @@ export const suggestFirstRoundLabel = ({
   return monthLabel(month, year, kind === "other");
 };
 
-/** The round after `previousLabel`; falls back to the first-round rule. */
+/**
+ * The round after `previousLabel`; falls back to the first-round rule. An
+ * offline place names rounds by month alone, so a year later «Январь» is taken
+ * by its archived round: the suggestion then carries the year.
+ */
 export const suggestNextRoundLabel = ({
   kind,
   newestCohortTitle,
   now,
   previousLabel,
+  takenLabels = [],
 }: {
   kind: SignupRoundLabelKind;
   newestCohortTitle?: string | null;
   now: Date;
   previousLabel: string;
+  /** Every round name the form already has, archived ones included. */
+  takenLabels?: string[];
 }) => {
   if (kind === "online-group") {
     const previous = cohortNumber(previousLabel);
@@ -89,9 +99,18 @@ export const suggestNextRoundLabel = ({
     return `${Math.max(previous + 1, newest ?? 0)}.0`;
   }
   const parsed = parseMonthLabel(previousLabel);
-  if (!parsed) return suggestFirstRoundLabel({ kind, now });
+  const taken = new Set(takenLabels.map((label) => label.trim().toLowerCase()));
+  const free = (month: number, year: number) => {
+    const label = monthLabel(month, year, kind === "other");
+    return taken.has(label.toLowerCase()) ? monthLabel(month, year, true) : label;
+  };
+  if (!parsed) {
+    const { month, year } = warsawMonth(now);
+    return kind === "place" ? free(month, year) : suggestFirstRoundLabel({ kind, now });
+  }
   const current = warsawMonth(now);
+  // «Январь 2027» after «Декабрь 2026», or after «Декабрь» seen this December.
   const year = parsed.year ?? current.year;
   const next = parsed.month + 1;
-  return monthLabel(next % 12, year + Math.floor(next / 12), kind === "other");
+  return free(next % 12, year + Math.floor(next / 12));
 };

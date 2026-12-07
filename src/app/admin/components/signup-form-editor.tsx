@@ -9,21 +9,23 @@ import {
   Table2,
   X,
 } from "lucide-react";
-import { useCallback, useEffect, useId, useMemo, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 
 import { useSignupApi } from "../hooks/use-signup-api";
 import {
   formatDateTimeInput,
   formatDayMonthTime,
   parseWarsawDateTimeInput,
+  plural,
 } from "../lib/admin.utils";
 import {
-  answersCountText,
+  answersLeaveText,
   bindingFromValue,
   bindingValue,
   formTitle,
   isTakingAnswers,
   markTone,
+  openSignupPreview,
   PAID_TONE,
   PHASE_WORDS,
   phaseLabel,
@@ -50,6 +52,7 @@ import {
   InlineRow,
   QuestionList,
   SlugField,
+  StickySave,
   SwitchRow,
   ToneButton,
 } from "../styles/signup-forms.styles";
@@ -131,23 +134,19 @@ const TEXT_KEYS = {
   ru: { description: "descriptionRu", title: "titleRu" },
 } as const;
 
-const questionMeta = (question: SignupQuestion) => {
-  const parts =
-    question.kind === "single_choice" || question.kind === "multi_choice"
-      ? [
-          (question.options ?? [])
-            .map((option) => option.labels.ru || option.labels.en)
-            .join(" · "),
-        ]
-      : [question.kind === "long_text" ? "большое поле, до 1000 знаков" : "одна строка"];
-  parts.push(question.isRequired ? "обязательный" : "по желанию");
-  return parts.join(" · ");
-};
+/** What the person sees under a question: its options, or the size of its field. */
+const questionMeta = (question: SignupQuestion) =>
+  question.kind === "single_choice" || question.kind === "multi_choice"
+    ? `Варианты: ${(question.options ?? [])
+        .map((option) => option.labels.ru || option.labels.en)
+        .join(", ")}`
+    : question.kind === "long_text"
+      ? "Большое поле, до 1000 знаков"
+      : "Одна строка";
 
 type Loaded = {
   bindings: SignupBindingChoices;
   form: SignupFormFull;
-  previewPath: string;
 };
 
 export const SignupFormEditor = ({
@@ -195,22 +194,34 @@ export const SignupFormEditor = ({
   /**
    * Reads the form again. After a question or a mark, which save on their own,
    * the texts being edited stay as they are: only a save or a round action
-   * brings the draft back to what is stored.
+   * brings the draft back to what is stored. `sent` is the draft a save sent:
+   * whatever was typed while it was on its way stays (and shows as unsaved).
    */
+  const everLoaded = useRef(false);
   const load = useCallback(
-    async ({ keepDraft = false }: { keepDraft?: boolean } = {}) => {
+    async ({ keepDraft = false, sent }: { keepDraft?: boolean; sent?: Draft } = {}) => {
       const result = await call<Partial<Loaded>>(signupFormEndpoint(formId));
       if (result.unauthorized) return;
       if (!result.ok || !result.data.form || !result.data.bindings) {
-        setFailed(true);
+        // A refresh after an action that fails keeps the editor and the draft.
+        if (everLoaded.current) {
+          fail(result.ok ? "signup_forms_unavailable" : result.errorCode);
+        } else {
+          setFailed(true);
+        }
         return;
       }
       const loaded = result.data as Loaded;
+      everLoaded.current = true;
       setFailed(false);
       setData(loaded);
-      setDraft((current) => (keepDraft && current ? current : draftOf(loaded.form)));
+      setDraft((current) =>
+        current && (keepDraft || (sent && current !== sent))
+          ? current
+          : draftOf(loaded.form),
+      );
     },
-    [call, formId],
+    [call, fail, formId],
   );
 
   useEffect(() => {
@@ -245,8 +256,17 @@ export const SignupFormEditor = ({
           Формы записи
         </BackLink>
         <Callout tone="danger" title="Не удалось загрузить форму">
-          Проверь интернет и обнови страницу.
+          Сайт или интернет не ответил вовремя.
         </Callout>
+        <AdminButton
+          style={{ justifySelf: "start" }}
+          onClick={() => {
+            setFailed(false);
+            void load();
+          }}
+        >
+          Повторить
+        </AdminButton>
       </Stack>
     );
   }
@@ -276,6 +296,7 @@ export const SignupFormEditor = ({
       return "seat_limit_invalid";
     }
     setSaving(true);
+    const sent = draft;
     const result = await call(signupFormEndpoint(formId), {
       body: {
         asksCountry: draft.asksCountry,
@@ -284,6 +305,15 @@ export const SignupFormEditor = ({
         descriptionEn: draft.descriptionEn,
         descriptionPl: draft.descriptionPl,
         descriptionRu: draft.descriptionRu,
+        // The round as loaded: changed meanwhile in another tab, the save is refused.
+        expectedRound: round
+          ? {
+              closesAt: round.closesAt,
+              id: round.id,
+              label: round.label,
+              seatLimit: round.seatLimit,
+            }
+          : null,
         round: { closesAt, label: draft.label, seatLimit },
         slug: draft.slug,
         titleEn: draft.titleEn,
@@ -296,7 +326,7 @@ export const SignupFormEditor = ({
     if (result.unauthorized) return "unauthorized";
     if (!result.ok) return result.errorCode;
     done("Сохранено");
-    await load();
+    await load({ sent });
     return null;
   };
 
@@ -444,6 +474,7 @@ export const SignupFormEditor = ({
         <Stack $gap={16} data-area="main">
           <Panel
             title="Тексты"
+            description="Английский обязателен: он показывается вместо пустого перевода."
             actions={
               <SegmentedTabs
                 items={SIGNUP_LANG_TABS}
@@ -466,7 +497,7 @@ export const SignupFormEditor = ({
               <Field
                 htmlFor={`${ids}-description`}
                 label="Описание"
-                hint="Описание можно менять всегда. Если RU или PL пустые, на этом языке показывается английский текст."
+                hint="Описание можно менять всегда, даже пока запись открыта."
               >
                 <Textarea
                   id={`${ids}-description`}
@@ -490,7 +521,9 @@ export const SignupFormEditor = ({
                 hint={
                   form.hasAnswers
                     ? "На форму уже ответили, адрес не меняется."
-                    : "Латиница, цифры и дефис. После первого ответа адрес не меняется."
+                    : form.publishedAt && draft.slug !== form.slug
+                      ? "Ссылку уже могли разослать: по старому адресу форма перестанет открываться."
+                      : "Латиница, цифры и дефис. После первого ответа адрес не меняется."
                 }
               >
                 <SlugField>
@@ -513,7 +546,7 @@ export const SignupFormEditor = ({
                 hint={
                   form.hasAnswers
                     ? "На форму уже ответили, привязка не меняется."
-                    : "К какой карточке сайта относится форма. Без привязки — только по ссылке."
+                    : "К какой карточке сайта относится форма. Без привязки форма открывается только по ссылке."
                 }
               >
                 <BindingSelect
@@ -533,7 +566,7 @@ export const SignupFormEditor = ({
               <Field
                 htmlFor={`${ids}-label`}
                 label="Название набора"
-                hint="Online Group — номер потока, офлайн — месяц. Видно только в админке."
+                hint="Для Online Group это номер потока, для офлайн-групп месяц. Видно только в админке."
               >
                 <Input
                   id={`${ids}-label`}
@@ -545,7 +578,7 @@ export const SignupFormEditor = ({
               </Field>
               <Field
                 label="Приём ответов"
-                hint="Время Варшавы. «Бессрочно» — пока не закроешь вручную."
+                hint="Время варшавское. «Бессрочно» значит до тех пор, пока не закроешь запись вручную."
               >
                 <SegmentedChoice
                   label="Приём ответов"
@@ -596,7 +629,10 @@ export const SignupFormEditor = ({
                       value={draft.seatLimit}
                       onChange={(event) => set({ seatLimit: event.target.value })}
                     />
-                    <small>мест · оплачено {round?.paid ?? 0}</small>
+                    <small>
+                      {plural(Number(draft.seatLimit) || 0, "место", "места", "мест")},
+                      оплачено {round?.paid ?? 0}
+                    </small>
                   </InlineRow>
                 ) : null}
               </Field>
@@ -614,7 +650,7 @@ export const SignupFormEditor = ({
                 <FieldChip>Instagram</FieldChip>
                 <FieldChip>Согласие с политикой</FieldChip>
                 {form.binding.kind === "product" ? (
-                  <FieldChip>Тариф — из карточки</FieldChip>
+                  <FieldChip>Тариф из карточки</FieldChip>
                 ) : null}
               </Chips>
               <div>
@@ -654,7 +690,12 @@ export const SignupFormEditor = ({
                       <li key={item.id}>
                         <span data-kind>{QUESTION_KIND_LABELS[item.kind]}</span>
                         <span>
-                          <strong>{item.labelRu || item.labelEn}</strong>
+                          <strong>
+                            {item.labelRu || item.labelEn}
+                            {item.isRequired ? (
+                              <Badge $tone="neutral">обязательный</Badge>
+                            ) : null}
+                          </strong>
                           <small>{questionMeta(item)}</small>
                         </span>
                         <IconButton
@@ -685,12 +726,12 @@ export const SignupFormEditor = ({
 
           <Panel
             title="Отметки в таблице ответов"
-            description="Только для таблицы: на сайте их не видно. Строка с отметкой подсвечивается её цветом."
+            description="Только для таблицы: на сайте их не видно. Строка с отметкой подсвечивается её цветом. «Оплачено» есть всегда и ставится само, когда человек покупает на сайте."
           >
             <Stack $gap={12}>
               <Chips>
                 <FieldChip $fill={PAID_TONE.fill} $ink={PAID_TONE.ink}>
-                  Оплачено — всегда, ставится само по покупке
+                  Оплачено
                 </FieldChip>
                 {form.marks.map((mark) => (
                   <FieldChip
@@ -744,7 +785,13 @@ export const SignupFormEditor = ({
                 <Fact label="Оплачено" value={round ? seatsText(round) : "0"} />
                 <Fact label="Записались" value={round?.answers ?? 0} />
                 <Fact
-                  label="Закроется"
+                  label={
+                    form.phase === "ended"
+                      ? "Закрылась"
+                      : taking
+                        ? "Закроется"
+                        : "Дата закрытия"
+                  }
                   value={
                     round?.closesAt ? formatDayMonthTime(round.closesAt) : "бессрочно"
                   }
@@ -757,7 +804,8 @@ export const SignupFormEditor = ({
                 </Callout>
               ) : form.phase === "ended" ? (
                 <Callout tone="neutral">
-                  Дата закрытия прошла: ответы не принимаются.
+                  Дата закрытия прошла: ответы не принимаются. Чтобы продолжить, поставь
+                  новую дату в «Текущем наборе» и открой запись.
                 </Callout>
               ) : null}
               {form.publishedAt ? <CopyField label="Ссылка" value={publicUrl} /> : null}
@@ -783,7 +831,7 @@ export const SignupFormEditor = ({
                 )}
                 <AdminButton
                   icon={<Eye aria-hidden />}
-                  onClick={() => window.open(data.previewPath, "_blank", "noopener")}
+                  onClick={() => openSignupPreview(formId)}
                 >
                   Предпросмотр
                 </AdminButton>
@@ -793,20 +841,25 @@ export const SignupFormEditor = ({
                 aria-hidden={!dirty}
                 style={{ visibility: dirty ? "visible" : "hidden" }}
               >
-                Есть несохранённые изменения: кнопка записи сначала сохранит их.
+                Есть несохранённые изменения: кнопка записи сначала сохранит их, а
+                предпросмотр покажет сохранённую версию.
               </FieldNote>
             </Stack>
           </Panel>
+        </Stack>
 
+        {/* On a narrow screen these come after the settings, not above «Тексты». */}
+        <Stack $gap={16} data-area="later">
           {form.publishedAt && round ? (
             <Panel title="Новый набор">
               <Stack $gap={12}>
                 <Meta>
                   Адрес и вопросы остаются.{" "}
                   {round.answers
-                    ? `${answersCountText(round.answers)} набора «${round.label}» уйдут в архив этой формы`
+                    ? answersLeaveText(round.answers, round.label)
                     : `Набор «${round.label}» уйдёт в архив`}
-                  , счёт мест и проверка повторов начнутся заново. Новый набор начнётся
+                  , счёт мест и проверка повторов начнутся заново.{" "}
+                  {taking ? "Текущая запись закроется, а новый" : "Новый"} набор начнётся
                   закрытым: поставь дату и открой запись.
                 </Meta>
                 <ToneButton
@@ -832,6 +885,16 @@ export const SignupFormEditor = ({
         </Stack>
       </EditorGrid>
 
+      {/* On a phone «Сохранить» in the header is far up: unsaved edits keep one here. */}
+      {dirty ? (
+        <StickySave>
+          <span>Есть несохранённые изменения</span>
+          <AdminButton variant="primary" loading={saving} onClick={() => void save()}>
+            Сохранить
+          </AdminButton>
+        </StickySave>
+      ) : null}
+
       <SignupQuestionDialog
         formId={formId}
         open={question.open}
@@ -852,7 +915,7 @@ export const SignupFormEditor = ({
         confirmLabel="Начать набор"
         description={
           round
-            ? `Ответы набора «${round.label}» уйдут в архив формы и останутся в «Ответах». Лимит мест сохранится, дату закрытия нужно будет поставить заново.`
+            ? `${taking ? "Запись сейчас открыта и закроется. " : ""}Ответы набора «${round.label}» уйдут в архив формы и останутся в «Ответах». Лимит мест сохранится, дату закрытия нужно будет поставить заново.`
             : undefined
         }
         onCancel={() => setNextRound(null)}
@@ -874,7 +937,7 @@ export const SignupFormEditor = ({
       <ConfirmDialog
         busy={acting}
         confirmLabel="Убрать"
-        description="Галочки этой отметки в ответах пропадут."
+        description="Галочки этой отметки пропадут во всех наборах, включая архив."
         onCancel={() => setRemovingMark(null)}
         onConfirm={() => void removeMark()}
         open={removingMark !== null}

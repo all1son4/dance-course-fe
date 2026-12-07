@@ -16,10 +16,14 @@ export const adminTokens = css`
   --a-surface-hover: #eff0f2;
   --a-border: rgba(0, 0, 0, 0.08);
   --a-border-strong: rgba(0, 0, 0, 0.14);
+  /* Edges of inputs, checkboxes and search: they must read as fields on a
+     white card, so a step darker than the card borders above. */
+  --a-border-control: rgba(0, 0, 0, 0.28);
 
   --a-ink: #0b0b0b;
   --a-ink-2: #484848;
-  --a-ink-3: #767676;
+  /* #6b6b6b keeps 4.5:1 on every admin tint (sunken, hover, row tones). */
+  --a-ink-3: #6b6b6b;
 
   --a-accent: #7c0002;
   --a-accent-hover: #5f0002;
@@ -30,7 +34,8 @@ export const adminTokens = css`
   --a-success-soft: #e9f4ed;
   --a-warning: #8a5300;
   --a-warning-soft: #fdf3e2;
-  --a-danger: #c00004;
+  /* The site's cinnabar, so an error never reads as the wine primary. */
+  --a-danger: #b63e03;
   --a-danger-soft: #fdeceb;
   --a-info: #2b4a6f;
   --a-info-soft: #edf1f6;
@@ -38,9 +43,18 @@ export const adminTokens = css`
   --a-radius-sm: 10px;
   --a-radius: 14px;
   --a-radius-lg: 18px;
+  --a-radius-pill: 999px;
   --a-shadow: 0 1px 2px rgba(0, 0, 0, 0.04), 0 2px 8px rgba(0, 0, 0, 0.03);
   --a-shadow-lg: 0 20px 56px rgba(0, 0, 0, 0.14), 0 4px 14px rgba(0, 0, 0, 0.06);
-  --a-focus: 0 0 0 3px var(--a-accent-ring);
+  /* White gap plus a full wine ring: clears 3:1 on every admin surface
+     (the former .24-alpha ring sat at 1.66:1). */
+  --a-focus: 0 0 0 2px var(--a-surface), 0 0 0 4px var(--a-accent);
+  --a-on-accent: #ffffff;
+
+  /* Hover and state changes; the longer one for drawers and backdrops. */
+  --a-motion-fast: 140ms;
+  --a-motion: 200ms;
+  --a-ease: ease;
 
   --a-text-xs: 12px;
   --a-text-sm: 13px;

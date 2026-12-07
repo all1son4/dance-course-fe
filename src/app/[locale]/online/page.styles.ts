@@ -56,21 +56,12 @@ export const Title = styled(HeroTitle)`
   font-size: var(--text-display);
   margin: 0;
 
-  & p {
-    font-weight: var(--weight-text);
-    font-style: normal;
-    font-size: var(--text-body);
-    line-height: 1.5;
-    letter-spacing: 0;
-    color: var(--ink-muted);
-  }
-
   @media (max-width: 920px) {
     font-size: var(--text-h2);
   }
 
   @media (max-width: 767px) {
-    font-size: 38px;
+    font-size: var(--text-display-sm);
   }
 `;
 

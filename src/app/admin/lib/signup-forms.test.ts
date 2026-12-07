@@ -63,11 +63,12 @@ test("a binding round-trips through the select value", () => {
     place: "impro-room",
   });
   assert.deepEqual(bindingFromValue("place:studio"), { kind: "none" });
-  assert.equal(bindingLabel(product), "Продукт · Online Group");
+  assert.equal(bindingLabel(product), "На карточке «Online Group»");
   assert.equal(
     bindingLabel({ kind: "place", place: "offline-beginners" }),
-    "Офлайн · начинающая группа",
+    "На офлайн-карточке «Начинающая группа»",
   );
+  assert.equal(bindingLabel({ kind: "none" }), "Только по ссылке");
 });
 
 test("states and seats read the way Anna says them", () => {
@@ -75,10 +76,22 @@ test("states and seats read the way Anna says them", () => {
   // The admin's own day-and-time format, Warsaw time.
   assert.match(
     phaseLabel("open", { closesAt: "2026-12-20T22:59:00.000Z" }),
-    /^Открыта · до 20 декабря(,| в) 23:59$/u,
+    /^Открыта до 20 декабря(,| в) 23:59$/u,
   );
   assert.equal(phaseLabel("full", null), "Все места оплачены");
   assert.equal(phaseLabel("draft", null), "Черновик");
   assert.equal(seatsText({ paid: 5, seatLimit: 20 }), "5 из 20");
   assert.equal(seatsText({ paid: 5, seatLimit: null }), "5");
+});
+
+test("the new-round note agrees its verb with the count", async () => {
+  const { answersLeaveText } = await import("./signup-forms");
+  assert.equal(
+    answersLeaveText(1, "Май"),
+    "1 ответ набора «Май» уйдёт в архив этой формы",
+  );
+  assert.equal(
+    answersLeaveText(9, "Декабрь 2026"),
+    "9 ответов набора «Декабрь 2026» уйдут в архив этой формы",
+  );
 });

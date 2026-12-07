@@ -53,6 +53,11 @@ type SignupRoundPayment = {
  * never shows as paid in an older round). Null when the form has no product
  * (offline places are paid only by Anna's tick). The purchase's handle is
  * compared the way the form stores one: lower case, no «@».
+ *
+ * One purchase pays one seat. The email decides first: a gift bought with the
+ * buyer's own email and a friend's Instagram pays the buyer's answer when the
+ * buyer signed up too, not both. The handle counts only when the purchase's
+ * email belongs to no other answer in the round.
  */
 const sitePurchasesOfAnswer = ({
   archivedAt,
@@ -68,7 +73,15 @@ const sitePurchasesOfAnswer = ({
           ${archivedAt ? sql`AND coalesce(p.succeeded_at, p.first_seen_at) < ${archivedAt.toISOString()}::timestamptz` : sql``}
           AND (
             lower(btrim(p.customer_email_snapshot)) = ${signupAnswers.normalizedEmail}
-            OR ltrim(lower(btrim(p.customer_instagram_username_snapshot)), '@') = ${signupAnswers.instagramUsername}
+            OR (
+              ltrim(lower(btrim(p.customer_instagram_username_snapshot)), '@') = ${signupAnswers.instagramUsername}
+              AND NOT EXISTS (
+                SELECT 1 FROM ${signupAnswers} other
+                WHERE other.round_id = ${signupAnswers.roundId}
+                  AND other.id <> ${signupAnswers.id}
+                  AND other.normalized_email = lower(btrim(p.customer_email_snapshot))
+              )
+            )
           )`
     : null;
 
@@ -198,13 +211,29 @@ export type PublishedSignupForm = {
 };
 
 /**
- * Every published form that a card on the site may lead to, with its round's
- * state now. Seats are counted only where they can close the round (an open
- * round with a limit); everything else is decided by the round alone.
+ * The same forms before the clock is applied: plain values only (dates as ISO
+ * strings), so the site can cache them and still judge a passed date at the
+ * moment a card is drawn.
  */
-export async function readPublishedSignupForms(
-  now = new Date(),
-): Promise<PublishedSignupForm[]> {
+export type PublishedSignupFormRound = Omit<PublishedSignupForm, "state"> & {
+  publishedAt: string | null;
+  round: {
+    closesAt: string | null;
+    isOpen: boolean;
+    openedAt: string | null;
+    seatLimit: number | null;
+  } | null;
+  seatsTaken: number;
+};
+
+/**
+ * Every published form that a card on the site may lead to, with its current
+ * round. Seats are counted only where they can close the round (an open round
+ * with a limit); everything else is decided by the round alone.
+ */
+export async function readPublishedSignupFormRounds(): Promise<
+  PublishedSignupFormRound[]
+> {
   const database = getDatabase();
   const rows = await database
     .select({
@@ -229,24 +258,57 @@ export async function readPublishedSignupForms(
     );
 
   return Promise.all(
-    rows.map(async ({ form, productExternalId, round }) => {
-      const seatsTaken =
+    rows.map(async ({ form, productExternalId, round }) => ({
+      place: form.place,
+      productExternalId,
+      publishedAt: form.publishedAt?.toISOString() ?? null,
+      round: round
+        ? {
+            closesAt: round.closesAt?.toISOString() ?? null,
+            isOpen: round.isOpen,
+            openedAt: round.openedAt?.toISOString() ?? null,
+            seatLimit: round.seatLimit,
+          }
+        : null,
+      seatsTaken:
         round?.isOpen && round.seatLimit !== null
           ? await countPaidAnswers(database, round, form.productId)
-          : 0;
-      return {
-        place: form.place,
-        productExternalId,
-        slug: form.slug,
-        state: getSignupRoundState({
-          now,
-          publishedAt: form.publishedAt,
-          round,
-          seatsTaken,
-        }),
-      };
-    }),
+          : 0,
+      slug: form.slug,
+    })),
   );
+}
+
+const toDate = (value: string | null) => (value ? new Date(value) : null);
+
+/** Each form's state at `now`. */
+export const withSignupStates = (
+  forms: PublishedSignupFormRound[],
+  now: Date,
+): PublishedSignupForm[] =>
+  forms.map(({ place, productExternalId, publishedAt, round, seatsTaken, slug }) => ({
+    place,
+    productExternalId,
+    slug,
+    state: getSignupRoundState({
+      now,
+      publishedAt: toDate(publishedAt),
+      round: round
+        ? {
+            closesAt: toDate(round.closesAt),
+            isOpen: round.isOpen,
+            openedAt: toDate(round.openedAt),
+            seatLimit: round.seatLimit,
+          }
+        : null,
+      seatsTaken,
+    }),
+  }));
+
+export async function readPublishedSignupForms(
+  now = new Date(),
+): Promise<PublishedSignupForm[]> {
+  return withSignupStates(await readPublishedSignupFormRounds(), now);
 }
 
 /**

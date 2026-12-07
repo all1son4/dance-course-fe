@@ -5,6 +5,8 @@ import { IIconProps } from "@/types/icons";
 export const CheckboxIcon: FC<IIconProps> = ({ width = 12, height = 9 }) => {
   return (
     <svg
+      aria-hidden="true"
+      focusable="false"
       width={width}
       height={height}
       viewBox="0 0 12 9"

@@ -153,7 +153,7 @@ export const CardText = styled.div`
   gap: 6px;
 `;
 
-export const CardTitle = styled.p`
+export const CardTitle = styled.h3`
   margin: 0;
   color: var(--ink);
   font-weight: 400;

@@ -436,7 +436,7 @@ const PurchaseInvoiceDocument = ({
 
       <View style={styles.footer}>
         <Text style={styles.footerText}>
-          {invoiceNumber} · {amountLabel} due {dueDateLabel}
+          {invoiceNumber}: {amountLabel} due {dueDateLabel}
         </Text>
       </View>
     </Page>

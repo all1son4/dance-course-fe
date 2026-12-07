@@ -207,6 +207,8 @@ export default async function AccessPage({ searchParams }: AccessPageProps) {
               emailSuggestion: t("request.emailSuggestion"),
               error: t("request.error"),
               invalid: t("request.invalid"),
+              otherEmail: t("request.otherEmail"),
+              rateLimited: t("request.rateLimited"),
               sent: t("request.sent"),
               submit: t("request.submit"),
             }}
@@ -614,7 +616,7 @@ export default async function AccessPage({ searchParams }: AccessPageProps) {
                             { date: purchaseDay(step.purchasedAt) },
                           )}
                           {step.live && (
-                            <VisuallyHidden> · {t("journey.live")}</VisuallyHidden>
+                            <VisuallyHidden>, {t("journey.live")}</VisuallyHidden>
                           )}
                         </span>
                       </div>

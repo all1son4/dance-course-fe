@@ -44,13 +44,15 @@ export const NavLink = styled(Link)<{ $selected: boolean }>`
   ${({ $selected }) =>
     $selected &&
     `
-    color: rgba(124, 0, 2, 1);
+    color: var(--brand);
+    /* A second cue besides colour (WCAG 1.4.1); no underline by design. */
+    font-weight: 600;
   `}
 
   @media (hover: hover) and (pointer: fine) {
     &:hover {
       text-decoration: none;
-      color: rgba(124, 0, 2, 1);
+      color: var(--brand);
     }
   }
 
@@ -59,7 +61,7 @@ export const NavLink = styled(Link)<{ $selected: boolean }>`
     outline-offset: 3px;
     border-radius: 8px;
     text-decoration: none;
-    color: rgba(124, 0, 2, 1);
+    color: var(--brand);
   }
 
   @media (max-width: 767px) {

@@ -5,6 +5,8 @@ import { IIconProps } from "@/types/icons";
 export const OnlineTelegram: FC<IIconProps> = ({ width = 50, height = 50 }) => {
   return (
     <svg
+      aria-hidden="true"
+      focusable="false"
       width={width}
       height={height}
       viewBox="0 0 50 50"

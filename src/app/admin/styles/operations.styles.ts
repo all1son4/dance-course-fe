@@ -87,12 +87,12 @@ export const SystemSummaryEnd = styled.span`
     height: 16px;
     color: var(--a-ink-3);
     transition:
-      transform 160ms ease,
-      color 120ms ease;
+      transform var(--a-motion-fast) var(--a-ease),
+      color var(--a-motion-fast) var(--a-ease);
   }
 
   details[open] & [data-chevron] {
-    transform: rotate(90deg);
+    transform: rotate(180deg);
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -159,7 +159,7 @@ export const TechDetails = styled.details`
     svg {
       width: 15px;
       height: 15px;
-      transition: transform 160ms ease;
+      transition: transform var(--a-motion-fast) var(--a-ease);
     }
   }
 
@@ -168,7 +168,7 @@ export const TechDetails = styled.details`
   }
 
   &[open] summary svg {
-    transform: rotate(90deg);
+    transform: rotate(180deg);
   }
 
   dl {

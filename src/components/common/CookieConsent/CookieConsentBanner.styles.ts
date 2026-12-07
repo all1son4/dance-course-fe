@@ -9,7 +9,7 @@ export const BannerViewport = styled.div`
   right: 20px;
   bottom: 20px;
   width: min(540px, calc(100vw - 40px));
-  z-index: 1200;
+  z-index: var(--z-banner);
   pointer-events: none;
 
   @media (max-width: 767px) {
@@ -83,7 +83,7 @@ export const BannerDescription = styled.p`
   margin: 0;
   color: var(--ink-muted);
   font-weight: 400;
-  font-size: 14px;
+  font-size: var(--text-meta);
   line-height: 1.45;
 `;
 
@@ -172,8 +172,11 @@ export const SettingsIconButton = styled.button`
     }
   }
 
-  &:active {
-    transform: scale(0.96);
+  /* Press feedback on touch only; desktop has no :active state by design. */
+  @media (hover: none) and (pointer: coarse) {
+    &:active {
+      transform: scale(0.96);
+    }
   }
 
   &:focus-visible {

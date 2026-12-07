@@ -7,6 +7,7 @@ import {
   INSPIRATION_HUB_RENEWAL_OFFER_ID,
   type SellableProduct,
 } from "@/constants/sellable-products";
+import { announce, quietFieldErrors } from "@/lib/announce";
 import {
   PAYMENT_INPUTS,
   type PaymentAgreementFieldName,
@@ -419,18 +420,28 @@ export const bringIntoViewIfNeeded = (
 };
 
 /**
- * Points the buyer at a field: focus when it will not surprise them, otherwise just
- * makes sure it is in view (its message is already on screen next to it).
+ * Points the buyer at a field after a press that opened its error (and maybe
+ * others): focus when it will not surprise them (a screen reader then reads the
+ * field with its message), otherwise just makes sure it is in view, its message
+ * on screen next to it, and has that message said aloud. Call it before the
+ * errors render: the other errors the press opened stay quiet.
  */
-export const pointCheckoutField = (fieldId: string, intent: CheckoutIntent) => {
+export const pointCheckoutField = (
+  fieldId: string,
+  intent: CheckoutIntent,
+  errorMessage = "",
+) => {
   const field = document.getElementById(fieldId);
 
   if (!field) {
     return;
   }
 
-  if (shouldMoveCheckoutFocus(intent)) {
+  quietFieldErrors();
+  if (shouldMoveCheckoutFocus(intent) && document.activeElement !== field) {
     field.focus({ preventScroll: true });
+  } else {
+    announce(errorMessage);
   }
 
   bringIntoViewIfNeeded(field, "center");

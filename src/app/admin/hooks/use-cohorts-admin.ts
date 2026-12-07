@@ -34,13 +34,12 @@ export type CloseCohortResult = {
 };
 
 const CLOSE_ERRORS: Record<string, string> = {
-  cohort_closure_before_start: "Поток ещё не начался — закрыть его можно после старта.",
+  cohort_closure_before_start: "Поток ещё не начался. Закрыть его можно после старта.",
   cohort_closure_lessons_not_cleared: "Сначала убери уроки из чата и отметь это.",
   cohort_closure_next_cohort_missing:
     "Следующий поток не заведён: продажи открывать нечему. Сними галочку «Открыть продажи» или сначала заведи следующий поток.",
   cohort_closure_not_found: "Поток не найден. Обнови страницу.",
-  cohort_closure_title_mismatch:
-    "Название не совпадает — скопируй его из заголовка окна.",
+  cohort_closure_title_mismatch: "Название не совпадает. Скопируй его из заголовка окна.",
   rate_limited: "Слишком часто. Подожди минуту.",
 };
 
@@ -116,7 +115,7 @@ export const useCohortsAdmin = ({
         ok: false,
         message:
           CLOSE_ERRORS[response.errorCode] ??
-          "Поток не закрылся. Ничего не изменилось — попробуй ещё раз.",
+          "Поток не закрылся. Ничего не изменилось, попробуй ещё раз.",
       };
     }
     await load();
@@ -182,9 +181,9 @@ export const useCohortsAdmin = ({
 };
 
 const NEXT_COHORT_ERRORS: Record<string, string> = {
-  cohort_duration_invalid: "Длительность — целое число недель от 1 до 26.",
+  cohort_duration_invalid: "Длительность должна быть целым числом недель от 1 до 26.",
   cohort_not_found: "Предыдущий поток не найден. Обнови страницу.",
-  next_cohort_chat_is_library: "Это чат Inspiration Hub — для потока нужен свой чат.",
+  next_cohort_chat_is_library: "Это чат Inspiration Hub, а для потока нужен свой чат.",
   next_cohort_chat_taken: "Этот чат уже занят другим потоком.",
   next_cohort_exists: "Следующий поток уже заведён. Обнови страницу.",
   next_cohort_incomplete: "Заполни название, чат и дату старта.",

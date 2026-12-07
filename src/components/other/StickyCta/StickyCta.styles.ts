@@ -189,7 +189,7 @@ export const StickyCtaTitle = styled.span`
   font-size: var(--text-small);
   font-weight: 600;
   line-height: 1.2;
-  color: rgba(11, 11, 11, 1);
+  color: var(--ink);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;

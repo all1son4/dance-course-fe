@@ -145,7 +145,9 @@ function AdminApp() {
       isLoggingOut={auth.isLoggingOut}
       isRefreshingSession={auth.isRefreshingSession}
       isSessionCheckUnavailable={auth.isSessionCheckUnavailable}
-      onLogout={() => auth.logout({ onLoggedOut: inviteLinks.resetForLogout })}
+      onLogout={() =>
+        leaveFormThen(() => auth.logout({ onLoggedOut: inviteLinks.resetForLogout }))
+      }
       onNavigate={navigate}
       onRefreshSession={() => auth.refreshSession({ after: inviteLinks.loadJournal })}
       onSearch={openPurchase}
@@ -229,6 +231,7 @@ function AdminApp() {
               </WorkspacePrimary>
               <WorkspaceSecondary>
                 <InviteLinkJournalCard
+                  failed={inviteLinks.journalFailed}
                   isInitialLoading={inviteLinks.isJournalInitialLoading}
                   isLoading={inviteLinks.isJournalLoading}
                   links={inviteLinks.recentLinks}
@@ -242,6 +245,7 @@ function AdminApp() {
               firstTouch={{
                 audience: broadcast.audience,
                 confirmingGlobalLeadId: broadcast.confirmingGlobalLeadId,
+                failed: broadcast.failed,
                 isDisabled: broadcast.isDisabled,
                 isLoadingStats: broadcast.isLoading,
                 isSending: broadcast.isSending,
@@ -261,6 +265,7 @@ function AdminApp() {
           ) : activeFeature.id === "purchases" ? (
             <PurchasesWorkspace
               appliedSearch={purchases.appliedSearch}
+              failed={purchases.failed}
               isDownloadingReport={purchases.isDownloadingReport}
               isLoading={purchases.isLoading}
               isSendingReport={purchases.isSendingReport}

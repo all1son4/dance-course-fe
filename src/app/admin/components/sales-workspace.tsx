@@ -1,4 +1,4 @@
-import { ChevronRight, RefreshCw, Store } from "lucide-react";
+import { ChevronDown, RefreshCw, Store } from "lucide-react";
 import { useState } from "react";
 
 import { CHOREO_CATALOGUE_PRODUCT_CODES } from "@/constants/sellable-products";
@@ -271,7 +271,7 @@ export const SalesWorkspace = ({
   return (
     <Panel
       title="Что продаётся на сайте"
-      description="Включённые продукты — сверху, выключенные свёрнуты ниже. Переключатель переносит продукт между группами."
+      description="Включённые продукты сверху, выключенные свёрнуты ниже. Переключатель переносит продукт между группами."
       actions={
         <AdminButton
           size="sm"
@@ -302,7 +302,7 @@ export const SalesWorkspace = ({
 
             {moved && !moved.salesEnabled && !showClosed && (
               <Row $gap={8}>
-                <Muted>{moved.title} — выключен и перенесён в «Выключены».</Muted>
+                <Muted>Выключен и перенесён в «Выключены»: {moved.title}.</Muted>
                 <AdminButton
                   size="sm"
                   variant="ghost"
@@ -319,7 +319,7 @@ export const SalesWorkspace = ({
                 onToggle={(event) => setShowClosed(event.currentTarget.open)}
               >
                 <summary>
-                  <ChevronRight aria-hidden />
+                  <ChevronDown aria-hidden />
                   Выключены
                   <Badge>{closed.length}</Badge>
                 </summary>
@@ -340,7 +340,7 @@ export const SalesWorkspace = ({
           <EmptyState
             icon={<Store aria-hidden />}
             title="Продукты не загрузились"
-            text="Нажми «Обновить»; если снова пусто — напиши разработчику."
+            text="Нажми «Обновить». Если снова пусто, напиши разработчику."
           />
         )}
 

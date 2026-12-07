@@ -46,19 +46,19 @@ const COPY = {
 /** HUB-D43: the same invite for Plus, sent when the cohort starts. */
 const PLUS_COPY = {
   ru: {
-    subject: "Поток стартовал — Inspiration Hub открыт",
+    subject: "Поток стартовал, и Inspiration Hub открыт",
     heading: "Inspiration Hub открыт",
     intro:
       "Сегодня стартовал твой поток, и Inspiration Hub из тарифа Plus открыт. Нажми кнопку ниже, чтобы войти в библиотеку в Telegram.",
   },
   en: {
-    subject: "Your cycle has started — Inspiration Hub is open",
+    subject: "Your cycle has started and Inspiration Hub is open",
     heading: "Inspiration Hub is open",
     intro:
       "Your cycle starts today, and the Inspiration Hub of your Plus plan is open. Use the button below to open the library on Telegram.",
   },
   pl: {
-    subject: "Cykl wystartował — Inspiration Hub jest otwarty",
+    subject: "Cykl wystartował i Inspiration Hub jest otwarty",
     heading: "Inspiration Hub jest otwarty",
     intro:
       "Dziś startuje Twój cykl, a Inspiration Hub z pakietu Plus jest otwarty. Użyj przycisku poniżej, aby wejść do biblioteki na Telegramie.",
@@ -102,7 +102,7 @@ export const buildHubPeriodStartInviteEmail = ({
 <html lang="${resolvedLocale}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
 <body style="margin:0;padding:32px 12px;background:#f3f2ef;font-family:Arial,Helvetica,sans-serif;color:#121212;">
   <div style="max-width:560px;margin:0 auto;background:#fff;border:1px solid #e8e4df;border-radius:24px;padding:32px;">
-    <p style="margin:0 0 20px;color:#7c0002;font-size:11px;font-weight:700;letter-spacing:1.5px;">ANNA STROK · FRAME UP STRIP</p>
+    <p style="margin:0 0 20px;color:#7c0002;font-size:11px;font-weight:700;letter-spacing:1.5px;">FRAME UP STRIP BY ANNA STROK</p>
     <h1 style="margin:0 0 12px;font-size:26px;line-height:1.25;font-weight:600;">${escapeEmailHtml(copy.heading)}</h1>
     <p style="margin:0 0 24px;font-size:16px;line-height:1.5;">${escapeEmailHtml(copy.intro)}</p>
     <a href="${escapeEmailHtml(accessUrl)}" style="display:inline-block;padding:13px 22px;background:#7c0002;border-radius:999px;color:#fff;text-decoration:none;font-size:14px;font-weight:600;">${escapeEmailHtml(copy.button)}</a>

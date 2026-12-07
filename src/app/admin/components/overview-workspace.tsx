@@ -18,8 +18,10 @@ import type { AdminOverview } from "@/lib/admin/overview";
 import type { AdminFeatureId } from "../lib/admin.types";
 import {
   AdminButton,
+  Badge,
   Callout,
   EmptyState,
+  Muted,
   PageHeader,
   Panel,
   Skeleton,
@@ -75,7 +77,7 @@ const DateBadge = styled.span`
 
   small {
     color: var(--a-ink-2);
-    font-size: 11px;
+    font-size: var(--a-text-xs);
   }
 `;
 
@@ -173,7 +175,7 @@ export const OverviewWorkspace = ({
               value={metrics.sales.monthNet}
               hint={
                 metrics.sales.monthUnsettled > 0
-                  ? `После комиссий Stripe · ещё ${metrics.sales.monthUnsettled} ждут расчёта`
+                  ? `После комиссий Stripe. Ждут расчёта: ${metrics.sales.monthUnsettled}`
                   : metrics.sales.deltaPercent === null
                     ? "После комиссий Stripe"
                     : `${metrics.sales.deltaPercent > 0 ? "+" : ""}${metrics.sales.deltaPercent}% к тем же дням прошлого месяца`
@@ -200,7 +202,7 @@ export const OverviewWorkspace = ({
               value={metrics.cohort ? metrics.cohort.purchases : "—"}
               hint={
                 metrics.cohort
-                  ? `Plus ${metrics.cohort.plus} · Standard ${metrics.cohort.purchases - metrics.cohort.plus}`
+                  ? `${metrics.cohort.plus} Plus и ${metrics.cohort.purchases - metrics.cohort.plus} Standard`
                   : "Потоков пока нет"
               }
               onClick={() => onNavigate("online-group")}
@@ -220,7 +222,8 @@ export const OverviewWorkspace = ({
               onClick={() => onNavigate("inspiration-hub")}
             />
           </>
-        ) : (
+        ) : failed ? null : (
+          // After a failed load the error panel above says so; no endless pulse.
           Array.from({ length: 4 }, (_, index) => (
             <Panel key={index}>
               <Stack $gap={10}>
@@ -235,14 +238,17 @@ export const OverviewWorkspace = ({
 
       <Columns>
         <Panel
-          title={
-            overview && overview.attention.length > 0
-              ? `Требует внимания · ${overview.attention.length}`
-              : "Требует внимания"
+          title="Требует внимания"
+          titleAction={
+            overview && overview.attention.length > 0 ? (
+              <Badge $tone="warning">{overview.attention.length}</Badge>
+            ) : undefined
           }
           description="Всё, что система не смогла решить сама, из всех разделов."
         >
-          {!overview ? (
+          {!overview && failed ? (
+            <Muted>Список не загрузился вместе с обзором.</Muted>
+          ) : !overview ? (
             <Stack $gap={12}>
               <Skeleton $height={40} />
               <Skeleton $height={40} />
@@ -265,7 +271,9 @@ export const OverviewWorkspace = ({
 
         <Stack $gap={16}>
           <Panel title="Ближайшие события" description="Следующие три недели.">
-            {!overview ? (
+            {!overview && failed ? (
+              <Muted>События не загрузились вместе с обзором.</Muted>
+            ) : !overview ? (
               <Skeleton $height={40} />
             ) : overview.events.length === 0 ? (
               <EmptyState

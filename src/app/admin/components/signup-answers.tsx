@@ -1,4 +1,5 @@
 import {
+  Archive,
   Check,
   ChevronLeft,
   Download,
@@ -29,6 +30,7 @@ import {
 import { useSignupApi } from "../hooks/use-signup-api";
 import { formatDayMonth, plural } from "../lib/admin.utils";
 import {
+  answersCountText,
   formTitle,
   isAnswerPaid,
   markTone,
@@ -53,6 +55,7 @@ import {
   NoteInput,
   PersonCell,
   RoundLine,
+  TabCount,
   TableFrame,
 } from "../styles/signup-forms.styles";
 import { ConfirmDialog, SheetDialog } from "../ui/feedback";
@@ -209,18 +212,50 @@ const NoteField = ({
   );
 };
 
-const personMeta = (answer: SignupAnswer) =>
-  [
-    answer.customerPurchases > 0
-      ? `покупатель · ${answer.customerPurchases} ${plural(answer.customerPurchases, "покупка", "покупки", "покупок")}`
-      : "",
-    answer.source === "admin" ? "добавлено вручную" : "",
-    answer.telegram ?? "",
-    answer.country ?? "",
-  ]
-    .filter(Boolean)
-    .join(" · ");
+const COUNTRY_NAMES = new Map(
+  getLocalizedCountryOptions("ru").map((country) => [country.value, country.label]),
+);
 
+/*
+ * What else is known about the person, one line each (owner, 2026-12-07: no
+ * «a · b · c» strings): Telegram as a link, the country by name, a buyer's
+ * purchases on the site, a row Anna added herself.
+ */
+const PersonMeta = ({ answer }: { answer: SignupAnswer }) => (
+  <>
+    {answer.telegram ? (
+      <small>
+        Telegram <HandleLink handle={answer.telegram} network="telegram" />
+      </small>
+    ) : null}
+    {answer.country ? (
+      <small>{COUNTRY_NAMES.get(answer.country) ?? answer.country}</small>
+    ) : null}
+    {answer.customerPurchases > 0 ? (
+      <small>
+        {answer.customerPurchases}{" "}
+        {plural(answer.customerPurchases, "покупка", "покупки", "покупок")} на сайте
+      </small>
+    ) : null}
+    {answer.source === "admin" ? <small>Добавлено вручную</small> : null}
+  </>
+);
+
+/** An address wraps before its «@» when it must, never in the middle of a name. */
+const breakableEmail = (email: string) => {
+  const at = email.indexOf("@");
+  return at > 0 ? (
+    <>
+      {email.slice(0, at)}
+      <wbr />
+      {email.slice(at)}
+    </>
+  ) : (
+    email
+  );
+};
+
+/** A handle copied from the table keeps its «@»; the stored one has none. */
 const matches = (answer: SignupAnswer, query: string) =>
   !query ||
   [answer.fullName, answer.email, answer.instagram, answer.telegram, answer.note]
@@ -286,12 +321,16 @@ const ManualRowDialog = ({
       setError(signupErrorText(result.errorCode));
       return;
     }
-    done(`${values.fullName.trim()} — строка добавлена`);
+    done(`Строка «${values.fullName.trim()}» добавлена`);
     onAdded();
   };
 
   return (
     <SheetDialog
+      busy={busy}
+      dirty={Object.entries(values).some(
+        ([key, value]) => value !== EMPTY_ROW[key as keyof typeof EMPTY_ROW],
+      )}
       open={open}
       onClose={onClose}
       title="Добавить строку"
@@ -450,6 +489,7 @@ export const SignupAnswersView = ({
 
   // Only the latest read lands: a slow answer for a tab left behind is dropped.
   const latestLoad = useRef(0);
+  const loaded = useRef(false);
   const load = useCallback(async () => {
     const ticket = (latestLoad.current += 1);
     const result = await call<Partial<SignupAnswersData>>(
@@ -457,12 +497,16 @@ export const SignupAnswersView = ({
     );
     if (ticket !== latestLoad.current || result.unauthorized) return;
     if (!result.ok || !result.data.round) {
-      setFailed(true);
+      // A refresh that fails keeps the table on screen; only a first read that
+      // fails has nothing to show.
+      if (loaded.current) fail(result.ok ? "signup_forms_unavailable" : result.errorCode);
+      else setFailed(true);
       return;
     }
+    loaded.current = true;
     setFailed(false);
     setData(result.data as SignupAnswersData);
-  }, [call, formId, roundId]);
+  }, [call, fail, formId, roundId]);
 
   useEffect(() => {
     void load();
@@ -494,11 +538,12 @@ export const SignupAnswersView = ({
     field: string,
     body: Record<string, unknown>,
     change: (answer: SignupAnswer) => SignupAnswer,
+    { optimistic = true }: { optimistic?: boolean } = {},
   ) => {
     const key = `${answer.id}:${field}`;
     if (inFlight.current.has(key)) return;
     inFlight.current.add(key);
-    replaceAnswer(answer.id, change);
+    if (optimistic) replaceAnswer(answer.id, change);
     const result = await call(signupFormEndpoint(formId, "answers", answer.id), {
       body,
       method: "PATCH",
@@ -508,6 +553,8 @@ export const SignupAnswersView = ({
     if (!result.ok) {
       fail(result.errorCode);
       void load();
+    } else if (!optimistic) {
+      replaceAnswer(answer.id, change);
     }
   };
 
@@ -525,11 +572,16 @@ export const SignupAnswersView = ({
         : current.markIds.filter((id) => id !== mark.id),
     }));
 
+  // A note is applied once it is stored: a failed save leaves what she typed in
+  // the field (the stored note stays as it was), so leaving it again retries.
   const saveNote = (answer: SignupAnswer, note: string) =>
-    void patch(answer, "note", { note }, (current) => ({
-      ...current,
-      note: note.trim(),
-    }));
+    void patch(
+      answer,
+      "note",
+      { note },
+      (current) => ({ ...current, note: note.trim() }),
+      { optimistic: false },
+    );
 
   const remove = async () => {
     if (!deleting) return;
@@ -547,7 +599,7 @@ export const SignupAnswersView = ({
 
   const view = useMemo(() => {
     if (!data) return null;
-    const normalized = query.trim().toLowerCase();
+    const normalized = query.trim().toLowerCase().replace(/^@+/u, "");
     const shown = data.answers.filter(
       (answer) => matches(answer, normalized) && (!onlyUnpaid || !isAnswerPaid(answer)),
     );
@@ -574,8 +626,17 @@ export const SignupAnswersView = ({
       <Stack $gap={16}>
         {backLink}
         <Callout tone="danger" title="Не удалось загрузить ответы">
-          Проверь интернет и обнови страницу.
+          Сайт или интернет не ответил вовремя.
         </Callout>
+        <AdminButton
+          style={{ justifySelf: "start" }}
+          onClick={() => {
+            setFailed(false);
+            void load();
+          }}
+        >
+          Повторить
+        </AdminButton>
       </Stack>
     );
   }
@@ -591,11 +652,16 @@ export const SignupAnswersView = ({
   const { round, marks } = data;
   const isCurrent = !round.archivedAt;
   const csvUrl = `${signupFormEndpoint(formId, "answers")}?round=${round.id}&format=csv`;
+  // The current round comes first; an archived one carries the archive mark.
   const tabs = data.rounds.map((tab) => ({
     id: tab.id,
-    label: tab.archivedAt
-      ? `Архив: ${tab.label} · ${tab.answers}`
-      : `${tab.label} · сейчас · ${tab.answers}`,
+    label: (
+      <>
+        {tab.archivedAt ? <Archive aria-label="Архив" role="img" size={14} /> : null}
+        {tab.label}
+        <TabCount aria-label={answersCountText(tab.answers)}>{tab.answers}</TabCount>
+      </>
+    ),
   }));
   const textLang = (answer: SignupAnswer) =>
     answer.locale ? <LangTag>{answer.locale.toUpperCase()}</LangTag> : null;
@@ -635,8 +701,9 @@ export const SignupAnswersView = ({
           />
         ) : null}
         <RoundLine>
-          Набор «{round.label}»: оплачено <strong>{view.paid}</strong>
-          {round.seatLimit !== null ? ` из ${round.seatLimit}` : ""} · записались{" "}
+          {isCurrent ? "Набор" : "Архивный набор"} «{round.label}»: оплачено{" "}
+          <strong>{view.paid}</strong>
+          {round.seatLimit !== null ? ` из ${round.seatLimit}` : ""}, записались{" "}
           <strong>{data.answers.length}</strong>
         </RoundLine>
       </Stack>
@@ -698,6 +765,14 @@ export const SignupAnswersView = ({
               <thead>
                 <tr>
                   <th>Человек</th>
+                  {/* Her own columns come first (owner, 2026-12-07): with many
+                      questions the ticks would otherwise sit past the right edge. */}
+                  <th data-paid>Оплачено</th>
+                  {marks.map((mark) => (
+                    <th key={mark.id} data-center>
+                      {mark.label}
+                    </th>
+                  ))}
                   {view.showTariff ? <th>Тариф</th> : null}
                   {view.questions.map((question) => (
                     <th
@@ -706,12 +781,6 @@ export const SignupAnswersView = ({
                     >
                       {questionTitle(question)}
                       {question.retiredAt ? " (убран)" : ""}
-                    </th>
-                  ))}
-                  <th data-paid>Оплачено</th>
-                  {marks.map((mark) => (
-                    <th key={mark.id} data-center>
-                      {mark.label}
                     </th>
                   ))}
                   <th>Заметка</th>
@@ -728,16 +797,12 @@ export const SignupAnswersView = ({
                         {answer.instagram ? (
                           <HandleLink handle={answer.instagram} network="instagram" />
                         ) : null}
-                        {answer.email ? <span data-email>{answer.email}</span> : null}
-                        {personMeta(answer) ? <small>{personMeta(answer)}</small> : null}
+                        {answer.email ? (
+                          <span data-email>{breakableEmail(answer.email)}</span>
+                        ) : null}
+                        <PersonMeta answer={answer} />
                       </PersonCell>
                     </td>
-                    {view.showTariff ? <td>{answer.offerLabel ?? "—"}</td> : null}
-                    {view.questions.map((question) => (
-                      <td key={question.id} data-text>
-                        {cell(answer, question.id, question)}
-                      </td>
-                    ))}
                     <td data-paid>
                       <PaidTick
                         answer={answer}
@@ -755,6 +820,12 @@ export const SignupAnswersView = ({
                           onChange={(on) => toggleMark(answer, mark, on)}
                           showLabel={false}
                         />
+                      </td>
+                    ))}
+                    {view.showTariff ? <td>{answer.offerLabel ?? "—"}</td> : null}
+                    {view.questions.map((question) => (
+                      <td key={question.id} data-text>
+                        {cell(answer, question.id, question)}
                       </td>
                     ))}
                     <td>
@@ -792,7 +863,7 @@ export const SignupAnswersView = ({
                     {answer.instagram ? (
                       <HandleLink handle={answer.instagram} network="instagram" />
                     ) : null}
-                    {personMeta(answer) ? <small>{personMeta(answer)}</small> : null}
+                    <PersonMeta answer={answer} />
                   </PersonCell>
                   <Meta style={{ whiteSpace: "nowrap" }}>
                     {formatDayMonth(answer.submittedAt)}
@@ -803,7 +874,7 @@ export const SignupAnswersView = ({
                     {answer.email ? (
                       <>
                         <dt>Email</dt>
-                        <dd>{answer.email}</dd>
+                        <dd>{breakableEmail(answer.email)}</dd>
                       </>
                     ) : null}
                     {answer.offerLabel ? (

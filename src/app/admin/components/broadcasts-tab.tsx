@@ -2,6 +2,7 @@ import { ArrowLeft, Mail, MailPlus } from "lucide-react";
 import { type ComponentProps, useState } from "react";
 
 import { useCohortInviteAdmin } from "../hooks/use-cohort-invite-admin";
+import { plural } from "../lib/admin.utils";
 import { describeCohortInviteTile } from "../lib/cohort-invite-view";
 import { CampaignTiles } from "../styles/broadcast.styles";
 import { AdminButton, Stack, StatTile } from "../ui/primitives";
@@ -102,7 +103,7 @@ export const BroadcastsTab = ({
         }
         hint={
           firstTouchStats
-            ? `Заявок ${firstTouchStats.total} · отправлено ${firstTouchStats.sent}`
+            ? `Отправлено ${firstTouchStats.sent} из ${firstTouchStats.total} ${plural(firstTouchStats.total, "заявки", "заявок", "заявок")}`
             : "Загружаю…"
         }
         hintTone={

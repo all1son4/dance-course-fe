@@ -1,6 +1,8 @@
 import { CircleAlert, CircleCheck, Info, X } from "lucide-react";
 import {
   createContext,
+  type MouseEvent as ReactMouseEvent,
+  type PointerEvent as ReactPointerEvent,
   type ReactNode,
   useCallback,
   useContext,
@@ -13,7 +15,10 @@ import {
 import styled, { keyframes } from "styled-components";
 
 import { adminTokens, type AdminTone, toneColors } from "../styles/tokens.styles";
-import { AdminButton, focusVisible, IconButton } from "./primitives";
+// forms.tsx imports useToast from here; Field and Input are only rendered, never
+// read while the modules load, so the cycle is harmless.
+import { Field, Input } from "./forms";
+import { AdminButton, IconButton } from "./primitives";
 
 /* ---------- Toasts ---------- */
 
@@ -33,8 +38,21 @@ const slideIn = keyframes`
   to { opacity: 1; transform: none; }
 `;
 
+/* Small on a desktop toast; a full 44px target on phones. */
+const ToastClose = styled(IconButton)`
+  width: 28px;
+  height: 28px;
+
+  @media (max-width: 640px) {
+    width: 44px;
+    height: 44px;
+  }
+`;
+
 /* A manual popover lives in the top layer, so a toast raised while a dialog is
    open shows above its backdrop; the UA popover box styles are reset here. */
+/* z-index only counts where the popover API is missing and the viewport stays
+   in the page. */
 const ToastViewport = styled.div`
   ${adminTokens}
   position: fixed;
@@ -51,9 +69,11 @@ const ToastViewport = styled.div`
   width: min(380px, calc(100vw - 32px));
   pointer-events: none;
 
+  /* Phones: above the sticky «Сохранить» bar of the editors (about 60px tall
+     plus its 12px gap), so an error never covers the button it is about. */
   @media (max-width: 640px) {
     right: 16px;
-    bottom: calc(16px + env(safe-area-inset-bottom));
+    bottom: calc(84px + env(safe-area-inset-bottom));
   }
 `;
 
@@ -69,7 +89,7 @@ const ToastCard = styled.div<{ $tone: Toast["tone"] }>`
   background: var(--a-surface);
   box-shadow: var(--a-shadow-lg);
   pointer-events: auto;
-  animation: ${slideIn} 180ms ease-out;
+  animation: ${slideIn} var(--a-motion) ease-out;
 
   > svg {
     width: 18px;
@@ -154,20 +174,24 @@ export const ToastProvider = ({ children }: { children: ReactNode }) => {
         aria-relevant="additions"
       >
         {toasts.map((toast) => (
-          <ToastCard key={toast.id} $tone={toast.tone} role="status">
+          <ToastCard
+            key={toast.id}
+            $tone={toast.tone}
+            // A failure interrupts the screen reader; anything else waits.
+            role={toast.tone === "danger" ? "alert" : "status"}
+          >
             <ToastIcon tone={toast.tone} />
             <div style={{ flex: 1, minWidth: 0 }}>
               <strong>{toast.title}</strong>
               {toast.description && <p>{toast.description}</p>}
             </div>
-            <IconButton
+            <ToastClose
               type="button"
               aria-label="Закрыть уведомление"
               onClick={() => dismiss(toast.id)}
-              style={{ width: 28, height: 28 }}
             >
               <X aria-hidden />
-            </IconButton>
+            </ToastClose>
           </ToastCard>
         ))}
       </ToastViewport>
@@ -244,34 +268,23 @@ const DialogFooter = styled.div`
   }
 `;
 
-export const TextField = styled.input`
-  width: 100%;
-  min-height: 40px;
-  padding: 0 12px;
-  border: 1px solid var(--a-border-strong);
-  border-radius: var(--a-radius-sm);
-  background: var(--a-surface);
-  color: var(--a-ink);
-  font: inherit;
-  ${focusVisible}
-
-  &::placeholder {
-    color: var(--a-ink-3);
-  }
-
-  @media (max-width: 640px) {
-    min-height: 44px;
-    font-size: 16px;
-  }
-`;
-
-export const FieldLabel = styled.label`
-  display: grid;
-  gap: 6px;
-  font-size: var(--a-text-sm);
-  font-weight: 600;
-  color: var(--a-ink);
-`;
+/**
+ * A click on the backdrop closes a dialog only when the press also began there:
+ * selecting text in a field and letting go past the dialog's edge is a click on
+ * the dialog element too, and must not throw away what was typed.
+ */
+const useBackdropClose = (close: () => void) => {
+  const pressedOnBackdrop = useRef(false);
+  return {
+    onClick: (event: ReactMouseEvent<HTMLDialogElement>) => {
+      if (event.target === event.currentTarget && pressedOnBackdrop.current) close();
+      pressedOnBackdrop.current = false;
+    },
+    onPointerDown: (event: ReactPointerEvent<HTMLDialogElement>) => {
+      pressedOnBackdrop.current = event.target === event.currentTarget;
+    },
+  };
+};
 
 /**
  * A modal confirmation for actions that cannot be undone. `requireText` asks the
@@ -305,6 +318,7 @@ export const ConfirmDialog = ({
 }) => {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
+  const confirmId = useId();
   const [typed, setTyped] = useState("");
 
   useEffect(() => {
@@ -317,6 +331,10 @@ export const ConfirmDialog = ({
       dialog.close();
     }
   }, [open]);
+
+  const backdrop = useBackdropClose(() => {
+    if (!busy) onCancel();
+  });
 
   // Letter case and extra spaces do not matter: the text only proves intent.
   const normalize = (value: string) => value.replace(/\s+/g, " ").trim().toLowerCase();
@@ -333,25 +351,23 @@ export const ConfirmDialog = ({
         event.preventDefault();
         if (!busy) onCancel();
       }}
-      onClick={(event) => {
-        if (event.target === ref.current && !busy) onCancel();
-      }}
+      {...backdrop}
     >
       <DialogBody>
         <h2 id={titleId}>{title}</h2>
         {description && <p>{description}</p>}
         {children}
         {requireText && (
-          <FieldLabel>
-            Для подтверждения введи «{requireText}»
-            <TextField
+          <Field htmlFor={confirmId} label={<>Для подтверждения введи «{requireText}»</>}>
+            <Input
+              id={confirmId}
               value={typed}
               onChange={(event) => setTyped(event.target.value)}
               autoComplete="off"
               spellCheck={false}
             />
             {typed.trim() && !matches && <small>Название не совпадает.</small>}
-          </FieldLabel>
+          </Field>
         )}
       </DialogBody>
       <DialogFooter>
@@ -371,18 +387,35 @@ export const ConfirmDialog = ({
   );
 };
 
+const FooterNote = styled.span`
+  align-self: center;
+  margin-right: auto;
+  color: var(--a-ink-2);
+  font-size: var(--a-text-sm);
+
+  @media (max-width: 640px) {
+    flex-basis: 100%;
+  }
+`;
+
 /**
  * A plain window for a task with its own steps or form (no confirm button of its
- * own): Escape, the backdrop and «Закрыть» close it.
+ * own): Escape, the backdrop and «Закрыть» close it. While `busy` (a save on its
+ * way) it stays open, so its answer has somewhere to land; with `dirty` (typed,
+ * not saved) closing asks first, in the footer.
  */
 export const SheetDialog = ({
+  busy = false,
   children,
+  dirty = false,
   footer,
   onClose,
   open,
   title,
 }: {
+  busy?: boolean;
   children: ReactNode;
+  dirty?: boolean;
   footer?: ReactNode;
   onClose: () => void;
   open: boolean;
@@ -390,13 +423,22 @@ export const SheetDialog = ({
 }) => {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
+  const [asking, setAsking] = useState(false);
 
   useEffect(() => {
     const dialog = ref.current;
     if (!dialog) return;
+    setAsking(false);
     if (open && !dialog.open) dialog.showModal();
     else if (!open && dialog.open) dialog.close();
   }, [open]);
+
+  const requestClose = () => {
+    if (busy) return;
+    if (dirty && !asking) setAsking(true);
+    else onClose();
+  };
+  const backdrop = useBackdropClose(requestClose);
 
   return (
     <Dialog
@@ -405,19 +447,33 @@ export const SheetDialog = ({
       aria-labelledby={titleId}
       onCancel={(event) => {
         event.preventDefault();
-        onClose();
+        // Escape on the question goes back to the form.
+        if (asking) setAsking(false);
+        else requestClose();
       }}
-      onClick={(event) => {
-        if (event.target === ref.current) onClose();
-      }}
+      {...backdrop}
     >
       <DialogBody>
         <h2 id={titleId}>{title}</h2>
         {children}
       </DialogBody>
       <DialogFooter>
-        {footer}
-        <AdminButton onClick={onClose}>Закрыть</AdminButton>
+        {asking ? (
+          <>
+            <FooterNote role="status">Введённое не сохранится.</FooterNote>
+            <AdminButton onClick={() => setAsking(false)}>Вернуться</AdminButton>
+            <AdminButton variant="danger" onClick={onClose}>
+              Закрыть без сохранения
+            </AdminButton>
+          </>
+        ) : (
+          <>
+            {footer}
+            <AdminButton disabled={busy} onClick={requestClose}>
+              Закрыть
+            </AdminButton>
+          </>
+        )}
       </DialogFooter>
     </Dialog>
   );

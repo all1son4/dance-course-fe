@@ -1,7 +1,8 @@
-import styled, { css } from "styled-components";
+import styled from "styled-components";
 
-import { AdminButton, focusVisible, IconButton } from "../ui/primitives";
-import { type AdminTone, toneColors } from "./tokens.styles";
+import { hitArea } from "@/styles/mixins/hitArea";
+
+import { focusVisible, IconButton } from "../ui/primitives";
 
 /*
  * «Формы записи» (mockups AdminList / AdminEditor / AdminAnswers / AdminMobile,
@@ -13,19 +14,8 @@ import { type AdminTone, toneColors } from "./tokens.styles";
 
 /* ---------- Buttons ---------- */
 
-type ButtonTone = Extract<AdminTone, "accent" | "info" | "success" | "warning">;
-
-export const ToneButton = styled(AdminButton)<{ $tone: ButtonTone }>`
-  ${({ $tone }) => css`
-    background: ${toneColors[$tone].background};
-    border-color: color-mix(in srgb, ${toneColors[$tone].color} 24%, transparent);
-    color: ${toneColors[$tone].color};
-
-    &:hover:not(:disabled) {
-      background: color-mix(in srgb, ${toneColors[$tone].color} 12%, white);
-    }
-  `}
-`;
+/* ToneButton lives in ui/primitives: every section uses it for state actions. */
+export { ToneButton } from "../ui/primitives";
 
 export const CountPill = styled.span`
   display: inline-grid;
@@ -34,9 +24,9 @@ export const CountPill = styled.span`
   height: 22px;
   margin-right: -6px;
   padding: 0 7px;
-  border-radius: 999px;
+  border-radius: var(--a-radius-pill);
   background: var(--a-accent);
-  color: #fff;
+  color: var(--a-on-accent);
   font-size: var(--a-text-xs);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
@@ -50,7 +40,7 @@ export const DashedToggle = styled.button`
   min-height: 40px;
   padding: 0 16px;
   border: 1px dashed var(--a-border-strong);
-  border-radius: 999px;
+  border-radius: var(--a-radius-pill);
   background: transparent;
   color: var(--a-ink-2);
   font: inherit;
@@ -59,8 +49,8 @@ export const DashedToggle = styled.button`
   white-space: nowrap;
   cursor: pointer;
   transition:
-    background-color 140ms ease,
-    color 140ms ease;
+    background-color var(--a-motion-fast) var(--a-ease),
+    color var(--a-motion-fast) var(--a-ease);
   ${focusVisible}
 
   svg {
@@ -72,7 +62,7 @@ export const DashedToggle = styled.button`
     border-style: solid;
     border-color: var(--a-ink);
     background: var(--a-ink);
-    color: #fff;
+    color: var(--a-on-accent);
   }
 
   @media (max-width: 640px) {
@@ -208,11 +198,17 @@ export const CardHead = styled.div`
   }
 `;
 
+/* The address in the admin's own type: it is read, not typed into a terminal. */
 export const SlugText = styled.span`
   color: var(--a-ink-3);
-  font-family: var(--a-mono);
   font-size: var(--a-text-sm);
   overflow-wrap: anywhere;
+`;
+
+/* A round tab's answer count: a quiet number, not a red «needs you» badge. */
+export const TabCount = styled.span`
+  color: var(--a-ink-3);
+  font-variant-numeric: tabular-nums;
 `;
 
 export const CardTiles = styled.dl`
@@ -316,7 +312,11 @@ export const EditorHeader = styled.header`
 export const EditorGrid = styled.div`
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(300px, 390px);
-  grid-template-areas: "main aside";
+  /* The settings span both rows; «Новый набор» sits right under «Запись». */
+  grid-template-rows: auto 1fr;
+  grid-template-areas:
+    "main aside"
+    "main later";
   align-items: start;
   gap: 20px;
 
@@ -328,11 +328,39 @@ export const EditorGrid = styled.div`
     grid-area: aside;
   }
 
+  > [data-area="later"] {
+    grid-area: later;
+  }
+
   @container admin-content (max-width: 980px) {
     grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
     grid-template-areas:
       "aside"
-      "main";
+      "main"
+      "later";
+  }
+`;
+
+/* Only on one column, where the header's «Сохранить» scrolls out of reach. */
+export const StickySave = styled.div`
+  display: none;
+
+  @container admin-content (max-width: 980px) {
+    position: sticky;
+    bottom: calc(12px + env(safe-area-inset-bottom));
+    z-index: 5;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 10px 10px 16px;
+    border: 1px solid var(--a-border);
+    border-radius: 16px;
+    background: var(--a-surface);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+    font-size: var(--a-text-sm);
+    color: var(--a-ink-2);
   }
 `;
 
@@ -405,7 +433,7 @@ export const FieldChip = styled.span<{ $ink?: string; $fill?: string }>`
   gap: 6px;
   min-height: 32px;
   padding: 0 12px;
-  border-radius: 999px;
+  border-radius: var(--a-radius-pill);
   background: ${({ $fill }) => $fill ?? "var(--a-surface-sunken)"};
   color: ${({ $ink }) => $ink ?? "var(--a-ink-2)"};
   font-size: var(--a-text-sm);
@@ -417,14 +445,17 @@ export const FieldChip = styled.span<{ $ink?: string; $fill?: string }>`
   }
 
   button {
+    position: relative;
     display: inline-grid;
     place-items: center;
     width: 24px;
     height: 24px;
+    /* Painted 24px; taps land on a 44px halo. */
+    ${hitArea()}
     margin-right: -7px;
     padding: 0;
     border: 0;
-    border-radius: 999px;
+    border-radius: var(--a-radius-pill);
     background: transparent;
     color: inherit;
     cursor: pointer;
@@ -479,6 +510,12 @@ export const QuestionList = styled.ol`
     display: block;
     font-weight: 600;
     overflow-wrap: anywhere;
+
+    /* «обязательный» sits after the question as its own mark, not a «·» tail. */
+    > * {
+      margin-left: 8px;
+      vertical-align: 1px;
+    }
   }
 
   small {
@@ -547,6 +584,8 @@ export const MarkBox = styled.label<{ $ink: string }>`
   align-items: center;
   gap: 7px;
   min-height: 28px;
+  /* Painted 28px tall; taps land on a 44px halo. */
+  ${hitArea()}
   cursor: pointer;
   font-size: var(--a-text-sm);
   font-weight: 600;
@@ -570,13 +609,13 @@ export const MarkBox = styled.label<{ $ink: string }>`
     flex-shrink: 0;
     width: 20px;
     height: 20px;
-    border: 1.5px solid rgba(0, 0, 0, 0.24);
+    border: 1.5px solid var(--a-border-control);
     border-radius: 6px;
     background: var(--a-surface);
-    color: #fff;
+    color: var(--a-on-accent);
     transition:
-      background-color 120ms ease,
-      border-color 120ms ease;
+      background-color var(--a-motion-fast) var(--a-ease),
+      border-color var(--a-motion-fast) var(--a-ease);
   }
 
   [data-box] svg {
@@ -652,7 +691,7 @@ export const AnswersTable = styled.table`
     padding: 12px;
     border-bottom: 1px solid var(--a-border);
     vertical-align: top;
-    transition: background-color 160ms ease;
+    transition: background-color var(--a-motion-fast) var(--a-ease);
   }
 
   tbody tr:last-child td {
@@ -699,18 +738,23 @@ export const AnswersTable = styled.table`
 export const PersonCell = styled.div`
   display: grid;
   gap: 1px;
-  min-width: 170px;
+  min-width: 210px;
 
+  /* Words break only when one is wider than the column on its own. */
   [data-email] {
     color: var(--a-ink-2);
     font-size: var(--a-text-sm);
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
   }
 
   strong {
     font-size: var(--a-text);
     font-weight: 600;
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
+  }
+
+  a {
+    overflow-wrap: break-word;
   }
 
   small {
@@ -727,7 +771,7 @@ export const LangTag = styled.span`
   border-radius: 6px;
   background: var(--a-surface-sunken);
   color: var(--a-ink-3);
-  font-size: 11px;
+  font-size: var(--a-text-xs);
   font-weight: 600;
   vertical-align: 1px;
 `;
@@ -737,22 +781,23 @@ export const NoteInput = styled.input`
   min-width: 180px;
   height: 32px;
   padding: 0 10px;
-  border: 1px solid transparent;
+  /* A thin edge at rest: on a phone there is no hover to reveal the field. */
+  border: 1px solid var(--a-border-strong);
   border-radius: 8px;
   background: transparent;
   color: var(--a-ink);
   font: inherit;
   font-size: var(--a-text-sm);
   transition:
-    border-color 120ms ease,
-    background-color 120ms ease;
+    border-color var(--a-motion-fast) var(--a-ease),
+    background-color var(--a-motion-fast) var(--a-ease);
 
   &::placeholder {
     color: var(--a-ink-3);
   }
 
   &:hover {
-    border-color: var(--a-border-strong);
+    border-color: var(--a-border-control);
     background: rgba(255, 255, 255, 0.7);
   }
 
