@@ -217,7 +217,7 @@ export default function Home() {
                     >
                       {handle}
                     </TrackedAnchor>
-                    {` · ${t(`about.achievements.${id}.city`)}`}
+                    {`, ${t(`about.achievements.${id}.city`)}`}
                   </AchievementMeta>
                 </AchievementInfo>
               </AchievementItem>

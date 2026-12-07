@@ -23,16 +23,16 @@ test("the English email is Anna's text with the cohort's title, date and weeks",
     unsubscribeUrl: "https://example.com/api/email/unsubscribe?t=lead.sig&lang=en",
   });
 
-  assert.equal(email.subject, "Online Group 3.0 - join the new round 🤍");
+  assert.equal(email.subject, "Join Online Group 3.0, the new round 🤍");
   for (const line of [
     "Hi!",
     "You've already danced with me online, and I'd love to see you in class again 🤍",
-    "Registration for Online Group 3.0 is open — we start on 23 November!",
+    "Registration for Online Group 3.0 is open, and we start on 23 November!",
     "This time, we'll spend 8 weeks together, including a two-week winter break.",
     "Choose your option:",
-    "✨ Online 3.0 — New lessons from the third round, homework, my feedback, and a group chat.",
-    "✨ Online 3.0 + Inspiration Hub — Everything included in the new round, plus access to the Inspiration Hub: 10 lessons from the first and second rounds and extra materials for inspiration.",
-    "✨ Inspiration Hub only — Access to lessons from previous rounds and extra materials, without joining Online Group 3.0 or accessing the current round's lessons. If you'd like to practise independently or revisit previous lessons, this option is for you.",
+    "✨ Online 3.0: New lessons from the third round, homework, my feedback, and a group chat.",
+    "✨ Online 3.0 + Inspiration Hub: Everything included in the new round, plus access to the Inspiration Hub: 10 lessons from the first and second rounds and extra materials for inspiration.",
+    "✨ Inspiration Hub only: Access to lessons from previous rounds and extra materials, without joining Online Group 3.0 or accessing the current round's lessons. If you'd like to practise independently or revisit previous lessons, this option is for you.",
     "See you in class!\nAnna 🤍",
   ]) {
     assert.ok(email.text.includes(line), line);
