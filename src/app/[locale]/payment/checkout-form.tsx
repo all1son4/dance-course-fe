@@ -410,7 +410,7 @@ export const CheckoutForm = ({
             key={step.id}
             aria-label={step.title}
             id={getCheckoutStepId(step.id)}
-            // Takes focus when a step opens without focusing a field (phones).
+            // Takes focus when a step opens by a click or a tap: no field lights up by itself.
             tabIndex={-1}
             $isOpen={step.isOpen}
           >
