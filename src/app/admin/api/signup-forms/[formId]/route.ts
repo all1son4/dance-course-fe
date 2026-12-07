@@ -23,7 +23,6 @@ import {
   notFoundResponse,
   readAdminWrite,
   resultResponse,
-  signupPreviewPath,
   unauthorizedResponse,
 } from "../route-guard";
 
@@ -31,10 +30,7 @@ export const runtime = "nodejs";
 
 type Context = { params: Promise<{ formId: string }> };
 
-/**
- * One form for the editor, with a preview link that opens it on the site even
- * as a draft or while closed (valid for two hours).
- */
+/** One form for the editor; its preview link is made fresh on click (`preview/`). */
 export async function GET(request: Request, { params }: Context) {
   if (!isAdminInviteLinksRequestAuthenticated(request)) return unauthorizedResponse();
   const { formId } = await params;
@@ -45,7 +41,7 @@ export async function GET(request: Request, { params }: Context) {
       readSignupBindingOptions(),
     ]);
     if (!form) return notFoundResponse();
-    return jsonNoStore({ bindings, form, previewPath: signupPreviewPath(form.slug) });
+    return jsonNoStore({ bindings, form });
   } catch (error) {
     return failureResponse("Failed to read a sign-up form", error);
   }

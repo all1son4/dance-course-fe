@@ -1720,7 +1720,9 @@
       "closesAt": "Sign up by",
       "seats": "Places left",
       "seatsValue": "{left} of {total}",
-      "tariff": "Plan"
+      "tariff": "Plan",
+      "closesAtTime": "Warsaw time",
+      "closesAtDay": "until the end of the day"
     },
     "optional": "optional",
     "severalOptions": "you can choose several",
@@ -1766,13 +1768,16 @@
       "tooLong": "That answer is too long",
       "consent": "Please confirm you have read the policy",
       "network": "Couldn't send it. Check your connection and try again.",
-      "rateLimited": "Too many attempts. Wait a little and try again."
+      "rateLimited": "Too many attempts. Wait a little and try again.",
+      "server": "Couldn't save your answer: something went wrong on our side. Try again in a couple of minutes."
     },
     "submit": "Sign up",
     "sending": "Sending",
     "accepted": {
       "title": "Answer received",
-      "text": "Thank you, {name}! You're on the list for “{form}”. Anna will message you on Instagram, and your place is secured once you pay.",
+      "text": "Thank you, {name}! You're on the list for “{form}”. Anna will message you on Instagram ({instagram}), and your place is secured once you pay.",
+      "fixHandle": "Wrong username?",
+      "contact": "Message on Telegram",
       "back": "Back to the site"
     },
     "duplicate": {

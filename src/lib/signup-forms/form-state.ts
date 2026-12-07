@@ -32,6 +32,16 @@ export type SignupRoundSnapshot = {
  */
 export type SignupRoundState = "closed" | "draft" | "full" | "open";
 
+/**
+ * The one rule for «taking answers»: the round is open and its date has not
+ * passed. A round past its date keeps `isOpen` until Anna acts, so every lock
+ * and every state reads this instead of `isOpen` alone.
+ */
+export const isRoundTakingAnswers = (
+  round: Pick<SignupRoundSnapshot, "closesAt" | "isOpen">,
+  now: Date,
+) => round.isOpen && !(round.closesAt && round.closesAt.getTime() <= now.getTime());
+
 export const getSignupRoundState = ({
   now,
   publishedAt,
@@ -46,8 +56,7 @@ export const getSignupRoundState = ({
 }): SignupRoundState => {
   if (!publishedAt) return "draft";
   if (!round) return "closed";
-  if (!round.isOpen) return "closed";
-  if (round.closesAt && round.closesAt.getTime() <= now.getTime()) return "closed";
+  if (!isRoundTakingAnswers(round, now)) return "closed";
   return round.seatLimit !== null && seatsTaken >= round.seatLimit ? "full" : "open";
 };
 

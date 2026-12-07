@@ -316,7 +316,11 @@ export const EditorHeader = styled.header`
 export const EditorGrid = styled.div`
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(300px, 390px);
-  grid-template-areas: "main aside";
+  /* The settings span both rows; «Новый набор» sits right under «Запись». */
+  grid-template-rows: auto 1fr;
+  grid-template-areas:
+    "main aside"
+    "main later";
   align-items: start;
   gap: 20px;
 
@@ -328,11 +332,39 @@ export const EditorGrid = styled.div`
     grid-area: aside;
   }
 
+  > [data-area="later"] {
+    grid-area: later;
+  }
+
   @container admin-content (max-width: 980px) {
     grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
     grid-template-areas:
       "aside"
-      "main";
+      "main"
+      "later";
+  }
+`;
+
+/* Only on one column, where the header's «Сохранить» scrolls out of reach. */
+export const StickySave = styled.div`
+  display: none;
+
+  @container admin-content (max-width: 980px) {
+    position: sticky;
+    bottom: calc(12px + env(safe-area-inset-bottom));
+    z-index: 5;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 10px 10px 16px;
+    border: 1px solid var(--a-border);
+    border-radius: 16px;
+    background: var(--a-surface);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+    font-size: var(--a-text-sm);
+    color: var(--a-ink-2);
   }
 `;
 
@@ -699,18 +731,23 @@ export const AnswersTable = styled.table`
 export const PersonCell = styled.div`
   display: grid;
   gap: 1px;
-  min-width: 170px;
+  min-width: 210px;
 
+  /* Words break only when one is wider than the column on its own. */
   [data-email] {
     color: var(--a-ink-2);
     font-size: var(--a-text-sm);
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
   }
 
   strong {
     font-size: var(--a-text);
     font-weight: 600;
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
+  }
+
+  a {
+    overflow-wrap: break-word;
   }
 
   small {

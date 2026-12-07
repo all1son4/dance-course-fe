@@ -1,5 +1,5 @@
 import { Plus, X } from "lucide-react";
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 
 import { useSignupApi } from "../hooks/use-signup-api";
 import {
@@ -93,6 +93,18 @@ const kindOf = (draft: Draft) =>
       ? "multi_choice"
       : "single_choice";
 
+/** What a save would send, so «changed» ignores the editor's own option keys. */
+const meaningOf = (draft: Draft) =>
+  JSON.stringify({
+    isRequired: draft.isRequired,
+    kind: kindOf(draft),
+    label: draft.label,
+    options:
+      draft.answer === "choice"
+        ? draft.options.map((option) => [option.code ?? null, option.labels])
+        : null,
+  });
+
 export const SignupQuestionDialog = ({
   formId,
   onClose,
@@ -123,6 +135,9 @@ export const SignupQuestionDialog = ({
     setLang("en");
     setError("");
   }, [open, question]);
+
+  const baseline = useMemo(() => meaningOf(draftOf(question)), [question]);
+  const dirty = meaningOf(draft) !== baseline;
 
   const update = (patch: Partial<Draft>) =>
     setDraft((current) => ({ ...current, ...patch }));
@@ -195,6 +210,8 @@ export const SignupQuestionDialog = ({
   return (
     <>
       <SheetDialog
+        busy={busy}
+        dirty={dirty}
         open={open}
         onClose={onClose}
         title={question ? "Вопрос" : "Новый вопрос"}

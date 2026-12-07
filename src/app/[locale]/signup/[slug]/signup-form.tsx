@@ -26,7 +26,9 @@ import type { SignupLocale, SignupQuestionView } from "@/lib/signup-forms/form-s
 import {
   normalizeSignupInstagram,
   normalizeSignupTelegram,
+  SIGNUP_FULL_NAME_MAX,
   SIGNUP_LONG_TEXT_MAX,
+  SIGNUP_SHORT_TEXT_MAX,
   type SignupFieldError,
   type SignupFormRules,
   validateSignupAnswer,
@@ -50,9 +52,11 @@ import {
   ResultActions,
   ResultBox,
   ResultIcon,
+  ResultLink,
   ResultText,
   ResultTitle,
   RingDot,
+  SubmitContact,
   SubmitRow,
   TextAreaField,
   TrapField,
@@ -83,6 +87,7 @@ export type SignupFormCopy = {
     | "instagramRequired"
     | "network"
     | "rateLimited"
+    | "server"
     | "telegramInvalid"
     | "textRequired"
     | "tooLong",
@@ -90,7 +95,13 @@ export type SignupFormCopy = {
   >;
   submit: string;
   sending: string;
-  accepted: { title: string; text: string; back: string };
+  accepted: {
+    title: string;
+    text: string;
+    fixHandle: string;
+    contact: string;
+    back: string;
+  };
   duplicate: { title: string; text: string; contact: string; back: string };
   closed: { title: string; text: string; back: string };
   full: { title: string; text: string; back: string };
@@ -109,6 +120,8 @@ type Values = {
 type Status = "accepted" | "closed" | "duplicate" | "full" | "idle" | "sending";
 
 const DRAFT_VERSION = "v1";
+/** Longer than the database's slowest wake (20 s to connect) plus the write. */
+const SUBMIT_TIMEOUT_MS = 35_000;
 const FIELD_ORDER = ["offerId", "fullName", "email", "instagram", "telegram", "country"];
 
 const emptyValues = (presetOfferId: string | null): Values => ({
@@ -215,32 +228,48 @@ const knownCodes = (question: SignupQuestionView, codes: string[]) =>
 /*
  * Enter walks to the next field, as in the checkout: a phone's «Далее» must not
  * send the whole form and paint every empty field red. A choice question is one
- * stop, its first option; from the last field Enter sends the form.
+ * stop (its chosen option, else its first), Enter on an option moves on rather
+ * than changing the answer, the consent box is the last stop, and Enter there
+ * sends the form.
  */
 const moveToNextField = (event: KeyboardEvent<HTMLFormElement>) => {
   const target = event.target;
   if (
     event.key !== "Enter" ||
     event.nativeEvent.isComposing ||
-    !(target instanceof HTMLInputElement) ||
-    target.type === "checkbox" ||
-    target.type === "radio"
+    !(target instanceof HTMLInputElement)
   ) {
     return;
   }
+  const isChoice = (element: Element) =>
+    element instanceof HTMLInputElement &&
+    (element.type === "checkbox" || element.type === "radio");
+  const stopOf = (element: HTMLElement) => {
+    const group = isChoice(element)
+      ? element.closest('[role="group"], [role="radiogroup"]')
+      : null;
+    return group
+      ? (group.querySelector<HTMLElement>("input:checked") ??
+          group.querySelector<HTMLElement>("input") ??
+          element)
+      : element;
+  };
   const stops = [
-    ...event.currentTarget.querySelectorAll<HTMLElement>("input, select, textarea"),
-  ].filter((element) => {
-    if (element.tabIndex < 0) return false;
-    if (!(element instanceof HTMLInputElement)) return true;
-    if (element.type !== "checkbox" && element.type !== "radio") return true;
-    const group = element.closest('[role="group"], [role="radiogroup"]');
-    return group?.querySelector("input") === element;
-  });
-  const next = stops[stops.indexOf(target) + 1];
-  if (!next) return;
-  event.preventDefault();
-  next.focus();
+    ...new Set(
+      [...event.currentTarget.querySelectorAll<HTMLElement>("input, select, textarea")]
+        .filter((element) => element.tabIndex >= 0)
+        .map(stopOf),
+    ),
+  ];
+  const next = stops[stops.indexOf(stopOf(target)) + 1];
+  if (next) {
+    event.preventDefault();
+    next.focus();
+  } else if (isChoice(target)) {
+    // A text field sends the form by itself; a checkbox does not.
+    event.preventDefault();
+    event.currentTarget.requestSubmit();
+  }
 };
 
 const ErrorLine = ({ id, message }: { id: string; message: string }) => {
@@ -338,6 +367,9 @@ export default function SignupForm({
   const [status, setStatus] = useState<Status>("idle");
   const [submitError, setSubmitError] = useState("");
   const submissionKey = useRef<string | null>(null);
+  /** The values the key was sent with: changed after a failed try, they get a new key. */
+  const sentValues = useRef<string | null>(null);
+  const [submitContact, setSubmitContact] = useState(false);
   const resultTitleRef = useRef<HTMLHeadingElement>(null);
   const trapRef = useRef<HTMLInputElement>(null);
   const draftKey = `signup-form-draft:${DRAFT_VERSION}:${slug}`;
@@ -356,7 +388,11 @@ export default function SignupForm({
     try {
       const saved = sessionStorage.getItem(draftKey);
       if (saved) {
-        const draft = JSON.parse(saved) as { key?: string; values?: Partial<Values> };
+        const draft = JSON.parse(saved) as {
+          key?: string;
+          sent?: string;
+          values?: Partial<Values>;
+        };
         const answers = { ...draft.values?.answers };
         for (const question of rules.questions) {
           const value = answers[question.id];
@@ -369,6 +405,7 @@ export default function SignupForm({
           offerId: presetOfferId ?? draft.values?.offerId ?? current.offerId,
         }));
         submissionKey.current = draft.key ?? null;
+        sentValues.current = draft.sent ?? null;
       }
     } catch {
       // Storage can be blocked; the form simply starts empty.
@@ -383,7 +420,11 @@ export default function SignupForm({
       try {
         sessionStorage.setItem(
           draftKey,
-          JSON.stringify({ key: submissionKey.current, values }),
+          JSON.stringify({
+            key: submissionKey.current,
+            sent: sentValues.current,
+            values,
+          }),
         );
       } catch {
         // Not saving a draft is harmless.
@@ -525,9 +566,27 @@ export default function SignupForm({
       return;
     }
 
+    // The same answers sent again keep their key, so a retry after a lost reply
+    // is the same answer; answers changed after a failed try are a new one.
+    const payload = JSON.stringify(values);
+    if (submissionKey.current && sentValues.current !== payload) {
+      submissionKey.current = null;
+    }
     submissionKey.current ??= crypto.randomUUID();
+    sentValues.current = payload;
+    // Saved before the request, not after: a reload while it is on its way
+    // (a slow database start, Instagram's browser closing) keeps the key.
+    try {
+      sessionStorage.setItem(
+        draftKey,
+        JSON.stringify({ key: submissionKey.current, sent: payload, values }),
+      );
+    } catch {
+      // Without storage a reload simply starts over.
+    }
     setStatus("sending");
     setSubmitError("");
+    setSubmitContact(false);
     let result: "accepted" | "closed" | "duplicate" | "error" | "full" | "invalid" =
       "error";
     try {
@@ -541,6 +600,12 @@ export default function SignupForm({
         }),
         headers: { "Content-Type": "application/json" },
         method: "POST",
+        // A request that hangs ends as a network error; the kept key makes the
+        // retry the same answer if the first one did arrive.
+        signal:
+          typeof AbortSignal.timeout === "function"
+            ? AbortSignal.timeout(SUBMIT_TIMEOUT_MS)
+            : undefined,
       });
       const body = (await response.json().catch(() => ({}))) as { status?: string };
       if (response.ok && (body.status === "accepted" || body.status === "duplicate")) {
@@ -556,7 +621,10 @@ export default function SignupForm({
       } else if (response.status === 429) {
         setSubmitError(copy.errors.rateLimited);
       } else {
-        setSubmitError(copy.errors.network);
+        // The site answered, but not with a result: a failure on our side, not
+        // the person's connection, so the way to reach Anna is offered too.
+        setSubmitError(copy.errors.server);
+        setSubmitContact(true);
       }
     } catch {
       setSubmitError(copy.errors.network);
@@ -602,6 +670,7 @@ export default function SignupForm({
 
   if (status === "accepted" || status === "duplicate") {
     const firstName = values.fullName.trim().split(/\s+/u)[0] ?? "";
+    const instagramShown = `@${normalizeSignupInstagram(values.instagram)}`;
     const isAccepted = status === "accepted";
     return (
       <FormCard data-signup-result>
@@ -616,7 +685,22 @@ export default function SignupForm({
             {/* Replacer functions: a «$» in a name is not a pattern. */}
             {(isAccepted ? copy.accepted.text : copy.duplicate.text)
               .replace("{name}", () => firstName)
-              .replace("{form}", () => formTitle)}
+              .replace("{form}", () => formTitle)
+              .replace("{instagram}", () => instagramShown)}
+            {isAccepted ? (
+              <>
+                {" "}
+                {/* The handle Anna will write to, with a way out for a typo. */}
+                {copy.accepted.fixHandle}{" "}
+                <ResultLink
+                  href={SUPPORT_TELEGRAM_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  {copy.accepted.contact}
+                </ResultLink>
+              </>
+            ) : null}
           </ResultText>
           <ResultActions>
             {isAccepted ? null : (
@@ -729,6 +813,7 @@ export default function SignupForm({
           label={withNote(question.label, [mark])}
           placeholder={copy.fields.textPlaceholder}
           value={value}
+          maxLength={SIGNUP_SHORT_TEXT_MAX}
           errorMessage={message}
           enterKeyHint="next"
           onChange={(event) => setAnswer(question.id, event.target.value)}
@@ -794,6 +879,8 @@ export default function SignupForm({
           placeholder={copy.fields.fullName.placeholder}
           value={values.fullName}
           autoComplete="name"
+          autoCapitalize="words"
+          maxLength={SIGNUP_FULL_NAME_MAX}
           enterKeyHint="next"
           errorMessage={fieldMessage("fullName")}
           isComplete={isComplete("fullName")}
@@ -890,14 +977,18 @@ export default function SignupForm({
           placeholder={<ConsentText text={consentText} />}
         />
 
+        {/* A name and label no autofill or password manager fills on its own:
+            a real person who tripped the trap would never be signed up. */}
         <TrapField aria-hidden="true">
-          <label htmlFor="signup-website">Website</label>
+          <label htmlFor="signup-extra-field">Leave this empty</label>
           <input
-            id="signup-website"
+            id="signup-extra-field"
             ref={trapRef}
-            name="website"
+            name="signup-extra-field"
             tabIndex={-1}
             autoComplete="off"
+            data-1p-ignore
+            data-lpignore="true"
           />
         </TrapField>
 
@@ -909,6 +1000,15 @@ export default function SignupForm({
             loadingText={copy.sending}
           />
           <ErrorLine id="signup-submit-error" message={submitError} />
+          {submitContact ? (
+            <SubmitContact
+              href={SUPPORT_TELEGRAM_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              {copy.duplicate.contact}
+            </SubmitContact>
+          ) : null}
         </SubmitRow>
       </FormFields>
     </FormCard>

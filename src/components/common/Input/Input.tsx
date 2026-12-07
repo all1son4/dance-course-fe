@@ -44,6 +44,8 @@ export const Input: FC<TInput> = ({
   isComplete = false,
   prefix,
   isHandle = false,
+  autoCapitalize,
+  maxLength,
 }) => {
   const hasError = Boolean(errorMessage);
   // The message stays in the collapsing row while it closes, so the text does
@@ -78,8 +80,10 @@ export const Input: FC<TInput> = ({
 
   const inputFieldProps = {
     ...commonFieldProps,
+    autoCapitalize,
     enterKeyHint,
     inputMode,
+    maxLength,
     placeholder: label ? placeholder : undefined,
     type,
     ...(isHandle

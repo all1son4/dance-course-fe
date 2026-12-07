@@ -61,6 +61,16 @@ test("a pasted t.me link becomes the Telegram handle", () => {
   }
 });
 
+test("a Telegram handle with a character it cannot have is pointed at, not rewritten", () => {
+  for (const typed of ["anna.k", "@анна", "anna k"]) {
+    const result = validateSignupAnswer(
+      { ...base, telegram: typed },
+      rules({ asksTelegram: true }),
+    );
+    assert.deepEqual(!result.ok && result.errors, { telegram: "invalid" }, typed);
+  }
+});
+
 test("a choice answer holds only the chosen codes", () => {
   const questions: SignupFormRules["questions"] = [
     {

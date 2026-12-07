@@ -46,4 +46,7 @@ export type TInput = {
   prefix?: string;
   /** A nickname: the phone keyboard neither capitalises nor "corrects" it. */
   isHandle?: boolean;
+  /** "words" for a person's name: «анна ковальская» comes out «Анна Ковальская». */
+  autoCapitalize?: "none" | "sentences" | "words";
+  maxLength?: number;
 };

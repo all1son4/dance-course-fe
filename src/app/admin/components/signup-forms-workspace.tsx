@@ -19,6 +19,7 @@ import {
   bindingLabel,
   formTitle,
   isTakingAnswers,
+  openSignupPreview,
   phaseLabel,
   phaseTone,
   type SignupBindingChoices,
@@ -212,7 +213,7 @@ const FormCardView = ({
         {isDraft ? (
           <AdminButton
             icon={<Eye aria-hidden />}
-            onClick={() => window.open(form.previewPath, "_blank", "noopener")}
+            onClick={() => openSignupPreview(form.id)}
           >
             Предпросмотр
           </AdminButton>
@@ -274,6 +275,8 @@ const NewFormDialog = ({
 
   return (
     <SheetDialog
+      busy={busy}
+      dirty={Boolean(title.trim() || (slugTouched && slug.trim()) || binding !== "none")}
       open={open}
       onClose={onCancel}
       title="Новая форма"
