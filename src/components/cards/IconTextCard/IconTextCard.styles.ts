@@ -166,7 +166,6 @@ export const ContactTitle = styled.p`
 `;
 
 export const ContactText = styled.p`
-  font-family: Manrope;
   font-weight: var(--weight-text);
   font-style: normal;
   font-size: var(--text-body);

@@ -2,6 +2,7 @@ import styled, { createGlobalStyle, css } from "styled-components";
 
 import { SectionTitleBase } from "@/components/common/SectionTitle/SectionTitle.styles";
 import { glass } from "@/styles/mixins/glass";
+import { hitArea } from "@/styles/mixins/hitArea";
 import { chevronHint } from "@/styles/mixins/motion";
 
 import { REVIEW_SLIDER_LAYOUT } from "./Reviews.constants";
@@ -253,6 +254,8 @@ export const ReadMoreButton = styled.button<{ $isHidden: boolean; $isReserved: b
   line-height: 1.4;
   cursor: pointer;
   min-height: 32px;
+  /* The row stays 32px tall; taps land on a 44px halo. */
+  ${hitArea()}
   transition: color var(--motion-base, 220ms) var(--ease-standard, ease);
   /* Reviews estimated to clamp keep this row laid out whether or not the
      measurement agrees, so a card is the same height before and after

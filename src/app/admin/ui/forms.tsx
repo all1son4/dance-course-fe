@@ -1,5 +1,5 @@
 import { Check } from "lucide-react";
-import { type ReactNode, useEffect } from "react";
+import { type ReactNode, useEffect, useId } from "react";
 import styled, { css } from "styled-components";
 
 import type { StatusMessage } from "../lib/admin.types";
@@ -16,14 +16,18 @@ const control = css`
   width: 100%;
   min-height: 40px;
   padding: 0 12px;
-  border: 1px solid var(--a-border-strong);
+  border: 1px solid var(--a-border-control);
   border-radius: var(--a-radius-sm);
   background-color: var(--a-surface);
   color: var(--a-ink);
   font: inherit;
   font-size: var(--a-text);
-  transition: border-color 120ms ease;
+  transition: border-color var(--a-motion-fast) var(--a-ease);
   ${focusVisible}
+
+  &:focus-visible {
+    border-color: var(--a-accent);
+  }
 
   &::placeholder {
     color: var(--a-ink-3);
@@ -70,7 +74,8 @@ const FieldRoot = styled.div`
   gap: 6px;
   min-width: 0;
 
-  > label {
+  > label,
+  > [data-field-label] {
     color: var(--a-ink);
     font-size: var(--a-text-sm);
     font-weight: 600;
@@ -82,6 +87,11 @@ const FieldRoot = styled.div`
   }
 `;
 
+/**
+ * A labelled control. With `htmlFor` the label names that control and the hint
+ * describes it; without one (a group of checkboxes, chips) the block is a named
+ * group instead, so no label is left pointing at nothing.
+ */
 export const Field = ({
   children,
   hint,
@@ -92,13 +102,40 @@ export const Field = ({
   hint?: ReactNode;
   htmlFor?: string;
   label: ReactNode;
-}) => (
-  <FieldRoot>
-    <label htmlFor={htmlFor}>{label}</label>
-    {children}
-    {hint && <small>{hint}</small>}
-  </FieldRoot>
-);
+}) => {
+  const ownId = useId();
+  const labelId = `${ownId}-label`;
+  const hintId = hint ? `${htmlFor ?? ownId}-hint` : undefined;
+
+  // The control is the caller's child, so its description is attached here.
+  useEffect(() => {
+    if (!htmlFor || !hintId) return;
+    const control = document.getElementById(htmlFor);
+    if (!control || control.hasAttribute("aria-describedby")) return;
+    control.setAttribute("aria-describedby", hintId);
+    return () => control.removeAttribute("aria-describedby");
+  }, [htmlFor, hintId]);
+
+  if (!htmlFor) {
+    return (
+      <FieldRoot role="group" aria-labelledby={labelId} aria-describedby={hintId}>
+        <span id={labelId} data-field-label>
+          {label}
+        </span>
+        {children}
+        {hint && <small id={hintId}>{hint}</small>}
+      </FieldRoot>
+    );
+  }
+
+  return (
+    <FieldRoot>
+      <label htmlFor={htmlFor}>{label}</label>
+      {children}
+      {hint && <small id={hintId}>{hint}</small>}
+    </FieldRoot>
+  );
+};
 
 /** Two columns where there is room, one on narrow screens. */
 export const FormGrid = styled.div`
@@ -129,12 +166,12 @@ const SwitchTrack = styled.button<{ $on: boolean }>`
   padding: 0;
   border: 1px solid
     ${({ $on }) => ($on ? "rgba(30, 108, 74, 0.32)" : "rgba(24, 24, 24, 0.14)")};
-  border-radius: 999px;
+  border-radius: var(--a-radius-pill);
   background: ${({ $on }) => ($on ? "rgba(30, 108, 74, 0.55)" : "rgba(24, 24, 24, 0.12)")};
   cursor: pointer;
   transition:
-    background-color 0.2s ease,
-    border-color 0.2s ease;
+    background-color var(--a-motion) var(--a-ease),
+    border-color var(--a-motion) var(--a-ease);
   ${focusVisible}
 
   &::after {
@@ -145,10 +182,10 @@ const SwitchTrack = styled.button<{ $on: boolean }>`
     width: 18px;
     height: 18px;
     border-radius: 50%;
-    background: #fff;
+    background: var(--a-surface);
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.22);
     transform: translateX(${({ $on }) => ($on ? "18px" : "0")});
-    transition: transform 0.2s ease;
+    transition: transform var(--a-motion) var(--a-ease);
   }
 
   &:disabled {
@@ -219,13 +256,13 @@ const CheckRoot = styled.label<{ $boxed: boolean; $disabled: boolean }>`
     width: 18px;
     height: 18px;
     margin-top: 1px;
-    border: 1.5px solid var(--a-border-strong);
+    border: 1.5px solid var(--a-border-control);
     border-radius: 5px;
     background: var(--a-surface);
-    color: #fff;
+    color: var(--a-on-accent);
     transition:
-      background-color 120ms ease,
-      border-color 120ms ease;
+      background-color var(--a-motion-fast) var(--a-ease),
+      border-color var(--a-motion-fast) var(--a-ease);
   }
 
   [data-box] svg {
@@ -234,9 +271,10 @@ const CheckRoot = styled.label<{ $boxed: boolean; $disabled: boolean }>`
     opacity: 0;
   }
 
+  /* Black when ticked, as on the site; wine is kept for the primary action. */
   input:checked + [data-box] {
-    border-color: var(--a-accent);
-    background: var(--a-accent);
+    border-color: var(--a-ink);
+    background: var(--a-ink);
   }
 
   input:checked + [data-box] svg {
@@ -301,7 +339,7 @@ const ChoiceRoot = styled.div`
   max-width: 100%;
   gap: 2px;
   padding: 3px;
-  border-radius: 999px;
+  border-radius: var(--a-radius-pill);
   background: var(--a-surface-hover);
 
   @container admin-content (max-width: 520px) {
@@ -310,6 +348,16 @@ const ChoiceRoot = styled.div`
     grid-auto-flow: column;
     justify-self: stretch;
     border-radius: 14px;
+
+    /* Four or more options: two even columns, an odd last one takes the row. */
+    &:has(> :nth-child(4)) {
+      grid-auto-flow: row;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    &:has(> :nth-child(4)) > :last-child:nth-child(odd) {
+      grid-column: 1 / -1;
+    }
   }
 `;
 
@@ -320,7 +368,7 @@ const ChoiceOption = styled.label<{ $checked: boolean; $disabled: boolean }>`
   justify-content: center;
   min-height: 34px;
   padding: 0 14px;
-  border-radius: 999px;
+  border-radius: var(--a-radius-pill);
   font-size: var(--a-text-sm);
   font-weight: 600;
   white-space: nowrap;
@@ -331,8 +379,8 @@ const ChoiceOption = styled.label<{ $checked: boolean; $disabled: boolean }>`
   box-shadow: var(--choice-shadow);
   opacity: ${({ $disabled }) => ($disabled ? 0.6 : 1)};
   transition:
-    background-color 120ms ease,
-    color 120ms ease;
+    background-color var(--a-motion-fast) var(--a-ease),
+    color var(--a-motion-fast) var(--a-ease);
 
   input {
     position: absolute;
@@ -346,7 +394,7 @@ const ChoiceOption = styled.label<{ $checked: boolean; $disabled: boolean }>`
   &:has(input:focus-visible) {
     box-shadow:
       var(--choice-shadow),
-      inset 0 0 0 2px var(--a-accent-ring);
+      inset 0 0 0 2px var(--a-accent);
   }
 
   @container admin-content (max-width: 520px) {

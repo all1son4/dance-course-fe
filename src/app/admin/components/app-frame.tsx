@@ -18,6 +18,8 @@ import {
 import { type FormEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import styled, { css } from "styled-components";
 
+import { visuallyHidden } from "@/styles/mixins/a11y";
+
 import { ADMIN_FEATURE_GROUP_LABELS, ADMIN_FEATURES } from "../lib/admin.constants";
 import type { AdminFeatureId } from "../lib/admin.types";
 import { adminTokens } from "../styles/tokens.styles";
@@ -74,7 +76,7 @@ const SidebarRoot = styled.aside<{ $open: boolean }>`
     /* Closed, the panel leaves the tab order and screen readers once it has slid out. */
     visibility: ${({ $open }) => ($open ? "visible" : "hidden")};
     transition:
-      transform 200ms ease,
+      transform var(--a-motion) var(--a-ease),
       visibility 0s linear ${({ $open }) => ($open ? "0s" : "200ms")};
     padding-top: calc(14px + env(safe-area-inset-top));
 
@@ -92,10 +94,11 @@ const Scrim = styled.div<{ $open: boolean }>`
     position: fixed;
     inset: 0;
     z-index: 40;
-    background: rgba(0, 0, 0, 0.36);
+    /* The warm shade of the dialogs, one backdrop for the whole admin. */
+    background: rgba(23, 21, 19, 0.42);
     opacity: ${({ $open }) => ($open ? 1 : 0)};
     pointer-events: ${({ $open }) => ($open ? "auto" : "none")};
-    transition: opacity 200ms ease;
+    transition: opacity var(--a-motion) var(--a-ease);
   }
 `;
 
@@ -112,7 +115,7 @@ const Brand = styled.div`
     height: 34px;
     border-radius: 10px;
     background: var(--a-accent);
-    color: #fff;
+    color: var(--a-on-accent);
     font-weight: 800;
     font-size: 13px;
     letter-spacing: 0.02em;
@@ -155,7 +158,7 @@ const NavItem = styled.button<{ $active: boolean }>`
   cursor: pointer;
   color: ${({ $active }) => ($active ? "var(--a-accent)" : "var(--a-ink-2)")};
   background: ${({ $active }) => ($active ? "var(--a-accent-soft)" : "transparent")};
-  transition: background-color 120ms ease;
+  transition: background-color var(--a-motion-fast) var(--a-ease);
   ${focusVisible}
 
   svg {
@@ -175,15 +178,20 @@ const NavItem = styled.button<{ $active: boolean }>`
   }
 `;
 
+/* The count read out with the section name; the badge itself is only seen. */
+const HiddenText = styled.span`
+  ${visuallyHidden}
+`;
+
 const NavCount = styled.span`
   margin-left: auto;
   min-width: 20px;
   height: 20px;
   padding: 0 6px;
-  border-radius: 999px;
+  border-radius: var(--a-radius-pill);
   background: var(--a-accent);
-  color: #fff;
-  font-size: 11px;
+  color: var(--a-on-accent);
+  font-size: var(--a-text-xs);
   font-weight: 700;
   line-height: 20px;
   text-align: center;
@@ -205,7 +213,7 @@ const EnvPill = styled.span<{ $environment: AdminEnvironment }>`
   flex-shrink: 0;
   padding: 4px 10px;
   line-height: 1.4;
-  border-radius: 999px;
+  border-radius: var(--a-radius-pill);
   font-size: var(--a-text-xs);
   font-weight: 650;
   ${({ $environment }) =>
@@ -336,9 +344,9 @@ const SearchForm = styled.form<{ $mobileOpen: boolean }>`
 
   input {
     width: 100%;
-    height: 38px;
+    height: 40px;
     padding: 0 38px 0 34px;
-    border: 1px solid var(--a-border);
+    border: 1px solid var(--a-border-control);
     border-radius: 10px;
     background: var(--a-surface);
     color: var(--a-ink);
@@ -361,7 +369,7 @@ const SearchForm = styled.form<{ $mobileOpen: boolean }>`
     border-radius: 5px;
     color: var(--a-ink-3);
     font-family: var(--a-mono);
-    font-size: 11px;
+    font-size: var(--a-text-xs);
   }
 
   @media (max-width: 1023px) {
@@ -545,7 +553,10 @@ export const AdminFrame = ({
                   {FEATURE_ICONS[feature.id]}
                   {feature.label}
                   {count > 0 && (
-                    <NavCount aria-label={`${count} требует внимания`}>{count}</NavCount>
+                    <>
+                      <NavCount aria-hidden>{count}</NavCount>
+                      <HiddenText>, требует внимания: {count}</HiddenText>
+                    </>
                   )}
                 </NavItem>
               </div>
@@ -589,7 +600,9 @@ export const AdminFrame = ({
         </SidebarFooter>
       </SidebarRoot>
 
-      <Main>
+      {/* While the phone drawer is open the page behind it is inert: Tab stays
+          in the menu instead of walking out under the scrim. */}
+      <Main inert={menuOpen || undefined}>
         <Topbar>
           <MobileOnly>
             <IconButton

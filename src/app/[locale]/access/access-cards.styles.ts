@@ -1,6 +1,7 @@
 import styled from "styled-components";
 
 import { BLACK_FRIDAY_INK } from "@/styles/mixins/blackFriday";
+import { metaLabel } from "@/styles/mixins/metaLabel";
 
 import { porcelain, quietAction } from "./page.styles";
 
@@ -57,11 +58,8 @@ export const ZoneHeader = styled.h2`
   padding: 10px 20px 8px 10px;
   border-radius: 18px 18px 0 0;
   background: var(--tray);
-  font-size: 12.5px;
-  font-weight: 600;
+  ${metaLabel}
   line-height: 1.3;
-  letter-spacing: 0.09em;
-  text-transform: uppercase;
   color: var(--brand);
 
   &::after {
@@ -335,7 +333,7 @@ export const StatusChip = styled.span<{ $tone: keyof typeof CHIP_TONES }>`
   border-radius: var(--radius-pill);
   background: ${({ $tone }) => CHIP_TONES[$tone].background};
   color: ${({ $tone }) => CHIP_TONES[$tone].color};
-  font-size: 12px;
+  font-size: var(--text-caption);
   font-weight: 600;
   line-height: 1.3;
 `;
@@ -393,11 +391,8 @@ export const CountText = styled.span`
   gap: 2px;
 
   & b {
-    font-size: 11px;
-    font-weight: 600;
+    ${metaLabel}
     line-height: 1.2;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
     color: var(--count-accent);
   }
 
@@ -427,11 +422,8 @@ export const CalendarLeaf = styled.span`
     padding: 3px 0 2px;
     background: var(--count-accent);
     color: #fff;
-    font-size: 10px;
-    font-weight: 600;
+    ${metaLabel}
     line-height: 1.3;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
   }
 
   & b {
@@ -455,11 +447,12 @@ export const WeekCounts = styled.span`
     position: relative;
     font-style: normal;
     font-size: 14px;
-    color: rgba(0, 0, 0, 0.3);
+    /* Weeks ahead stay quiet but readable (3.3:1 on porcelain; .3 was 2.1:1). */
+    color: rgba(0, 0, 0, 0.45);
   }
 
   & i[data-state="done"] {
-    color: rgba(124, 0, 2, 0.55);
+    color: rgba(124, 0, 2, 0.72);
   }
 
   & i[data-state="now"] {

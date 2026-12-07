@@ -19,6 +19,7 @@ import {
   Menu,
   MenuWrap,
   Trigger,
+  TriggerHiddenLabel,
   TriggerLabel,
 } from "./LanguageSelect.styles";
 
@@ -222,16 +223,18 @@ export default function LanguageSelect({
       <Trigger
         ref={triggerRef}
         type="button"
-        aria-label={t("language.ariaLabel")}
         aria-haspopup="menu"
         aria-expanded={open}
         aria-busy={disabled}
-        disabled={disabled}
-        onClick={() => setOpen((v) => !v)}
+        aria-disabled={disabled || undefined}
+        onClick={() => {
+          if (!disabled) setOpen((v) => !v);
+        }}
         onKeyDown={handleTriggerKeyDown}
         $isOpen={open}
       >
         <Flag aria-hidden>{selected?.flag}</Flag>
+        <TriggerHiddenLabel>{`${t("language.ariaLabel")}: `}</TriggerHiddenLabel>
         <TriggerLabel>{selected?.label}</TriggerLabel>
         <Chevron aria-hidden />
       </Trigger>
@@ -257,8 +260,9 @@ export default function LanguageSelect({
               role="menuitemradio"
               aria-checked={selected.code === opt.code}
               type="button"
-              disabled={disabled}
+              aria-disabled={disabled || undefined}
               onClick={() => {
+                if (disabled) return;
                 onChange(opt.code);
                 setOpen(false);
               }}

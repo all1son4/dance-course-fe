@@ -1,4 +1,4 @@
-import { ChevronRight, RefreshCw, Store } from "lucide-react";
+import { ChevronDown, RefreshCw, Store } from "lucide-react";
 import { useState } from "react";
 
 import { CHOREO_CATALOGUE_PRODUCT_CODES } from "@/constants/sellable-products";
@@ -319,7 +319,7 @@ export const SalesWorkspace = ({
                 onToggle={(event) => setShowClosed(event.currentTarget.open)}
               >
                 <summary>
-                  <ChevronRight aria-hidden />
+                  <ChevronDown aria-hidden />
                   Выключены
                   <Badge>{closed.length}</Badge>
                 </summary>

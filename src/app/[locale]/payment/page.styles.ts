@@ -16,7 +16,7 @@ export const PaymentSection = styled.section`
   position: relative;
 
   @media (max-width: 1024px) {
-    padding: 0 20px;
+    padding: 0 var(--page-gutter);
   }
 
   @media (max-width: 920px) {
@@ -66,7 +66,7 @@ export const PaymentTitle = styled.h1`
   color: var(--ink);
 
   @media (max-width: 767px) {
-    font-size: 50px;
+    font-size: var(--text-display-sm);
   }
 `;
 
@@ -79,8 +79,11 @@ export const PaymentDescription = styled.p`
   color: var(--ink-muted);
   margin: 0;
 
+  /* On a phone the line runs into the dark end of the page gradient, where
+     the grey falls to 3.4:1; full ink holds 7.9:1 there. */
   @media (max-width: 767px) {
     font-size: var(--text-small);
+    color: var(--ink);
   }
 `;
 
@@ -132,7 +135,7 @@ export const CheckoutProgressText = styled.p`
   line-height: 1.3;
 
   & span {
-    color: rgba(72, 72, 72, 0.72);
+    color: var(--ink-subtle);
     font-weight: 400;
   }
 `;

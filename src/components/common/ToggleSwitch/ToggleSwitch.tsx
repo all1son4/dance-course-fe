@@ -21,6 +21,7 @@ export default function ToggleSwitch({
     <Root className={className}>
       <Input
         type="checkbox"
+        role="switch"
         aria-label={ariaLabel}
         checked={checked}
         disabled={disabled}

@@ -21,7 +21,7 @@ export const AudienceActions = styled.div`
   justify-content: flex-end;
   gap: 6px;
 
-  @container admin-content (max-width: 760px) {
+  @container admin-content (max-width: 900px) {
     justify-content: flex-start;
   }
 `;
@@ -66,7 +66,7 @@ export const LinksTag = styled.span<{ $renewal: boolean }>`
     width: 28px;
     height: 28px;
     flex-shrink: 0;
-    border-radius: 999px;
+    border-radius: var(--a-radius-pill);
     background: ${({ $renewal }) =>
       $renewal ? "var(--a-accent-soft)" : "var(--a-surface-sunken)"};
     color: ${({ $renewal }) => ($renewal ? "var(--a-accent)" : "var(--a-ink-2)")};
@@ -128,7 +128,7 @@ export const FirstSteps = styled.ol`
     place-items: center;
     width: 24px;
     height: 24px;
-    border-radius: 999px;
+    border-radius: var(--a-radius-pill);
     background: var(--a-surface);
     box-shadow: inset 0 0 0 1px var(--a-border-strong);
     font-size: var(--a-text-xs);
@@ -145,14 +145,15 @@ export const FirstSteps = styled.ol`
     line-height: 1.45;
   }
 
-  @container admin-content (max-width: 760px) {
+  @container admin-content (max-width: 900px) {
     grid-template-columns: minmax(0, 1fr);
   }
 `;
 
 const CELL_COLORS = {
-  batch: "var(--a-accent)",
-  free: "var(--a-accent-soft)",
+  /* Data, not actions: ink tones; wine stays for the one primary button. */
+  batch: "var(--a-ink)",
+  free: "var(--a-surface)",
   reserve:
     "repeating-linear-gradient(135deg, var(--a-surface-hover) 0 3px, var(--a-surface) 3px 6px)",
   sent: "var(--a-ink-3)",
@@ -211,7 +212,7 @@ export const QuotaMeter = styled.div`
 
   [data-cell="free"],
   [data-swatch="free"] {
-    box-shadow: inset 0 0 0 1px var(--a-accent-ring);
+    box-shadow: inset 0 0 0 1px var(--a-border-strong);
   }
 
   ul {
@@ -351,7 +352,7 @@ export const BatchDivider = styled.tr`
     width: 100%;
     align-items: center;
     gap: 10px;
-    color: var(--a-accent);
+    color: var(--a-ink-2);
     font-size: var(--a-text-xs);
     font-weight: 600;
     white-space: nowrap;
@@ -362,7 +363,7 @@ export const BatchDivider = styled.tr`
     content: "";
     flex: 1;
     height: 1px;
-    background: var(--a-accent-ring);
+    background: var(--a-border-strong);
   }
 
   @container admin-content (max-width: 900px) {

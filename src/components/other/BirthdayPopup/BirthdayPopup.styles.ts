@@ -40,7 +40,7 @@ export const AbsoluteContainer = styled.div<{ $isLeaving: boolean }>`
   gap: 40px;
   align-items: center;
   color: var(--ink-inverse);
-  z-index: 1000;
+  z-index: var(--z-popup);
   animation: ${({ $isLeaving }) =>
     $isLeaving
       ? css`
