@@ -334,6 +334,12 @@ export const ResultLink = styled.a`
   white-space: nowrap;
 `;
 
+export const NoScriptNote = styled.p`
+  margin: 0;
+  color: var(--ink);
+  font-size: var(--text-body-sm);
+`;
+
 export const SubmitContact = styled.a`
   color: var(--ink);
   font-size: var(--text-body-sm);

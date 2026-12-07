@@ -1773,6 +1773,7 @@
     },
     "submit": "Sign up",
     "sending": "Sending",
+    "noScript": "To send the form, turn on JavaScript in your browser.",
     "accepted": {
       "title": "Answer received",
       "text": "Thank you, {name}! You're on the list for “{form}”. Anna will message you on Instagram ({instagram}), and your place is secured once you pay.",

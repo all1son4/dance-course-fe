@@ -952,3 +952,37 @@ test("the cards judge a passed closing date by the clock, not by the cached read
     "closed",
   );
 });
+
+test("one purchase pays one seat: the buyer's email wins over a friend's handle", async () => {
+  const { openSignupForm, readSignupAnswers } = await admin();
+  const [product] = await client<{ id: string }[]>`
+    INSERT INTO products (code, external_product_id, slug, type, title, description, description_keys)
+    VALUES (${slug("gift")}, ${`prd_gift_${run}`}, ${slug("gift")}, 'course', 'Gift test', '[]'::jsonb, '[]'::jsonb)
+    RETURNING id`;
+  const formId = await createDraft("gift", { kind: "product", productId: product!.id });
+  assert.equal((await openSignupForm(formId)).ok, true);
+  const buyer = await siteAnswer(formId, "buyer");
+  const friend = await siteAnswer(formId, "friend");
+  const alone = await siteAnswer(formId, "alone");
+  const buy = (key: string, email: string, instagram: string) =>
+    client`
+      INSERT INTO purchases (payment_intent_id, product_id, customer_email_snapshot,
+        customer_instagram_username_snapshot, amount_minor, currency, stripe_status, outcome,
+        source, succeeded_at)
+      VALUES (${`pi_${run}_${key}`}, ${product!.id}, ${email}, ${instagram}, 5000, 'pln',
+        'succeeded', 'succeeded', 'stripe', now())`;
+  // A gift: the buyer's own email, the friend's Instagram. Both signed up.
+  await buy("gift", buyer.email, friend.instagram);
+  // A gift for someone whose buyer did not sign up: the handle pays.
+  await buy("present", `giver@${run}.test`, alone.instagram);
+
+  const page = await readSignupAnswers(formId, buyer.roundId);
+  const byName = new Map(page?.answers.map((answer) => [answer.fullName, answer]));
+  assert.ok(byName.get("Person buyer")?.paidOnSiteAt instanceof Date);
+  assert.equal(byName.get("Person friend")?.paidOnSiteAt, null);
+  assert.ok(byName.get("Person alone")?.paidOnSiteAt instanceof Date);
+  assert.equal(page?.round.paid, 2);
+
+  await client`DELETE FROM purchases WHERE payment_intent_id IN (${`pi_${run}_gift`}, ${`pi_${run}_present`})`;
+  await client`DELETE FROM signup_forms WHERE id = ${formId}`;
+});

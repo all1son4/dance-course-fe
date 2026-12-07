@@ -2,7 +2,7 @@ import { useCallback, useEffect, useId, useState } from "react";
 
 import { useSignupApi } from "../hooks/use-signup-api";
 import {
-  SIGNUP_PLACE_LABELS,
+  SIGNUP_PLACE_NAMES,
   type SignupBindingChoices,
   signupErrorText,
   signupFormEndpoint,
@@ -171,7 +171,7 @@ export const BindingSelect = ({
             disabled={takenElsewhere(product.takenByFormId)}
           >
             {product.title}
-            {takenElsewhere(product.takenByFormId) ? " — уже есть форма" : ""}
+            {takenElsewhere(product.takenByFormId) ? " (уже есть форма)" : ""}
           </option>
         ))}
       </optgroup>
@@ -182,8 +182,8 @@ export const BindingSelect = ({
             value={`place:${place.place}`}
             disabled={takenElsewhere(place.takenByFormId)}
           >
-            {SIGNUP_PLACE_LABELS[place.place].replace("Офлайн · ", "")}
-            {takenElsewhere(place.takenByFormId) ? " — уже есть форма" : ""}
+            {SIGNUP_PLACE_NAMES[place.place]}
+            {takenElsewhere(place.takenByFormId) ? " (уже есть форма)" : ""}
           </option>
         ))}
       </optgroup>

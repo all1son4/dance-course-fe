@@ -90,6 +90,18 @@ export async function GET(request: Request) {
     status: "duplicate" | "empty" | "enqueued";
   } | null = null;
 
+  // Sign-up answers keep 12 months after their round stopped taking answers.
+  // First, not last: one quick delete in the database, so a later step that
+  // runs out of the function's time never leaves answers past their date.
+  let signupAnswersError: string | null = null;
+  let signupAnswersDeleted: number | null = null;
+  try {
+    signupAnswersDeleted = await deleteExpiredSignupAnswers(now);
+  } catch (error) {
+    logSafeError("Daily maintenance: failed to delete expired sign-up answers", error);
+    signupAnswersError = "delete_expired_signup_answers_failed";
+  }
+
   try {
     const [standard, onlineGroup] = await Promise.all([
       revokeExpiredTelegramChannelAccess(),
@@ -223,16 +235,6 @@ export async function GET(request: Request) {
   } catch (error) {
     logSafeError("Daily maintenance: failed to delete old operational events", error);
     oldEventsError = "delete_old_operational_events_failed";
-  }
-
-  // Sign-up answers keep 12 months after their round stopped taking answers.
-  let signupAnswersError: string | null = null;
-  let signupAnswersDeleted: number | null = null;
-  try {
-    signupAnswersDeleted = await deleteExpiredSignupAnswers(now);
-  } catch (error) {
-    logSafeError("Daily maintenance: failed to delete expired sign-up answers", error);
-    signupAnswersError = "delete_expired_signup_answers_failed";
   }
 
   const hasFailure = Boolean(
