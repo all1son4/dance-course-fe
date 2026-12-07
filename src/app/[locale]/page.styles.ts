@@ -314,7 +314,7 @@ export const AboutMeParagraph = styled.p`
   }
 `;
 
-/* Two by two while each cell still holds "@worldofdancepoland · Город" without
+/* Two by two while each cell still holds "@worldofdancepoland, Город" without
    squeezing; a single column of rows as soon as the block gets narrower. Sized
    by the block itself, because its width does not follow the screen. */
 export const AchievementsBox = styled.div`
