@@ -251,7 +251,7 @@ export const ResultBox = styled.div`
   }
 
   @media (max-width: 359px) {
-    gap: 10px;
+    gap: 8px;
   }
 
   @media (prefers-reduced-motion: no-preference) {
@@ -288,6 +288,17 @@ export const ResultIcon = styled.span<{ $tone: "success" | "info" | "muted" }>`
     & svg {
       width: 28px;
       height: 28px;
+    }
+  }
+
+  /* The smallest phones (320 × 568): the longest result, in English, still fits. */
+  @media (max-width: 359px) {
+    width: 48px;
+    height: 48px;
+
+    & svg {
+      width: 24px;
+      height: 24px;
     }
   }
 `;
