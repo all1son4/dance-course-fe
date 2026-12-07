@@ -149,7 +149,6 @@ export const LoginScreen = ({
                 disabled={busy}
                 autoComplete="current-password"
                 enterKeyHint="go"
-                autoFocus
               />
               <IconButton
                 type="button"

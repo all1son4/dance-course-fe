@@ -205,6 +205,9 @@ export const useToast = () => useContext(ToastContext);
 
 const Dialog = styled.dialog<{ $wide?: boolean }>`
   width: min(${({ $wide }) => ($wide ? "760px" : "520px")}, calc(100vw - 32px));
+  /* The window itself holds the focus when it opens (see openDialog): no ring
+     around the whole window, the fields keep theirs. */
+  outline: none;
   max-height: min(86dvh, 760px);
   padding: 0;
   border: 1px solid var(--a-border);
@@ -269,6 +272,21 @@ const DialogFooter = styled.div`
 `;
 
 /**
+ * Opens a modal window with the focus on the window itself, not on its first
+ * field (owner, 2026-12-07: nothing gets focus by itself). `showModal()` would
+ * otherwise put the cursor, with its ring, in the first input. `autofocus` on
+ * the dialog makes the browser focus the window; `focus()` covers a browser that
+ * still picked a field. The title is read out by its aria-labelledby, and Tab
+ * goes on to the first field. Every admin window opens through here.
+ */
+export const openDialog = (dialog: HTMLDialogElement) => {
+  dialog.setAttribute("autofocus", "");
+  dialog.tabIndex = -1;
+  dialog.showModal();
+  if (document.activeElement !== dialog) dialog.focus({ preventScroll: true });
+};
+
+/**
  * A click on the backdrop closes a dialog only when the press also began there:
  * selecting text in a field and letting go past the dialog's edge is a click on
  * the dialog element too, and must not throw away what was typed.
@@ -326,7 +344,7 @@ export const ConfirmDialog = ({
     if (!dialog) return;
     if (open && !dialog.open) {
       setTyped("");
-      dialog.showModal();
+      openDialog(dialog);
     } else if (!open && dialog.open) {
       dialog.close();
     }
@@ -429,7 +447,7 @@ export const SheetDialog = ({
     const dialog = ref.current;
     if (!dialog) return;
     setAsking(false);
-    if (open && !dialog.open) dialog.showModal();
+    if (open && !dialog.open) openDialog(dialog);
     else if (!open && dialog.open) dialog.close();
   }, [open]);
 
