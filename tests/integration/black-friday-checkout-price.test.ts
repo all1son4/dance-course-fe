@@ -7,7 +7,11 @@ import postgres from "postgres";
 import { SELLABLE_PRODUCTS } from "@/constants/sellable-products";
 import { getDatabaseClient } from "@/db/client";
 import { getSellableProductsWithDatabaseCommercialData } from "@/db/sellable-products";
-import { applyBlackFridayToProducts, BLACK_FRIDAY_ENDS_AT } from "@/lib/black-friday";
+import {
+  applyBlackFridayToProducts,
+  BLACK_FRIDAY_ENABLED,
+  BLACK_FRIDAY_ENDS_AT,
+} from "@/lib/black-friday";
 import { INITIAL_AGREEMENTS } from "@/lib/checkout/payment.constants";
 
 import { getRequiredTestDatabaseUrl } from "../helpers/test-database";
@@ -118,63 +122,74 @@ const requestPaymentIntent = async (shown: {
   );
 };
 
-test("a checkout opened before the campaign ends is never charged the regular price it did not show", async (t) => {
-  t.mock.timers.enable({ apis: ["Date"], now: BEFORE_END });
-  const create = await mockStripeCreate(t);
-  const shownBeforeEnd = await renderShownOffer(t, BEFORE_END);
-  assert.deepEqual(shownBeforeEnd, {
-    shownCampaign: "black-friday-2026",
-    shownPrice: 10,
-  });
+// Campaign-only checks: they run while the master switch is on.
+const RETIRED = { skip: !BLACK_FRIDAY_ENABLED && "Black Friday is switched off" };
 
-  // The buyer completes the form only after midnight, on the page rendered before it.
-  t.mock.timers.setTime(AFTER_END);
-  const response = await requestPaymentIntent(shownBeforeEnd);
+test(
+  "a checkout opened before the campaign ends is never charged the regular price it did not show",
+  RETIRED,
+  async (t) => {
+    t.mock.timers.enable({ apis: ["Date"], now: BEFORE_END });
+    const create = await mockStripeCreate(t);
+    const shownBeforeEnd = await renderShownOffer(t, BEFORE_END);
+    assert.deepEqual(shownBeforeEnd, {
+      shownCampaign: "black-friday-2026",
+      shownPrice: 10,
+    });
 
-  for (const call of create.mock.calls) {
-    const { amount } = call.arguments[0] as { amount: number };
-    assert.equal(amount, shownBeforeEnd.shownPrice * 100, "charged ≠ shown");
-  }
-  assert.equal(response.status, 409);
-  assert.deepEqual(await response.json(), { errorCode: "offer_changed" });
-  assert.equal(create.mock.callCount(), 0);
+    // The buyer completes the form only after midnight, on the page rendered before it.
+    t.mock.timers.setTime(AFTER_END);
+    const response = await requestPaymentIntent(shownBeforeEnd);
 
-  // The price alone is not the offer: a Hub inside the window is the same price for
-  // twice the weeks, so a campaign that is no longer on is refused as well.
-  const sameRegularPriceStillMarked = await requestPaymentIntent({
-    shownCampaign: "black-friday-2026",
-    shownPrice: 15,
-  });
-  assert.equal(sameRegularPriceStillMarked.status, 409);
-  assert.equal(create.mock.callCount(), 0);
+    for (const call of create.mock.calls) {
+      const { amount } = call.arguments[0] as { amount: number };
+      assert.equal(amount, shownBeforeEnd.shownPrice * 100, "charged ≠ shown");
+    }
+    assert.equal(response.status, 409);
+    assert.deepEqual(await response.json(), { errorCode: "offer_changed" });
+    assert.equal(create.mock.callCount(), 0);
 
-  // The page reloads its catalogue and shows the regular price: that one is charged.
-  const shownAfterEnd = await renderShownOffer(t, AFTER_END);
-  assert.deepEqual(shownAfterEnd, { shownCampaign: "", shownPrice: 15 });
-  const repriced = await requestPaymentIntent(shownAfterEnd);
+    // The price alone is not the offer: a Hub inside the window is the same price for
+    // twice the weeks, so a campaign that is no longer on is refused as well.
+    const sameRegularPriceStillMarked = await requestPaymentIntent({
+      shownCampaign: "black-friday-2026",
+      shownPrice: 15,
+    });
+    assert.equal(sameRegularPriceStillMarked.status, 409);
+    assert.equal(create.mock.callCount(), 0);
 
-  assert.equal(repriced.status, 200);
-  assert.equal(create.mock.callCount(), 1);
-  const params = create.mock.calls[0]?.arguments[0] as {
-    amount: number;
-    metadata: Record<string, string>;
-  };
-  assert.equal(params.amount, 1500);
-  assert.equal(params.metadata.campaign, undefined);
-});
+    // The page reloads its catalogue and shows the regular price: that one is charged.
+    const shownAfterEnd = await renderShownOffer(t, AFTER_END);
+    assert.deepEqual(shownAfterEnd, { shownCampaign: "", shownPrice: 15 });
+    const repriced = await requestPaymentIntent(shownAfterEnd);
 
-test("inside the window the campaign price that is shown is the one charged", async (t) => {
-  t.mock.timers.enable({ apis: ["Date"], now: BEFORE_END });
-  const create = await mockStripeCreate(t);
-  const shown = await renderShownOffer(t, BEFORE_END);
+    assert.equal(repriced.status, 200);
+    assert.equal(create.mock.callCount(), 1);
+    const params = create.mock.calls[0]?.arguments[0] as {
+      amount: number;
+      metadata: Record<string, string>;
+    };
+    assert.equal(params.amount, 1500);
+    assert.equal(params.metadata.campaign, undefined);
+  },
+);
 
-  const response = await requestPaymentIntent(shown);
+test(
+  "inside the window the campaign price that is shown is the one charged",
+  RETIRED,
+  async (t) => {
+    t.mock.timers.enable({ apis: ["Date"], now: BEFORE_END });
+    const create = await mockStripeCreate(t);
+    const shown = await renderShownOffer(t, BEFORE_END);
 
-  assert.equal(response.status, 200);
-  const params = create.mock.calls[0]?.arguments[0] as {
-    amount: number;
-    metadata: Record<string, string>;
-  };
-  assert.equal(params.amount, 1000);
-  assert.equal(params.metadata.campaign, "black-friday-2026");
-});
+    const response = await requestPaymentIntent(shown);
+
+    assert.equal(response.status, 200);
+    const params = create.mock.calls[0]?.arguments[0] as {
+      amount: number;
+      metadata: Record<string, string>;
+    };
+    assert.equal(params.amount, 1000);
+    assert.equal(params.metadata.campaign, "black-friday-2026");
+  },
+);
