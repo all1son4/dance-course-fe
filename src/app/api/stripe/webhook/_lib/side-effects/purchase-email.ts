@@ -1,9 +1,9 @@
 import type Stripe from "stripe";
 
 import { getDatabase } from "@/db/client";
+import { allocateInvoiceForPaymentIntent } from "@/db/invoice-repository";
 import { findMyAccessCustomerIdForPaymentIntent } from "@/db/my-access";
 import { isResendConfigured, sendResendEmail } from "@/lib/email/resend";
-import { ensureInvoiceNumberForPayment } from "@/lib/invoices/invoice-numbering";
 import { buildPurchaseInvoiceAttachment } from "@/lib/invoices/purchase-invoice";
 import { buildMyAccessUrl } from "@/lib/my-access/link";
 import {
@@ -263,6 +263,15 @@ export const deliverPurchaseSuccessEmailFromOutbox = async ({
     return { skipped: true };
   }
 
+  // The number comes first: a sale has its invoice number in the monthly report and in
+  // date order even when the access link or the email itself is still being retried.
+  const invoiceIssuedAt = new Date(event.created * 1000);
+  // One number per purchase under an advisory lock, however often this job runs.
+  const invoicedPaymentRecord = await allocateInvoiceForPaymentIntent({
+    issuedAt: invoiceIssuedAt,
+    paymentIntentId: paymentRecord.payment_intent_id,
+  });
+
   if (!isResendConfigured()) {
     throw new Error("missing_resend_api_key");
   }
@@ -307,11 +316,6 @@ export const deliverPurchaseSuccessEmailFromOutbox = async ({
     paymentRecord,
     receipt,
     telegramAccessLink: access.telegramAccessLink,
-  });
-  const invoiceIssuedAt = new Date(event.created * 1000);
-  const invoicedPaymentRecord = await ensureInvoiceNumberForPayment({
-    issuedAt: invoiceIssuedAt,
-    paymentRecord,
   });
   const invoiceAttachment = await buildPurchaseInvoiceAttachment({
     issuedAt: invoiceIssuedAt,

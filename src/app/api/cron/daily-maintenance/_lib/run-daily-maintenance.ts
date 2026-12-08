@@ -154,24 +154,6 @@ export async function runDailyMaintenance(
     failedSteps.push("access_revocation_time_budget");
   }
 
-  const scheduledMonthlySalesReportPeriod = getScheduledMonthlySalesReportPeriod(now);
-
-  if (scheduledMonthlySalesReportPeriod) {
-    try {
-      const result = await steps.generateAndDeliverMonthlySalesReport({
-        referenceDate: now,
-        reportMonth: scheduledMonthlySalesReportPeriod.month,
-      });
-
-      monthlySalesReportResult = toMonthlySalesReportDeliveryResponse(result);
-    } catch (error) {
-      logSafeError("Daily maintenance: failed to generate monthly sales report", error);
-      monthlySalesReportError =
-        error instanceof Error ? error.message : "monthly_sales_report_failed";
-      failedSteps.push("monthly_report");
-    }
-  }
-
   // Every night of the month's last week while Polish sales wait for the terminal.
   try {
     polishTerminalReminderResult = await steps.enqueueDuePolishTerminalReminder(now);
@@ -232,7 +214,7 @@ export async function runDailyMaintenance(
   }
 
   // Payment recovery runs after the established maintenance journeys, so a queue or
-  // provider slowdown cannot prevent access revocation or the monthly report.
+  // provider slowdown cannot prevent access revocation.
   try {
     paymentJobsResult = await steps.runStripeBackgroundJobs({
       inboxLimit: 8,
@@ -242,6 +224,25 @@ export async function runDailyMaintenance(
     logSafeError("Daily maintenance: Stripe background recovery failed", error);
     paymentJobsError = "stripe_background_recovery_failed";
     failedSteps.push("payment_jobs");
+  }
+
+  // After payment recovery, so a sale whose event was still retrying is in the report.
+  const scheduledMonthlySalesReportPeriod = getScheduledMonthlySalesReportPeriod(now);
+
+  if (scheduledMonthlySalesReportPeriod) {
+    try {
+      const result = await steps.generateAndDeliverMonthlySalesReport({
+        referenceDate: now,
+        reportMonth: scheduledMonthlySalesReportPeriod.month,
+      });
+
+      monthlySalesReportResult = toMonthlySalesReportDeliveryResponse(result);
+    } catch (error) {
+      logSafeError("Daily maintenance: failed to generate monthly sales report", error);
+      monthlySalesReportError =
+        error instanceof Error ? error.message : "monthly_sales_report_failed";
+      failedSteps.push("monthly_report");
+    }
   }
 
   // HARD-03: after revocation, which may still need an issued link, erase the
