@@ -56,7 +56,10 @@ import {
   getTelegramChatMember,
   revokeTelegramChatInviteLink,
 } from "@/lib/telegram/bot-api";
-import { isActiveTelegramMember } from "@/lib/telegram/chat-membership";
+import {
+  isActiveTelegramMember,
+  isUnknownChatParticipantError,
+} from "@/lib/telegram/chat-membership";
 import { ensureOnlineGroupAccessForPayment } from "@/lib/telegram/online-group-access";
 import {
   recordOnlineGroupMemberPresent,
@@ -527,8 +530,7 @@ const checkMembership = async (
       ? "member"
       : "absent";
   } catch (error) {
-    // Telegram's answer for an account it does not find in this chat (2026-11-20).
-    if (error instanceof Error && error.message.includes("PARTICIPANT_ID_INVALID")) {
+    if (isUnknownChatParticipantError(error)) {
       return "absent";
     }
     // A failed check is not an answer: the link is shown.

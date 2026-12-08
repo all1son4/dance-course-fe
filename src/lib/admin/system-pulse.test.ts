@@ -2,8 +2,9 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import type { NightlyRun } from "@/db/nightly-runs";
+import type { TelegramWebhookInfo } from "@/lib/telegram/bot-api";
 
-import { nightlySignal } from "./system-pulse";
+import { nightlySignal, telegramWebhookSignal } from "./system-pulse";
 
 const NOW = new Date("2026-12-09T09:00:00.000Z");
 const HOUR = 3_600_000;
@@ -72,4 +73,36 @@ test("before the first marked run the signal waits, not alarms", () => {
   const signal = nightlySignal({ latest: null, latestOk: null }, NOW);
 
   assert.equal(signal.tone, "neutral");
+});
+
+const webhook = (overrides: Partial<TelegramWebhookInfo> = {}): TelegramWebhookInfo => ({
+  allowed_updates: ["message", "chat_member"],
+  pending_update_count: 0,
+  url: "https://example.test/api/telegram/webhook",
+  ...overrides,
+});
+
+test("a webhook with both update kinds is green", () => {
+  assert.equal(telegramWebhookSignal(webhook(), NOW).tone, "success");
+});
+
+test("a webhook on Telegram's default list cannot see joins and is red", () => {
+  for (const info of [
+    webhook({ allowed_updates: undefined }),
+    webhook({ allowed_updates: ["message"] }),
+  ]) {
+    const signal = telegramWebhookSignal(info, NOW);
+    assert.equal(signal.tone, "danger");
+    assert.equal(signal.value, "Не видит входы в чаты");
+  }
+});
+
+test("a webhook without messages is red for the bot's commands", () => {
+  const signal = telegramWebhookSignal(
+    webhook({ allowed_updates: ["chat_member"] }),
+    NOW,
+  );
+
+  assert.equal(signal.tone, "danger");
+  assert.equal(signal.value, "Не получает сообщения");
 });
