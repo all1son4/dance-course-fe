@@ -44,6 +44,12 @@ const stubTelegram = (context: TestContext, previousStatus: string) => {
       const method = String(url).split("/").pop() ?? "";
       const body = JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown>;
       calls.push({ body, method });
+      if (method === "getChatMember" && previousStatus === "never-there") {
+        return Response.json(
+          { description: "Bad Request: PARTICIPANT_ID_INVALID", ok: false },
+          { status: 400 },
+        );
+      }
       const result =
         method === "createChatInviteLink"
           ? { invite_link: `https://t.me/+removal${randomUUID().slice(0, 8)}` }
@@ -174,6 +180,28 @@ test("an administrator of the previous chat is never removed", async (t) => {
       calls.some((call) => call.method === "banChatMember"),
       false,
     );
+  } finally {
+    await cleanup();
+  }
+});
+
+test("someone never in the previous chat is skipped, not retried as a failure", async (t) => {
+  const calls = stubTelegram(t, "never-there");
+  const { cleanup, newChat, record } = await setUp(true);
+  try {
+    assert.equal(await joinNewCohort(record, newChat), true);
+
+    assert.equal(
+      calls.some((call) => call.method === "banChatMember"),
+      false,
+    );
+    const [job] = await client<{ attempt_count: number; status: string }[]>`
+      SELECT effect.status, effect.attempt_count FROM purchase_side_effects effect
+      JOIN purchases purchase ON purchase.id = effect.purchase_id
+      WHERE purchase.payment_intent_id = ${record.payment_intent_id}
+        AND effect.kind = 'online_group_previous_chat_removal'`;
+    assert.equal(job?.status, "skipped");
+    assert.equal(job?.attempt_count, 1);
   } finally {
     await cleanup();
   }
