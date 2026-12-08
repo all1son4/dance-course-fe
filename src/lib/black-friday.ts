@@ -1,15 +1,16 @@
 /**
  * Black Friday 2026 — the whole campaign in one place.
  *
- * Inside the window the storefront and the checkout sell the current choreography
+ * Inside the window the storefront and the checkout sold the current choreography
  * tutorials at 10 € / 45 PLN and the Inspiration Hub at its full price for 16 weeks
- * instead of 8. Outside it everything is exactly as before: the window closes on its
- * own at 30.11 23:59:59 Warsaw time, without a deploy. To stop the campaign earlier,
- * set BLACK_FRIDAY_ENABLED to false.
+ * instead of 8. The campaign ended on 30.11.2026 23:59:59 Warsaw time and is switched
+ * off here, like the Birthday Drop: the code stays for another round. To run one, set
+ * new dates and prices and turn BLACK_FRIDAY_ENABLED back on.
  *
- * What stays after the end, on purpose: periods already bought for 112 days keep
- * their length (the Hub engine reads it from each right), and those purchases keep
- * their Black Friday mark in «Мой доступ» until their access ends.
+ * What stays after the end, on purpose, whatever the switch says: periods already
+ * bought for 112 days keep their length (the Hub engine reads it from each right),
+ * and those purchases keep their Black Friday mark in «Мой доступ» until their access
+ * ends (`isBlackFridayPurchase` reads the dates only).
  */
 import {
   HER_LIES_WITHOUT_MENTOR_OFFER_ID,
@@ -21,7 +22,7 @@ import {
 } from "@/constants/sellable-products";
 
 /** Master switch. False ends the campaign at once, whatever the dates say. */
-export const BLACK_FRIDAY_ENABLED = true;
+export const BLACK_FRIDAY_ENABLED = false;
 
 export const BLACK_FRIDAY_STARTS_AT = new Date("2026-11-24T00:00:00+01:00");
 /** Exclusive: the last moment of the campaign is 30.11.2026 23:59:59 in Warsaw. */
