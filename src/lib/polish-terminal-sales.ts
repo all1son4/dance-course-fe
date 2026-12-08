@@ -13,6 +13,8 @@ const shiftCalendarDate = (dateValue: string, days: number) => {
 };
 
 export type PolishTerminalReminderPeriod = {
+  /** Tonight's Europe/Warsaw calendar date: one reminder per date. */
+  dateValue: string;
   endUtcIso: string;
   monthValue: string;
   reminderDateValue: string;
@@ -21,8 +23,9 @@ export type PolishTerminalReminderPeriod = {
 
 /**
  * Opens the reminder window seven calendar days before the month's last day in
- * Europe/Warsaw. The window stays open through month-end so a missed daily cron
- * can recover; the outbox's month key still permits only one notification.
+ * Europe/Warsaw and keeps it open through month-end: every night inside it may
+ * remind once about the current month. The next month never reminds about the
+ * previous one; the admin tile keeps showing those.
  */
 export const getScheduledPolishTerminalReminderPeriod = (
   now: Date,
@@ -43,6 +46,7 @@ export const getScheduledPolishTerminalReminderPeriod = (
   }
 
   return {
+    dateValue: currentDateValue,
     endUtcIso: range.end.toISOString(),
     monthValue,
     reminderDateValue,
