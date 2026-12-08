@@ -19,48 +19,6 @@ export const Container = styled.div`
   width: 100%;
 `;
 
-export const Label = styled.label`
-  position: relative;
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  width: 100%;
-  cursor: pointer;
-  user-select: none;
-  transition: opacity var(--motion-base, 220ms) var(--ease-standard, ease);
-
-  & > input:checked + div {
-    border-color: var(--ink);
-    background: var(--ink);
-  }
-
-  & > input:checked + div svg {
-    opacity: 1;
-    transform: scale(1);
-  }
-
-  &:has(input:disabled) {
-    cursor: not-allowed;
-    opacity: var(--opacity-disabled);
-  }
-
-  @media (hover: hover) and (pointer: fine) {
-    &:hover > input:not(:checked):not(:disabled) + div {
-      border-color: var(--ink);
-    }
-  }
-
-  & > input:focus-visible + div {
-    border-color: var(--ink);
-    outline: var(--focus-ring);
-    outline-offset: 3px;
-  }
-
-  & > input[aria-invalid="true"]:not(:checked) + div {
-    border-color: var(--danger);
-  }
-`;
-
 export const InputField = styled.input`
   position: absolute;
   width: 1px;
@@ -101,6 +59,51 @@ export const Mark = styled.span<MarkStyleProps>`
 
   & svg path {
     fill: rgba(255, 255, 255, 1);
+  }
+`;
+
+/* The state rules below name the input and the box by their components, not
+   by tag: when Mark went from div to span, "+ div" stopped matching and the
+   tick, fill, hover, focus ring and error border all vanished silently. */
+export const Label = styled.label`
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  width: 100%;
+  cursor: pointer;
+  user-select: none;
+  transition: opacity var(--motion-base, 220ms) var(--ease-standard, ease);
+
+  & > ${InputField}:checked + ${Mark} {
+    border-color: var(--ink);
+    background: var(--ink);
+  }
+
+  & > ${InputField}:checked + ${Mark} svg {
+    opacity: 1;
+    transform: scale(1);
+  }
+
+  &:has(input:disabled) {
+    cursor: not-allowed;
+    opacity: var(--opacity-disabled);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    &:hover > ${InputField}:not(:checked):not(:disabled) + ${Mark} {
+      border-color: var(--ink);
+    }
+  }
+
+  & > ${InputField}:focus-visible + ${Mark} {
+    border-color: var(--ink);
+    outline: var(--focus-ring);
+    outline-offset: 3px;
+  }
+
+  & > ${InputField}[aria-invalid="true"]:not(:checked) + ${Mark} {
+    border-color: var(--danger);
   }
 `;
 
