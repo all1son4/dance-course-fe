@@ -1731,7 +1731,6 @@
   },
   "SignupFormPage": {
     "cardTitle": "Анкета",
-    "lead": "Запись открыта",
     "facts": {
       "closesAt": "Запись до",
       "seats": "Свободных мест",

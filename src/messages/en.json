@@ -1716,8 +1716,7 @@
     }
   },
   "SignupFormPage": {
-    "cardTitle": "Sign-up form",
-    "lead": "Sign-up is open",
+    "cardTitle": "Form",
     "facts": {
       "closesAt": "Sign up by",
       "seats": "Places left",

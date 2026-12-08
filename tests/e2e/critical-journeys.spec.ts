@@ -148,7 +148,7 @@ test("[BEH-ENTRY-02] Online Group entry follows the authoritative sales switch a
       // meanwhile shows its card instead of the questionnaire.
       await expect(
         page.getByRole("heading", {
-          name: /^(Sign-up form|Sign-up is closed|No places left)$/u,
+          name: /^(Form|Sign-up is closed|No places left)$/u,
         }),
       ).toBeVisible();
     }
