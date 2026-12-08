@@ -232,8 +232,14 @@ export const jsonNoStore = (
   });
 
 /** The checkout session id a browser sent: letters, digits, _ and -, at most 96. */
-export const normalizeCheckoutSessionId = (value: string | null | undefined) =>
-  (value?.trim() ?? "").replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 96);
+/** A request body field as text: anything that is not a string reads as empty. */
+export const bodyText = (value: unknown) =>
+  typeof value === "string" ? value.trim() : "";
+
+export const normalizeCheckoutSessionId = (value: unknown) =>
+  bodyText(value)
+    .replace(/[^a-zA-Z0-9_-]/g, "")
+    .slice(0, 96);
 
 /** Secret comparison that takes the same time wherever the strings differ. */
 export const areEqualInTimingSafeWay = (left: string, right: string) => {
