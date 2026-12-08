@@ -3,6 +3,7 @@ import {
   retryInvitationLinks,
 } from "@/lib/access-invitations/page";
 import {
+  bodyText,
   getBrowserJsonRequestErrorResponse,
   jsonErrorNoStore,
   jsonNoStore,
@@ -74,8 +75,8 @@ export async function POST(request: Request) {
       return errorResponse;
     }
 
-    const token = body?.token?.trim().slice(0, 300) ?? "";
-    const idToken = body?.idToken?.trim() ?? "";
+    const token = bodyText(body?.token).slice(0, 300);
+    const idToken = bodyText(body?.idToken);
 
     if (body?.action === "links") {
       const retry = await retryInvitationLinks(token);
@@ -83,7 +84,7 @@ export async function POST(request: Request) {
         ? jsonErrorNoStore(retry.errorCode, { status: ERROR_STATUS[retry.errorCode] })
         : jsonNoStore(retry);
     }
-    const nonce = body?.nonce?.trim().slice(0, 160) ?? "";
+    const nonce = bodyText(body?.nonce).slice(0, 160);
 
     if (!token || !idToken) {
       return jsonErrorNoStore("invalid_request_body", { status: 400 });
