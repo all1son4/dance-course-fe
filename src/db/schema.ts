@@ -1296,6 +1296,38 @@ export const operationalEvents = pgTable(
   ],
 );
 
+/**
+ * One row per nightly maintenance run, so the admin pulse can tell a run that
+ * failed or never happened from a quiet night. Step codes and counts only, never a
+ * person; rows older than the event log's retention are deleted by the same run.
+ */
+export const nightlyRuns = pgTable(
+  "nightly_runs",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    startedAt: timestamp("started_at", { withTimezone: true }).notNull(),
+    /** Null while the run is going, or when it stopped before its end (a timeout). */
+    finishedAt: timestamp("finished_at", { withTimezone: true }),
+    ok: boolean("ok"),
+    /** Codes of the steps that failed, in run order. */
+    failedSteps: text("failed_steps")
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
+    /** Expired members the run could not remove from their chat. */
+    revokeFailures: integer("revoke_failures").notNull().default(0),
+    createdAt: createdAt(),
+  },
+  (table) => [
+    check("nightly_runs_revoke_failures_check", sql`${table.revokeFailures} >= 0`),
+    check(
+      "nightly_runs_finished_check",
+      sql`(${table.finishedAt} IS NULL) = (${table.ok} IS NULL)`,
+    ),
+    index("nightly_runs_started_at_idx").on(table.startedAt),
+  ],
+);
+
 /** The site's own sign-up forms (instead of Google Forms), named places on the site. */
 export const SIGNUP_FORM_PLACES = ["offline-beginners", "impro-room"] as const;
 export type SignupFormPlace = (typeof SIGNUP_FORM_PLACES)[number];
