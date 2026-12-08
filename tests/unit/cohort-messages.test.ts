@@ -116,6 +116,17 @@ test("the reminder speaks to Plus members and offers Plus and the library only",
   assert.doesNotMatch(reminder, /[А-яЁё]/u);
 });
 
+test("the reminder posted on the last day itself says today", () => {
+  const reminder = buildCohortGraceReminder({
+    accessEndsAt: ACCESS_ENDS_AT,
+    isLastDay: true,
+    nextCohortStartsAt: NEXT_START,
+  });
+
+  assert.match(reminder, /^⏳ Today, \*24 January\*, is the last day/u);
+  assert.match(reminder, /this price is valid until \*24 January\* inclusive/u);
+});
+
 test("the post markup turns into Telegram HTML and escapes everything else", () => {
   assert.equal(
     renderTelegramPostHtml("*Bold* & ~old~ <x>\n> quoted *line*\n> second\n\nend"),

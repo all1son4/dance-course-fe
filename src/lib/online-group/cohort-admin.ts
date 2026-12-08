@@ -493,8 +493,11 @@ export async function enqueueDueCohortGraceReminders(now = new Date()) {
   const today = toWarsawDay(now);
 
   for (const { cohort, next: nextCohort } of rows) {
-    if (!cohort.accessEndsAt || getGraceReminderDay(cohort.accessEndsAt) !== today)
-      continue;
+    if (!cohort.accessEndsAt) continue;
+    // The day before the last day; a missed night catches up on the last day itself,
+    // and the deduplication key keeps it to one post.
+    const isLastDay = toWarsawDay(getPlusHubLastDay(cohort.accessEndsAt)) === today;
+    if (getGraceReminderDay(cohort.accessEndsAt) !== today && !isLastDay) continue;
     result.due += 1;
     const links = await findCohortRenewalLinks(db, {
       cohortMainChatId: cohort.mainChatId,
@@ -509,6 +512,7 @@ export async function enqueueDueCohortGraceReminders(now = new Date()) {
         pin: false,
         text: buildCohortGraceReminder({
           accessEndsAt: cohort.accessEndsAt,
+          isLastDay,
           nextCohortStartsAt: nextCohort.startsAt,
         }),
       },

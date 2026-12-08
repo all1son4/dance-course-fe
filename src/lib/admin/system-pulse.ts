@@ -1,4 +1,5 @@
 import { getDatabaseClient } from "@/db/client";
+import { type NightlyRun, readLatestNightlyRuns } from "@/db/nightly-runs";
 import { readOperationalDatabaseStatus } from "@/db/operational-status";
 import { getTelegramWebhookInfo } from "@/lib/telegram/bot-api";
 import { HOUR_MS } from "@/lib/time";
@@ -137,6 +138,100 @@ const telegramSignal = async (now: Date): Promise<PulseSignal> => {
   }
 };
 
+const NIGHTLY_STEP_NAMES: Record<string, string> = {
+  access_revocation: "удаление людей с закончившимся доступом",
+  access_revocation_time_budget:
+    "удаление людей из чатов (не хватило времени, остальных уберёт следующая ночь)",
+  business_jobs: "очередь писем и Telegram",
+  choreo_reminders: "напоминания хореографии",
+  cohort_reminders: "напоминание в чате потока",
+  hub_reminders: "напоминания Hub",
+  hub_start_invites: "ссылки на старт Hub",
+  monthly_report: "месячный отчёт",
+  old_records: "удаление старых записей журнала",
+  payment_jobs: "дообработка оплат Stripe",
+  polish_reminder: "напоминание о кассе",
+  signup_answers: "удаление старых ответов форм",
+  spent_links: "стирание использованных ссылок",
+};
+
+/** A run that started this long ago and wrote no end did not finish. */
+const NIGHTLY_RUN_STALL_MS = 15 * 60_000;
+/** The cron runs every 24 h; two more hours absorb a late start. */
+const NIGHTLY_RUN_MISSING_MS = 26 * HOUR_MS;
+
+/** The nightly maintenance: did it run, and did everything in it work. */
+export const nightlySignal = (
+  { latest, latestOk }: { latest: NightlyRun | null; latestOk: NightlyRun | null },
+  now: Date,
+): PulseSignal => {
+  const label = "Ночной прогон";
+
+  if (!latest) {
+    return {
+      id: "nightly",
+      label,
+      value: "Ещё не было",
+      detail: "Отметка появится после первого ночного прогона (04:00 по Варшаве).",
+      tone: "neutral",
+    };
+  }
+
+  if (!latest.finishedAt) {
+    const stalled = now.getTime() - latest.startedAt.getTime() > NIGHTLY_RUN_STALL_MS;
+    return {
+      id: "nightly",
+      label,
+      value: stalled ? "Не дошёл до конца" : "Идёт сейчас",
+      detail: stalled
+        ? `Прогон начался ${formatAgo(latest.startedAt, now)} и не записал итог. Напиши разработчику.`
+        : "Ночной прогон работает прямо сейчас.",
+      tone: stalled ? "danger" : "neutral",
+    };
+  }
+
+  if (!latest.ok) {
+    const failed = latest.failedSteps.map((code) => NIGHTLY_STEP_NAMES[code] ?? code);
+    return {
+      id: "nightly",
+      label,
+      value: "Были сбои",
+      detail: [
+        `Прогон ${formatAgo(latest.startedAt, now)}.`,
+        failed.length > 0 ? `Не выполнилось: ${failed.join(", ")}.` : "",
+        latest.revokeFailures > 0
+          ? `Не получилось убрать из чатов людей с закончившимся доступом: ${latest.revokeFailures}.`
+          : "",
+        "Причины в журнале ниже.",
+      ]
+        .filter(Boolean)
+        .join(" "),
+      tone: "danger",
+    };
+  }
+
+  if (
+    !latestOk ||
+    now.getTime() - latestOk.startedAt.getTime() > NIGHTLY_RUN_MISSING_MS
+  ) {
+    return {
+      id: "nightly",
+      label,
+      value: "Не было больше суток",
+      detail: `Последний прогон ${formatAgo(latest.startedAt, now)}. Напиши разработчику: крон в Vercel не запускается.`,
+      tone: "danger",
+    };
+  }
+
+  return {
+    id: "nightly",
+    label,
+    value: `Прошёл ${formatAgo(latest.startedAt, now)}`,
+    detail: "Ночью всё выполнилось.",
+    tone: "success",
+  };
+};
+
 /**
  * Queue figures come from the same reading as the «Системы» block below, so the two
  * never disagree: only jobs that are due count, not ones scheduled for later. A caller
@@ -146,10 +241,12 @@ export async function getSystemPulse(
   now = new Date(),
   statusRead?: ReturnType<typeof readOperationalDatabaseStatus>,
 ): Promise<SystemPulse> {
-  const [db, telegram, status] = await Promise.all([
+  const [db, telegram, status, nightlyRuns] = await Promise.all([
     readDatabaseSignals(now),
     telegramSignal(now),
     statusRead ?? readOperationalDatabaseStatus(),
+    // The pulse stays up without the marks (a database before migration 0036).
+    readLatestNightlyRuns().catch(() => null),
   ]);
   const failRate = db.attempts24h > 0 ? db.failed24h / db.attempts24h : 0;
   const stripeBacklog = status.inbox.ready + status.inbox.working;
@@ -227,6 +324,15 @@ export async function getSystemPulse(
               : "success",
     },
     telegram,
+    nightlyRuns
+      ? nightlySignal(nightlyRuns, now)
+      : {
+          id: "nightly",
+          label: "Ночной прогон",
+          value: "Нет данных",
+          detail: "Не удалось прочитать отметки ночного прогона.",
+          tone: "warning",
+        },
   ];
 
   return { generatedAt: now.toISOString(), signals };

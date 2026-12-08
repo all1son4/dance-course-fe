@@ -141,7 +141,7 @@ export const SystemPulsePanel = ({ onUnauthorized }: { onUnauthorized: () => voi
         <Muted>Показатели не загрузились. Попробую снова через минуту.</Muted>
       ) : (
         <Grid>
-          {Array.from({ length: 6 }, (_, index) => (
+          {Array.from({ length: 7 }, (_, index) => (
             <Skeleton key={index} $height={92} />
           ))}
         </Grid>

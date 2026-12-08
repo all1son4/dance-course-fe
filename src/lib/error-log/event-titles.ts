@@ -85,6 +85,14 @@ const TITLES: Record<string, string> = {
   "Failed to verify an invitation Telegram login":
     "Не удалось проверить вход Telegram на странице приглашения",
   "Stripe background jobs failed": "Обработка оплат Stripe прервалась",
+  "Daily maintenance: failed to record the run":
+    "Ночная задача: не удалось записать отметку о прогоне",
+  "Failed to record expired Online Group access":
+    "Не удалось записать в базу, что доступ к чату закончился",
+  "Failed to record revoked Telegram channel access":
+    "Не удалось записать в базу, что доступ к каналу закончился",
+  "Failed to remove an unexpected Online Group member":
+    "Не удалось убрать из чата потока человека без доступа",
 };
 
 const PREFIXES: [RegExp, string][] = [
@@ -98,6 +106,7 @@ const PREFIXES: [RegExp, string][] = [
   ],
   [/^Unhandled server error: (.+)$/u, "Необработанная ошибка сервера: $1"],
   [/^Failed to load (.+)$/u, "Не загрузилось: $1"],
+  [/^Failed to parse (.+)$/u, "Настройка $1 не читается, в ней ошибка"],
 ];
 
 export const titleOfEvent = (event: string): string => {
