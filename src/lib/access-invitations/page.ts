@@ -16,7 +16,7 @@ import {
   getTelegramLoginClientId,
   getTelegramUserIdFromClaims,
   isTelegramLoginConfigured,
-  verifyTelegramLoginIdToken,
+  readTelegramLoginClaims,
   verifyTelegramLoginNonce,
 } from "@/lib/telegram/login";
 
@@ -151,9 +151,10 @@ export async function confirmAccessInvitation({
 
   let telegramUserId: string;
   try {
-    telegramUserId = getTelegramUserIdFromClaims(
-      await verifyTelegramLoginIdToken(idToken, nonce),
-    );
+    // A buyer's expired or broken login is a refusal, not a failure of the site.
+    const claims = await readTelegramLoginClaims(idToken, nonce);
+    if (!claims) return { status: "error", errorCode: "telegram_login_failed" };
+    telegramUserId = getTelegramUserIdFromClaims(claims);
   } catch (error) {
     logSafeError("Failed to verify an invitation Telegram login", error);
     return { status: "error", errorCode: "telegram_login_failed" };
