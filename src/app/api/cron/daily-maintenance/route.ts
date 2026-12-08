@@ -1,10 +1,9 @@
 import { runStripeBackgroundJobs } from "@/app/api/stripe/webhook/_lib/background-jobs";
 import { deleteOldOperationalEvents } from "@/db/operational-events";
-import { countOutstandingPolishTerminalSales } from "@/db/polish-terminal-sales";
 import { deleteExpiredSignupAnswers } from "@/db/signup-forms-admin";
 import { eraseSpentTelegramAccessTokenValues } from "@/db/telegram-access-token-records";
 import {
-  enqueuePolishTerminalReminder,
+  enqueueDuePolishTerminalReminder,
   runBusinessOperationOutboxJobs,
 } from "@/lib/business-operation-outbox";
 import { enqueueDueChoreoAccessReminders } from "@/lib/choreo-access-reminder-delivery";
@@ -21,7 +20,6 @@ import {
   toMonthlySalesReportDeliveryResponse,
 } from "@/lib/monthly-sales-report";
 import { enqueueDueCohortGraceReminders } from "@/lib/online-group/cohort-admin";
-import { getScheduledPolishTerminalReminderPeriod } from "@/lib/polish-terminal-sales";
 import { logSafeError } from "@/lib/safe-error-log";
 import { revokeExpiredTelegramChannelAccess } from "@/lib/telegram/channel-access-expiry";
 import { revokeExpiredOnlineGroupHubAccess } from "@/lib/telegram/online-group-hub-expiry";
@@ -85,10 +83,9 @@ export async function GET(request: Request) {
   let spentInviteLinksResult: Awaited<
     ReturnType<typeof eraseSpentTelegramAccessTokenValues>
   > | null = null;
-  let polishTerminalReminderResult: {
-    outstandingCount: number;
-    status: "duplicate" | "empty" | "enqueued";
-  } | null = null;
+  let polishTerminalReminderResult: Awaited<
+    ReturnType<typeof enqueueDuePolishTerminalReminder>
+  > = null;
 
   // Sign-up answers keep 12 months after their round stopped taking answers.
   // First, not last: one quick delete in the database, so a later step that
@@ -131,34 +128,12 @@ export async function GET(request: Request) {
     }
   }
 
-  const polishTerminalReminderPeriod = getScheduledPolishTerminalReminderPeriod(now);
-
-  if (polishTerminalReminderPeriod) {
-    try {
-      const outstandingCount = await countOutstandingPolishTerminalSales(
-        polishTerminalReminderPeriod.monthValue,
-      );
-
-      if (outstandingCount === 0) {
-        polishTerminalReminderResult = { outstandingCount, status: "empty" };
-      } else {
-        const enqueued = await enqueuePolishTerminalReminder({
-          deduplicationKey: `polish_terminal_reminder:${polishTerminalReminderPeriod.monthValue}`,
-          monthValue: polishTerminalReminderPeriod.monthValue,
-        });
-
-        polishTerminalReminderResult = {
-          outstandingCount,
-          status: enqueued.duplicate ? "duplicate" : "enqueued",
-        };
-      }
-    } catch (error) {
-      logSafeError(
-        "Daily maintenance: failed to schedule Polish terminal reminder",
-        error,
-      );
-      polishTerminalReminderError = "polish_terminal_reminder_failed";
-    }
+  // Every night of the month's last week while Polish sales wait for the terminal.
+  try {
+    polishTerminalReminderResult = await enqueueDuePolishTerminalReminder(now);
+  } catch (error) {
+    logSafeError("Daily maintenance: failed to schedule Polish terminal reminder", error);
+    polishTerminalReminderError = "polish_terminal_reminder_failed";
   }
 
   try {

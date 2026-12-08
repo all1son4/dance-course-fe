@@ -17,6 +17,7 @@ import {
   replayOutboxJob,
 } from "@/db/transactional-outbox";
 import { deliverAccessInvitationEmail } from "@/lib/access-invitations/service";
+import { getAccountingCalendarDateValue } from "@/lib/accounting-month";
 import { deliverChoreoAccessReminder } from "@/lib/choreo-access-reminder-delivery";
 import {
   isResendQuotaError,
@@ -28,6 +29,7 @@ import { deliverHubPeriodStartInvite } from "@/lib/hub-period-start-invite-deliv
 import { formatReportMonthLabel } from "@/lib/monthly-sales-report";
 import { deliverCohortChatMessage } from "@/lib/online-group/cohort-admin";
 import { deliverPreviousChatRemoval } from "@/lib/online-group/previous-chat-removal";
+import { getScheduledPolishTerminalReminderPeriod } from "@/lib/polish-terminal-sales";
 import { sendTelegramMessage } from "@/lib/telegram/bot-api";
 import {
   getTelegramAlertsBotToken,
@@ -71,6 +73,7 @@ type CampaignEmailDeliveryPayload = {
 };
 
 type PolishTerminalReminderPayload = {
+  dateValue: string;
   monthValue: string;
 };
 
@@ -175,7 +178,7 @@ const parseMonthlyReportDeliveryPayload = (
 
 const parsePolishTerminalReminderPayload = (
   payload: Record<string, unknown>,
-): PolishTerminalReminderPayload => {
+): Pick<PolishTerminalReminderPayload, "monthValue"> => {
   const monthValue = requireString(payload.monthValue, "terminal_reminder_month");
 
   if (!/^\d{4}-(0[1-9]|1[0-2])$/u.test(monthValue)) {
@@ -301,6 +304,14 @@ const deliverMonthlyReport = async (job: ClaimedOutboxJob) => {
 
 const deliverPolishTerminalReminder = async (job: ClaimedOutboxJob) => {
   const { monthValue } = parsePolishTerminalReminderPayload(job.payload);
+
+  // Only the night it was queued for: a retry carried into the next night would
+  // repeat that night's own reminder, and one carried past month-end would remind
+  // about a closed month. A job from the old monthly scheme has no date and goes too.
+  if (job.payload.dateValue !== getAccountingCalendarDateValue(new Date())) {
+    return { skipped: true };
+  }
+
   const outstandingCount = await countOutstandingPolishTerminalSales(monthValue);
 
   // The operator may clear the final checkbox after enqueue but before delivery.
@@ -332,6 +343,8 @@ const deliverPolishTerminalReminder = async (job: ClaimedOutboxJob) => {
     const message = await sendTelegramMessage({
       botToken,
       chatId,
+      // It repeats every night of the window, so it arrives silently.
+      disableNotification: true,
       disableWebPagePreview: true,
       maxAttempts: 1,
       parseMode: "HTML",
@@ -426,17 +439,38 @@ export const enqueueMonthlyReportDelivery = ({
     recipient: payload.email.to,
   });
 
-export const enqueuePolishTerminalReminder = ({
-  deduplicationKey,
-  monthValue,
-}: PolishTerminalReminderPayload & { deduplicationKey: string }) =>
-  enqueueOutboxJob({
-    deduplicationKey,
+/**
+ * One reminder a night inside the window while the current month still has
+ * Polish sales not in the terminal; a second run the same night is a duplicate.
+ * Null outside the window.
+ */
+export const enqueueDuePolishTerminalReminder = async (now: Date) => {
+  const period = getScheduledPolishTerminalReminderPeriod(now);
+
+  if (!period) {
+    return null;
+  }
+
+  const { dateValue, monthValue } = period;
+  const outstandingCount = await countOutstandingPolishTerminalSales(monthValue);
+
+  if (outstandingCount === 0) {
+    return { outstandingCount, status: "empty" as const };
+  }
+
+  const enqueued = await enqueueOutboxJob({
+    deduplicationKey: `polish_terminal_reminder:${monthValue}:${dateValue}`,
     kind: "polish_terminal_reminder",
-    payload: { monthValue },
+    payload: { dateValue, monthValue } satisfies PolishTerminalReminderPayload,
     provider: "telegram",
     recipient: getTelegramAlertsChatId() || null,
   });
+
+  return {
+    outstandingCount,
+    status: enqueued.duplicate ? ("duplicate" as const) : ("enqueued" as const),
+  };
+};
 
 export const processBusinessOperationOutboxJob = (deduplicationKey: string) =>
   processOutboxJobByDeduplicationKey({
