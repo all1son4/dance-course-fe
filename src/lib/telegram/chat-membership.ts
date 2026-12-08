@@ -18,6 +18,13 @@ export const isActiveTelegramMember = (member: TelegramChatMember | undefined) =
 };
 
 /**
+ * Telegram's answer to getChatMember for an account it does not find in that chat
+ * (seen 2026-11-20 for people never in it): an absence, not a failure.
+ */
+export const isUnknownChatParticipantError = (error: unknown) =>
+  error instanceof Error && error.message.includes("PARTICIPANT_ID_INVALID");
+
+/**
  * Whether an account sits in a chat now, by Telegram itself. A failed call is not an
  * absence: it is logged under the caller's own event name and reported as checkFailed.
  */
@@ -34,6 +41,9 @@ export const checkChatMembership = async ({
     const member = await getTelegramChatMember({ chatId, userId });
     return { checkFailed: false, isMember: isActiveTelegramMember(member) };
   } catch (error) {
+    if (isUnknownChatParticipantError(error)) {
+      return { checkFailed: false, isMember: false };
+    }
     logSafeError(failureEvent, error);
     return { checkFailed: true, isMember: false };
   }
