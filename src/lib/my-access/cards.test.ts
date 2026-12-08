@@ -121,6 +121,21 @@ test("a renewed Hub shows the paid end and no urgent renewal", () => {
   assert.equal(cards[0]?.action, undefined);
 });
 
+test("a Black Friday Hub keeps its 112-day end and its mark after the campaign", () => {
+  // Bought inside the window; NOW (30.12) is after it, whatever the switch says.
+  const cards = cardsOf({
+    purchases: [purchase({ boughtAt: new Date("2026-11-27T11:00:00.000Z"), id: "bf" })],
+    rights: [hubPeriod("bf", "2026-11-27T11:00:00.000Z", "2027-03-19T11:00:00.000Z")],
+  });
+
+  assert.equal(cards.length, 1);
+  assert.deepEqual(cards[0]?.status, {
+    key: "hub.activeUntil",
+    values: { date: "2027-03-19T11:00:00.000Z" },
+  });
+  assert.equal(cards[0]?.campaign, "black-friday");
+});
+
 test("a Hub paid ahead of the cycle end waits without a date", () => {
   const cards = cardsOf({
     purchases: [purchase({ id: "a" })],
