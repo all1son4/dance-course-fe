@@ -13,6 +13,7 @@ import {
   recordHubDiscountVerification,
 } from "@/db/hub-discount";
 import {
+  bodyText,
   getBrowserJsonRequestErrorResponse,
   jsonErrorNoStore,
   jsonNoStore,
@@ -28,7 +29,7 @@ import {
   getTelegramLoginClientId,
   getTelegramUserIdFromClaims,
   isTelegramLoginConfigured,
-  verifyTelegramLoginIdToken,
+  readTelegramLoginClaims,
   verifyTelegramLoginNonce,
 } from "@/lib/telegram/login";
 
@@ -98,8 +99,8 @@ const resolveHubDiscountBasis = async (
 
 const verifyHubDiscount = async (body: HubDiscountVerifyBody) => {
   const checkoutSessionId = normalizeCheckoutSessionId(body.checkoutSessionId);
-  const idToken = body.idToken?.trim() ?? "";
-  const nonce = body.nonce?.trim().slice(0, 160) ?? "";
+  const idToken = bodyText(body.idToken);
+  const nonce = bodyText(body.nonce).slice(0, 160);
 
   if (!checkoutSessionId) {
     return jsonErrorNoStore("missing_checkout_session_id", { status: 400 });
@@ -112,7 +113,10 @@ const verifyHubDiscount = async (body: HubDiscountVerifyBody) => {
   }
 
   // The Telegram ID from the login is enough; no @username is required (handoff §7).
-  const claims = await verifyTelegramLoginIdToken(idToken, nonce);
+  const claims = await readTelegramLoginClaims(idToken, nonce);
+  if (!claims) {
+    return jsonErrorNoStore("telegram_login_failed", { status: 403 });
+  }
   const telegramUserId = getTelegramUserIdFromClaims(claims);
   const telegramUsername = claims.preferred_username ?? "";
   const { basis, checkFailed } = await resolveHubDiscountBasis(

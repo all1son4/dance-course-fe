@@ -268,3 +268,22 @@ export const getTelegramUserIdFromClaims = (claims: TelegramLoginClaims) => {
 
   return String(userId).trim();
 };
+
+/**
+ * The login's claims, or null when the buyer's token is not a valid login (expired,
+ * malformed, another audience). A failure on the site's side (no Telegram keys, no
+ * configuration, no network) still throws, so it reaches the event log.
+ */
+export const readTelegramLoginClaims = async (idToken: string, nonce: string) => {
+  try {
+    return await verifyTelegramLoginIdToken(idToken, nonce);
+  } catch (error) {
+    const isBuyerToken =
+      error instanceof SyntaxError ||
+      (error instanceof Error &&
+        error.message.startsWith("telegram_login_") &&
+        !error.message.endsWith("_not_configured"));
+    if (isBuyerToken) return null;
+    throw error;
+  }
+};

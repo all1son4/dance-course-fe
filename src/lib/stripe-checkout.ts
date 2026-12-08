@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import Stripe from "stripe";
 
 import { normalizeInstagramUsername } from "@/lib/checkout/payment.constants";
-import { normalizeCheckoutSessionId } from "@/lib/http-security";
+import { bodyText, normalizeCheckoutSessionId } from "@/lib/http-security";
 
 const stripeSecretKey = process.env.STRIPE_SECRET_KEY ?? "";
 let stripeServer: Stripe | null = null;
@@ -38,8 +38,8 @@ type CheckoutOwnedPaymentIntentResult =
       status?: never;
     };
 
-export const normalizePaymentIntentId = (value: string | null | undefined) => {
-  const normalizedValue = value?.trim() ?? "";
+export const normalizePaymentIntentId = (value: unknown) => {
+  const normalizedValue = bodyText(value);
 
   if (normalizedValue.length > 128) {
     return "";
@@ -285,4 +285,50 @@ export const getStripeServer = () => {
   }
 
   return stripeServer;
+};
+
+/** A PaymentIntent this old in a create response is Stripe's idempotent replay. */
+const REPLAYED_PAYMENT_INTENT_AGE_SECONDS = 30;
+const MAX_CANCELED_REPLAYS = 3;
+
+type PaymentIntentsApi = {
+  create: (
+    params: Stripe.PaymentIntentCreateParams,
+    options?: Stripe.RequestOptions,
+  ) => Promise<Stripe.PaymentIntent>;
+  retrieve: (id: string) => Promise<Stripe.PaymentIntent>;
+};
+
+/**
+ * Creates the checkout's PaymentIntent. Stripe answers a reused idempotency key with
+ * the intent it created first, for 24 hours, even after the checkout canceled it
+ * (tariff A → B → A with the same details): such a replay is checked and, when
+ * canceled, replaced by a new intent under a key derived from the canceled one.
+ */
+export const createUsablePaymentIntent = async (
+  paymentIntents: PaymentIntentsApi,
+  params: Stripe.PaymentIntentCreateParams,
+  options: Stripe.RequestOptions,
+  nowSeconds = () => Date.now() / 1000,
+): Promise<Stripe.PaymentIntent> => {
+  let paymentIntent = await paymentIntents.create(params, options);
+
+  for (let replay = 0; replay < MAX_CANCELED_REPLAYS; replay += 1) {
+    if (nowSeconds() - paymentIntent.created < REPLAYED_PAYMENT_INTENT_AGE_SECONDS) {
+      return paymentIntent;
+    }
+
+    const current = await paymentIntents.retrieve(paymentIntent.id);
+
+    if (current.status !== "canceled") {
+      return paymentIntent;
+    }
+
+    paymentIntent = await paymentIntents.create(params, {
+      ...options,
+      idempotencyKey: `${options.idempotencyKey}:after:${current.id}`,
+    });
+  }
+
+  return paymentIntent;
 };
