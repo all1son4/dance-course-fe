@@ -139,3 +139,12 @@ test("a wrong cron secret is refused before anything runs", async (t) => {
 
   assert.equal(response.status, 401);
 });
+
+test("on a report night the report is built after payments are recovered", async () => {
+  const { ran, steps } = fakeSteps();
+
+  await runDailyMaintenance(new Date("2026-12-01T03:00:00.000Z"), steps);
+
+  assert.ok(ran.indexOf("payment_jobs") < ran.indexOf("monthly_report"));
+  assert.ok(ran.includes("monthly_report"));
+});
