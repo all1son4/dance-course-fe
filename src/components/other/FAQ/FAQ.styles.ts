@@ -110,6 +110,20 @@ export const QuestionItem = styled.li`
   }
 `;
 
+export const Question = styled.span`
+  display: block;
+  font-weight: 400;
+  font-style: normal;
+  font-size: var(--text-lead);
+  line-height: 1.3;
+  margin: 0;
+  color: var(--ink);
+
+  @media (max-width: 880px) {
+    font-size: var(--text-body);
+  }
+`;
+
 export const QuestionBox = styled.button<{ $isOpened: boolean }>`
   appearance: none;
   border: 0;
@@ -137,7 +151,7 @@ export const QuestionBox = styled.button<{ $isOpened: boolean }>`
     bottom: ${({ $isOpened }) => ($isOpened ? "0" : "calc(-1 * var(--faq-row-pad))")};
   }
 
-  & > p {
+  & > ${Question} {
     transition: color var(--motion-base, 220ms) var(--ease-standard, ease);
     ${({ $isOpened }) =>
       $isOpened &&
@@ -161,7 +175,7 @@ export const QuestionBox = styled.button<{ $isOpened: boolean }>`
   }
 
   @media (hover: hover) and (pointer: fine) {
-    &:hover > p {
+    &:hover > ${Question} {
       color: var(--brand);
     }
 
@@ -174,20 +188,6 @@ export const QuestionBox = styled.button<{ $isOpened: boolean }>`
     outline: var(--focus-ring);
     outline-offset: 4px;
     border-radius: 8px;
-  }
-`;
-
-export const Question = styled.span`
-  display: block;
-  font-weight: 400;
-  font-style: normal;
-  font-size: var(--text-lead);
-  line-height: 1.3;
-  margin: 0;
-  color: var(--ink);
-
-  @media (max-width: 880px) {
-    font-size: var(--text-body);
   }
 `;
 

@@ -512,8 +512,14 @@ test("checkout sends all four accepted agreements with the existing customer fie
     const agreement = page.locator(`input[name="${agreementName}"]`);
 
     // The box itself (the first span in the label): the text beside it holds a link.
-    await page.locator(`label[for="${agreementName}"] > span`).first().click();
+    const box = page.locator(`label[for="${agreementName}"] > span`).first();
+
+    await expect(box.locator("svg")).toHaveCSS("opacity", "0");
+    await box.click();
     await expect(agreement).toBeChecked();
+    // The buyer must see the tick, not only the hidden input flip: a "+ div"
+    // selector once missed the span box and every tick vanished in production.
+    await expect(box.locator("svg")).toHaveCSS("opacity", "1");
   }
 
   const requestBody = await paymentIntentBody;
