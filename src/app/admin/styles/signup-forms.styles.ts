@@ -2,7 +2,7 @@ import styled from "styled-components";
 
 import { hitArea } from "@/styles/mixins/hitArea";
 
-import { focusVisible, IconButton } from "../ui/primitives";
+import { fieldFocus, focusVisible, IconButton } from "../ui/primitives";
 
 /*
  * «Формы записи» (mockups AdminList / AdminEditor / AdminAnswers / AdminMobile,
@@ -801,11 +801,10 @@ export const NoteInput = styled.input`
     background: rgba(255, 255, 255, 0.7);
   }
 
+  ${fieldFocus}
+
   &:focus-visible {
-    outline: none;
-    border-color: var(--a-accent);
     background: var(--a-surface);
-    box-shadow: var(--a-focus);
   }
 
   @media (max-width: 640px) {
