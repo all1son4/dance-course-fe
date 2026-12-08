@@ -24,6 +24,16 @@ export const focusVisible = css`
   }
 `;
 
+/* Text fields match :focus-visible on a mouse click too, so instead of the ring
+   their own edge turns wine and reads as 2px (border + inset), box unchanged. */
+export const fieldFocus = css`
+  &:focus-visible {
+    outline: none;
+    border-color: var(--a-accent);
+    box-shadow: inset 0 0 0 1px var(--a-accent);
+  }
+`;
+
 /** The small grey caps caption over a block: «КОМУ», «ДОСТУПЫ», journal areas. */
 export const capsLabel = css`
   color: var(--a-ink-3);
