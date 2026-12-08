@@ -149,8 +149,9 @@ export const getAccountingDateTimeValue = (date: Date) => {
   return `${year}-${pad2(month)}-${pad2(day)} ${pad2(hour)}:${pad2(minute)}:${pad2(second)}`;
 };
 
-export const isFirstAccountingCalendarDay = (date: Date) =>
-  getAccountingCalendarParts(date).day === 1;
+/** The day of the month in Warsaw, 1–31. */
+export const getAccountingCalendarDay = (date: Date) =>
+  getAccountingCalendarParts(date).day;
 
 export const getPreviousAccountingMonthValue = (monthValue: string) => {
   const parsedMonth = parseAccountingMonthValue(monthValue);

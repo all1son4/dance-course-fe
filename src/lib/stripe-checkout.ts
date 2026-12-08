@@ -279,7 +279,9 @@ export const getStripeServer = () => {
   }
 
   if (!stripeServer) {
-    stripeServer = new Stripe(stripeSecretKey);
+    // The SDK waits 80 s by default, longer than a route's 60 s; Stripe retries with
+    // the same idempotency key, so a retry never charges twice.
+    stripeServer = new Stripe(stripeSecretKey, { maxNetworkRetries: 2, timeout: 15_000 });
   }
 
   return stripeServer;

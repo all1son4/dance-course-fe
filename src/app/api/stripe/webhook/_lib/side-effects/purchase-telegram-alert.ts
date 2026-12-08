@@ -29,6 +29,26 @@ import { shouldRunPurchaseSuccessSideEffects } from "./eligibility";
 import { getPaidHubPeriodDays } from "./purchase-access";
 import { shouldSendPurchaseSideEffectForEnvironment } from "./runtime";
 
+/** How long the alert waits for the email's outcome after the payment. */
+const ALERT_WAITS_FOR_EMAIL_MS = 30_000;
+
+/** The alert holds back only for an unfinished email of a fresh payment. */
+export const shouldAlertWaitForEmail = ({
+  emailUnfinished,
+  now = Date.now(),
+  paidAtUnix,
+}: {
+  emailUnfinished: boolean;
+  now?: number;
+  paidAtUnix: number;
+}) => emailUnfinished && now - paidAtUnix * 1000 < ALERT_WAITS_FOR_EMAIL_MS;
+
+/** A sendMessage error carrying Telegram's own answer, not a lost connection. */
+export const isTelegramRefusal = (error: unknown) =>
+  error instanceof Error &&
+  error.message.startsWith("telegram_api_failed:sendMessage:") &&
+  !error.message.endsWith(":unknown_error");
+
 export class TelegramAlertDeliveryUncertainError extends Error {
   readonly retryable = false;
 
@@ -163,18 +183,18 @@ export const deliverPurchaseAlertFromOutbox = async ({
 
   const paymentIntentId = handledEvent.paymentRecord.payment_intent_id;
 
-  // The alert is the operator's final report on the purchase: it must not
-  // race the email/access job whose statuses it renders. While that job is
-  // still running, back off so the outbox redelivers the alert once the
-  // state is final.
-  // A retryable email failure is still on its way (it usually goes out on the next
-  // attempt seconds later); only a dead-lettered one is reported as "не отправлено".
-  if (
-    isEmailDeliveryInFlight(handledEvent.paymentRecord) ||
-    (purchaseId !== null &&
-      (await findPurchaseOutboxJobState(purchaseId, "purchase_success_email"))?.status ===
-        "failed")
-  ) {
+  // The alert renders the email/access outcome, so it waits for the email job while
+  // the payment is fresh (the after-response passes retry it for about 45 s). After
+  // that the sale is reported anyway, with the email shown as still on its way: a
+  // stuck email must not hide the sale until the night.
+  const emailRetrying =
+    purchaseId !== null &&
+    (await findPurchaseOutboxJobState(purchaseId, "purchase_success_email"))?.status ===
+      "failed";
+  const emailUnfinished =
+    emailRetrying || isEmailDeliveryInFlight(handledEvent.paymentRecord);
+
+  if (shouldAlertWaitForEmail({ emailUnfinished, paidAtUnix: event.created })) {
     throw new Error("purchase_alert_waiting_for_email_delivery");
   }
 
@@ -182,7 +202,9 @@ export const deliverPurchaseAlertFromOutbox = async ({
     event,
     handledEvent,
     paymentIntentId,
-    paymentRecord: handledEvent.paymentRecord,
+    paymentRecord: emailRetrying
+      ? { ...handledEvent.paymentRecord, email_delivery_status: "pending" }
+      : handledEvent.paymentRecord,
     purchaseId,
   });
   // Telegram Bot API has no idempotency key for sendMessage. The outbox owns the
@@ -204,7 +226,12 @@ export const deliverPurchaseAlertFromOutbox = async ({
       }),
       text: alertText,
     });
-  } catch {
+  } catch (error) {
+    // Telegram's own refusal (a rate limit, a bad request) means nothing was posted,
+    // so the outbox may try again; anything else may have posted it.
+    if (isTelegramRefusal(error)) {
+      throw error;
+    }
     throw new TelegramAlertDeliveryUncertainError();
   }
 
