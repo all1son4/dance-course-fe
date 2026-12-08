@@ -4,6 +4,7 @@ import type { ClaimedOutboxJob } from "@/db/transactional-outbox";
 import { nonRetryable } from "@/db/transactional-outbox";
 import { getTelegramChatMember } from "@/lib/telegram/bot-api";
 import { kickUnexpectedMember } from "@/lib/telegram/bot-api";
+import { isUnknownChatParticipantError } from "@/lib/telegram/chat-membership";
 
 /**
  * HUB-D44, plan section 6.5: removes the buyer from the previous cohort's chat with
@@ -26,10 +27,19 @@ export const deliverPreviousChatRemoval = async (job: ClaimedOutboxJob) => {
     return { skipped: true };
   }
 
-  const member = await getTelegramChatMember({
-    chatId: previousChatId,
-    userId: telegramUserId,
-  });
+  let member: Awaited<ReturnType<typeof getTelegramChatMember>>;
+  try {
+    member = await getTelegramChatMember({
+      chatId: previousChatId,
+      userId: telegramUserId,
+    });
+  } catch (error) {
+    // Someone new to the cohorts was never in the previous chat: nothing to remove.
+    if (isUnknownChatParticipantError(error)) {
+      return { skipped: true };
+    }
+    throw error;
+  }
   const status = member?.status?.trim() ?? "";
 
   if (status !== "member" && status !== "restricted") {
