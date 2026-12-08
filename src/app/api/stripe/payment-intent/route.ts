@@ -61,6 +61,7 @@ import {
 } from "@/lib/sellable-products-localization";
 import {
   createPaymentIntentIdempotencyKey,
+  createUsablePaymentIntent,
   getResolvedCheckoutLocale,
   getStripeServer,
   normalizePaymentIntentCustomerData,
@@ -90,6 +91,29 @@ type CreatePaymentIntentBody = {
   /** The offer as the checkout shows it; absent from pages opened before this check. */
   shownCampaign?: string;
   shownPrice?: number;
+};
+
+const TEXT_FIELDS = [
+  "checkoutLocale",
+  "checkoutSessionId",
+  "currency",
+  "offerId",
+  "productId",
+  "renewalCampaignSlug",
+  "shownCampaign",
+] as const;
+
+/** A field of the wrong type is the client's mistake, answered 400, not a crash. */
+const hasValidFieldTypes = (body: CreatePaymentIntentBody) => {
+  const fields = body as Record<string, unknown>;
+  return (
+    TEXT_FIELDS.every(
+      (name) => fields[name] === undefined || typeof fields[name] === "string",
+    ) &&
+    (fields.shownPrice === undefined || typeof fields.shownPrice === "number") &&
+    (fields.customerData === undefined ||
+      (typeof fields.customerData === "object" && fields.customerData !== null))
+  );
 };
 
 export const runtime = "nodejs";
@@ -660,7 +684,7 @@ export async function POST(request: Request): Promise<Response> {
       return bodyErrorResponse;
     }
 
-    if (!body) {
+    if (!body || !hasValidFieldTypes(body)) {
       return jsonErrorNoStore("invalid_request_body", { status: 400 });
     }
 
@@ -695,7 +719,8 @@ export async function POST(request: Request): Promise<Response> {
     }
 
     const paymentIntentParams = createPaymentIntentParams(context, localizedCheckout);
-    const paymentIntent = await stripe.paymentIntents.create(
+    const paymentIntent = await createUsablePaymentIntent(
+      stripe.paymentIntents,
       paymentIntentParams,
       createPaymentIntentRequestOptions(context, paymentIntentParams),
     );

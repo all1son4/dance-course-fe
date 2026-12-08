@@ -5,6 +5,7 @@ import {
   upsertRenewalVerification,
 } from "@/db/renewal-campaigns";
 import {
+  bodyText,
   getBrowserJsonRequestErrorResponse,
   jsonErrorNoStore,
   jsonNoStore,
@@ -21,7 +22,7 @@ import {
   getTelegramLoginClientId,
   getTelegramUserIdFromClaims,
   isTelegramLoginConfigured,
-  verifyTelegramLoginIdToken,
+  readTelegramLoginClaims,
   verifyTelegramLoginNonce,
 } from "@/lib/telegram/login";
 
@@ -158,8 +159,8 @@ const normalizeRenewalVerifyBody = (
 ): NormalizedRenewalVerifyBody => ({
   checkoutSessionId: normalizeCheckoutSessionId(body.checkoutSessionId),
   claimedUsername: normalizeUsername(body.claimedUsername),
-  idToken: body.idToken?.trim() ?? "",
-  nonce: body.nonce?.trim().slice(0, 160) ?? "",
+  idToken: bodyText(body.idToken),
+  nonce: bodyText(body.nonce).slice(0, 160),
   slug: normalizeSlug(body.slug),
 });
 
@@ -262,7 +263,10 @@ const verifyRenewalAccess = async (body: RenewalVerifyBody): Promise<RenewalResp
   }
 
   const { campaign } = campaignResult;
-  const claims = await verifyTelegramLoginIdToken(idToken, nonce);
+  const claims = await readTelegramLoginClaims(idToken, nonce);
+  if (!claims) {
+    return jsonErrorNoStore("telegram_login_failed", { status: 403 });
+  }
   const telegramUserId = getTelegramUserIdFromClaims(claims);
   const telegramUsername = claims.preferred_username ?? "";
 
