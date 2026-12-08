@@ -9,10 +9,10 @@ import { getCanonicalSucceededStripeEvents } from "@/db/stripe-sales";
 import {
   ACCOUNTING_TIME_ZONE,
   getAccountingCalendarDateValue,
+  getAccountingCalendarDay,
   getAccountingMonthRange,
   getAccountingMonthValue,
   getPreviousAccountingMonthValue,
-  isFirstAccountingCalendarDay,
   parseAccountingMonthValue,
 } from "@/lib/accounting-month";
 import {
@@ -316,6 +316,8 @@ const buildSentMonthlySalesReportResult = ({
   status: "sent" as const,
 });
 
+const MONTHLY_SALES_REPORT_LAST_TRY_DAY = 3;
+
 export const getScheduledMonthlySalesReportPeriod = (
   date: Date,
 ): MonthlySalesReportPeriod | null => {
@@ -323,7 +325,9 @@ export const getScheduledMonthlySalesReportPeriod = (
     return null;
   }
 
-  if (!isFirstAccountingCalendarDay(date)) {
+  // The 1st, with the 2nd and 3rd as catch-up nights: a report already sent is not
+  // sent again, one that failed (missing Stripe data) is tried the next night.
+  if (getAccountingCalendarDay(date) > MONTHLY_SALES_REPORT_LAST_TRY_DAY) {
     return null;
   }
 

@@ -27,7 +27,7 @@ const increment = (counts: WorkerCounts, status: WorkerStatus) => {
 const hasRetry = (result: Awaited<ReturnType<typeof runStripeBackgroundJobs>>) =>
   result.inbox.retry > 0 || result.outbox.retry > 0;
 
-const wait = (delayMs: number) =>
+const waitFor = (delayMs: number) =>
   new Promise<void>((resolve) => {
     setTimeout(resolve, delayMs);
   });
@@ -77,22 +77,28 @@ export const runStripeBackgroundJobs = async ({
   return { inbox, outbox };
 };
 
+const RETRY_PASS_DELAYS_MS = [5_500, 10_500, 20_500];
+
 export const scheduleStripeBackgroundJobs = ({
   run = runStripeBackgroundJobs,
   schedule = after,
+  wait = waitFor,
 }: {
   run?: typeof runStripeBackgroundJobs;
   schedule?: (task: () => Promise<void>) => void;
+  wait?: (delayMs: number) => Promise<void>;
 } = {}): boolean => {
   try {
     schedule(async () => {
       try {
-        if (hasRetry(await run())) {
-          // The first repository backoff is five seconds. One bounded second pass
-          // handles ordinary transient failures while staying inside the route's
-          // 60-second after() budget; later webhooks and daily recovery handle more.
-          await wait(5_500);
-          await run();
+        let result = await run();
+        // The queue's backoff is 5, 10, 20 s: follow it while the function has time
+        // (about 45 s of the route's 60), so a short provider outage heals within a
+        // minute; a longer one waits for the next webhook or the nightly run.
+        for (const delayMs of RETRY_PASS_DELAYS_MS) {
+          if (!hasRetry(result)) break;
+          await wait(delayMs);
+          result = await run();
         }
       } catch (error) {
         logSafeError("Stripe background jobs failed", error);
