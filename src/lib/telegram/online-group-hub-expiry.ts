@@ -47,6 +47,8 @@ export type HubExpiryProblems = {
 };
 
 type HubExpiryResult = {
+  /** Groups left for the next run because the run's time budget ran out. */
+  deferredGroups: number;
   failedGroups: number;
   problems: HubExpiryProblems;
   processedGroups: number;
@@ -227,11 +229,14 @@ const markClassifiedHubBindingsRemoved = async (
  */
 export const revokeExpiredOnlineGroupHubAccess = async ({
   database = getDatabase(),
+  deadline = Number.POSITIVE_INFINITY,
   now = new Date(),
   removeMember = kickUnexpectedMember,
   reportProblems = sendHubExpiryProblemsToAlerts,
 }: {
   database?: DatabaseExecutor;
+  /** Epoch ms after which no new group starts; the rest waits for the next run. */
+  deadline?: number;
   now?: Date;
   /** Removes one member from one chat; the preview records instead of removing. */
   removeMember?: (chatId: string, telegramUserId: string) => Promise<void>;
@@ -297,6 +302,7 @@ export const revokeExpiredOnlineGroupHubAccess = async ({
   }
 
   const result: HubExpiryResult = {
+    deferredGroups: 0,
     failedGroups: 0,
     problems,
     processedGroups: 0,
@@ -318,57 +324,69 @@ export const revokeExpiredOnlineGroupHubAccess = async ({
       continue;
     }
 
-    result.processedGroups += 1;
-
-    if (await findNewerLegacyHubBinding(database, group, now)) {
-      result.revokedBindings += group.legacyRows.length;
-      await markLegacyHubRowsExpired(database, group.legacyRows, now);
-      await markHubAccessRightsExpired(database, group.endedRightIds, now);
+    if (Date.now() >= deadline) {
+      result.deferredGroups += 1;
       continue;
     }
 
-    const coverage = await findHubAccessCoverage(database, {
-      chatId: group.chatId,
-      checkedAt: now,
-      hubChatId,
-      telegramUserId: group.telegramUserId,
-    });
+    // A database failure for one member must not stop the others; the group stays
+    // as it was and is retried next run.
+    try {
+      result.processedGroups += 1;
 
-    if (coverage.stalledEntitlementIds.length > 0 || coverage.hasActiveRight) {
-      if (coverage.stalledEntitlementIds.length > 0) {
-        result.stalledGroups += 1;
-        console.warn("Paid Hub continuation is stalled; the member stays in the Hub", {
-          entitlementIds: coverage.stalledEntitlementIds,
-        });
+      if (await findNewerLegacyHubBinding(database, group, now)) {
+        await markLegacyHubRowsExpired(database, group.legacyRows, now);
+        await markHubAccessRightsExpired(database, group.endedRightIds, now);
+        result.revokedBindings += group.legacyRows.length;
+        continue;
       }
 
-      // The expired legacy binding stays active as the membership record until the
-      // period-model access that keeps this member ends.
-      await markHubAccessRightsExpired(database, group.endedRightIds, now);
-      continue;
-    }
+      const coverage = await findHubAccessCoverage(database, {
+        chatId: group.chatId,
+        checkedAt: now,
+        hubChatId,
+        telegramUserId: group.telegramUserId,
+      });
 
-    if (group.legacyRows.length > 0 || (await hasActiveHubBinding(database, group))) {
-      // One unreachable chat must not abort the whole run: an unrevoked group stays
-      // active and is retried next run, while every other group still gets processed.
-      try {
-        await removeMember(group.chatId, group.telegramUserId);
-      } catch (error) {
-        if (!shouldIgnoreKickFailure(error)) {
-          result.failedGroups += 1;
-          logSafeError("Failed to revoke expired Online Group access", error);
-
-          continue;
+      if (coverage.stalledEntitlementIds.length > 0 || coverage.hasActiveRight) {
+        if (coverage.stalledEntitlementIds.length > 0) {
+          result.stalledGroups += 1;
+          console.warn("Paid Hub continuation is stalled; the member stays in the Hub", {
+            entitlementIds: coverage.stalledEntitlementIds,
+          });
         }
+
+        // The expired legacy binding stays active as the membership record until the
+        // period-model access that keeps this member ends.
+        await markHubAccessRightsExpired(database, group.endedRightIds, now);
+        continue;
       }
 
-      result.revokedGroups += 1;
-      result.revokedBindings += group.legacyRows.length;
-      await markLegacyHubRowsExpired(database, group.legacyRows, now);
-      await markClassifiedHubBindingsRemoved(database, group, now);
-    }
+      if (group.legacyRows.length > 0 || (await hasActiveHubBinding(database, group))) {
+        // One unreachable chat must not abort the whole run: an unrevoked group stays
+        // active and is retried next run, while every other group still gets processed.
+        try {
+          await removeMember(group.chatId, group.telegramUserId);
+        } catch (error) {
+          if (!shouldIgnoreKickFailure(error)) {
+            result.failedGroups += 1;
+            logSafeError("Failed to revoke expired Online Group access", error);
 
-    await markHubAccessRightsExpired(database, group.endedRightIds, now);
+            continue;
+          }
+        }
+
+        await markLegacyHubRowsExpired(database, group.legacyRows, now);
+        await markClassifiedHubBindingsRemoved(database, group, now);
+        result.revokedGroups += 1;
+        result.revokedBindings += group.legacyRows.length;
+      }
+
+      await markHubAccessRightsExpired(database, group.endedRightIds, now);
+    } catch (error) {
+      result.failedGroups += 1;
+      logSafeError("Failed to record expired Online Group access", error);
+    }
   }
 
   return result;

@@ -1,7 +1,7 @@
 import type { PulseSignal } from "./system-pulse";
 
 /** Pulse signals that need a person now, worded as overview attention items. */
-export const URGENT_PULSE_SIGNALS = ["telegram", "fail-rate"] as const;
+export const URGENT_PULSE_SIGNALS = ["telegram", "fail-rate", "nightly"] as const;
 
 export const getUrgentPulseItems = (signals: PulseSignal[]) =>
   signals
