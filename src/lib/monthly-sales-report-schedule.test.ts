@@ -12,7 +12,17 @@ test("does not schedule a monthly report before the Warsaw month is complete", (
     null,
   );
   assert.equal(
-    getScheduledMonthlySalesReportPeriod(new Date("2026-09-02T03:00:00.000Z")),
+    getScheduledMonthlySalesReportPeriod(new Date("2026-09-04T03:00:00.000Z")),
+    null,
+  );
+});
+
+test("the 2nd and 3rd nights catch up the same month, the 4th does not", () => {
+  for (const night of ["2026-09-02T03:00:00.000Z", "2026-09-03T03:00:00.000Z"]) {
+    assert.equal(getScheduledMonthlySalesReportPeriod(new Date(night))?.month, "2026-08");
+  }
+  assert.equal(
+    getScheduledMonthlySalesReportPeriod(new Date("2026-09-03T22:30:00.000Z")),
     null,
   );
 });
