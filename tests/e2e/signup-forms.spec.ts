@@ -19,7 +19,7 @@ const expectSignupPage = async (page: Page, href: string) => {
   expect(response?.status(), href).toBe(200);
   await expect(
     page.getByRole("heading", {
-      name: /^(Sign-up form|Sign-up is closed|No places left)$/u,
+      name: /^(Form|Sign-up is closed|No places left)$/u,
     }),
   ).toBeVisible();
 };
