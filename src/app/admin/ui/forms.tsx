@@ -4,11 +4,11 @@ import styled, { css } from "styled-components";
 
 import type { StatusMessage } from "../lib/admin.types";
 import { useToast } from "./feedback";
-import { Callout, focusVisible } from "./primitives";
+import { Callout, fieldFocus, focusVisible } from "./primitives";
 
 /*
  * Form controls for every section: one height (40px, 44px on phones so iOS does
- * not zoom), one radius, one focus ring. Sections compose these instead of
+ * not zoom), one radius, one focus edge. Sections compose these instead of
  * styling their own inputs.
  */
 
@@ -23,11 +23,7 @@ const control = css`
   font: inherit;
   font-size: var(--a-text);
   transition: border-color var(--a-motion-fast) var(--a-ease);
-  ${focusVisible}
-
-  &:focus-visible {
-    border-color: var(--a-accent);
-  }
+  ${fieldFocus}
 
   &::placeholder {
     color: var(--a-ink-3);
