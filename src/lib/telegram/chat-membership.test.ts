@@ -32,3 +32,24 @@ test("Telegram's answer decides; a failed call is checkFailed, never an absence"
   assert.deepEqual(await check(), { checkFailed: true, isMember: false });
   assert.ok(errors.mock.calls.some((call) => call.arguments[0] === "Test membership"));
 });
+
+test("an account Telegram does not find in the chat is absent, not a failed check", async (t) => {
+  process.env.TELEGRAM_BOT_TOKEN ||= "membership-test-token";
+  t.mock.method(globalThis, "fetch", async () =>
+    Response.json(
+      { description: "Bad Request: PARTICIPANT_ID_INVALID", ok: false },
+      { status: 400 },
+    ),
+  );
+  const errors = t.mock.method(console, "error", () => undefined);
+
+  assert.deepEqual(
+    await checkChatMembership({
+      chatId: "-100",
+      failureEvent: "Test membership",
+      userId: "7",
+    }),
+    { checkFailed: false, isMember: false },
+  );
+  assert.equal(errors.mock.callCount(), 0);
+});

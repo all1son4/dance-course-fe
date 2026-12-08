@@ -424,7 +424,15 @@ export const getTelegramChatMemberCount = async ({
   chatId: number | string;
 }) => callTelegramApi<number>("getChatMemberCount", { chat_id: chatId }, { botToken });
 
+/**
+ * The updates the webhook handles: commands (`message`) and joins/leaves
+ * (`chat_member`, which Telegram leaves out unless it is asked for by name).
+ */
+export const TELEGRAM_WEBHOOK_UPDATES = ["message", "chat_member"] as const;
+
 export type TelegramWebhookInfo = {
+  /** Absent when the webhook takes Telegram's default list, which has no chat_member. */
+  allowed_updates?: string[];
   last_error_date?: number;
   last_error_message?: string;
   pending_update_count: number;
