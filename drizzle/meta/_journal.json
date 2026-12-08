@@ -253,6 +253,13 @@
       "when": 1796024824790,
       "tag": "0035_signup_forms",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1796752412624,
+      "tag": "0036_nightly_runs",
+      "breakpoints": true
     }
   ]
 }
