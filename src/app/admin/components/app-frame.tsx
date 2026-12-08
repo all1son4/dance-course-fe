@@ -23,7 +23,7 @@ import { visuallyHidden } from "@/styles/mixins/a11y";
 import { ADMIN_FEATURE_GROUP_LABELS, ADMIN_FEATURES } from "../lib/admin.constants";
 import type { AdminFeatureId } from "../lib/admin.types";
 import { adminTokens } from "../styles/tokens.styles";
-import { focusVisible, IconButton } from "../ui/primitives";
+import { fieldFocus, focusVisible, IconButton } from "../ui/primitives";
 import { useSiteHost } from "../ui/use-site-host";
 
 export type AdminEnvironment = "production" | "preview" | "development";
@@ -352,7 +352,7 @@ const SearchForm = styled.form<{ $mobileOpen: boolean }>`
     color: var(--a-ink);
     font: inherit;
     font-size: var(--a-text);
-    ${focusVisible}
+    ${fieldFocus}
 
     &::placeholder {
       color: var(--a-ink-3);
