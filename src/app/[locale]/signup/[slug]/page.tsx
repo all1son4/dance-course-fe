@@ -27,7 +27,6 @@ import {
   InfoPlate,
   PhotoStage,
   PlateDescription,
-  PlateLead,
   SignupSection,
   SignupTitle,
   StagePhoto,
@@ -245,9 +244,8 @@ export default async function SignupPage({ params, searchParams }: SignupPagePro
               fetchPriority="high"
             />
           ) : null}
-          {isOpen || description ? (
+          {description || hasFacts ? (
             <InfoPlate $onPhoto={Boolean(binding.heroAsset)}>
-              {isOpen ? <PlateLead>{t("lead")}</PlateLead> : null}
               {description ? <PlateDescription>{description}</PlateDescription> : null}
               {hasFacts ? (
                 <FactRow>

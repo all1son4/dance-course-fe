@@ -122,13 +122,27 @@ export const PhotoStage = styled.div<{ $hasPhoto: boolean }>`
       : ""}
 `;
 
+/* The heroes are portraits with feathered, transparent edges. Wherever the stage
+   is large the whole figure, heels included, stands above the plate, enlarged
+   from its feet so the empty air above the head leaves the frame; on a phone the
+   photo spans the stage's width and shows the face and the upper body. */
 export const StagePhoto = styled.img`
-  position: absolute;
-  inset: 0;
+  flex: 1 1 0;
   width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: center 20%;
+  min-height: 160px;
+  object-fit: contain;
+  object-position: center bottom;
+  transform: scale(1.25);
+  transform-origin: center bottom;
+
+  @media (max-width: 767px) {
+    position: absolute;
+    top: 0;
+    left: 0;
+    height: auto;
+    min-height: 0;
+    transform: translateY(-14%);
+  }
 `;
 
 export const InfoPlate = styled.div<{ $onPhoto: boolean }>`
@@ -152,6 +166,13 @@ export const InfoPlate = styled.div<{ $onPhoto: boolean }>`
           box-shadow:
             inset 0 1px 0 rgba(255, 255, 255, 0.8),
             0 8px 24px rgba(7, 10, 16, 0.1);
+
+          /* A phone's photo is as wide as the stage, so the waist sits at a
+             share of that width: a long description grows the stage downwards
+             rather than covering the face. */
+          @media (max-width: 767px) {
+            margin-top: 42%;
+          }
         `
       : glass({ frost: "static", radius: "30px", hoverEffect: false })}
 
@@ -160,14 +181,6 @@ export const InfoPlate = styled.div<{ $onPhoto: boolean }>`
     padding: 18px;
     border-radius: var(--radius-tile);
   }
-`;
-
-export const PlateLead = styled.p`
-  margin: 0;
-  color: var(--ink);
-  font-size: var(--text-body-sm);
-  font-weight: 600;
-  line-height: 1.4;
 `;
 
 export const PlateDescription = styled.p`
@@ -193,6 +206,13 @@ export const FactRow = styled.dl`
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 12px;
     padding-top: 10px;
+  }
+
+  /* With no description above, there is nothing to divide from. */
+  &:first-child {
+    margin: 0;
+    padding-top: 0;
+    border-top: 0;
   }
 `;
 
