@@ -1,7 +1,11 @@
 import { getDatabaseClient } from "@/db/client";
 import { type NightlyRun, readLatestNightlyRuns } from "@/db/nightly-runs";
 import { readOperationalDatabaseStatus } from "@/db/operational-status";
-import { getTelegramWebhookInfo } from "@/lib/telegram/bot-api";
+import {
+  getTelegramWebhookInfo,
+  TELEGRAM_WEBHOOK_UPDATES,
+  type TelegramWebhookInfo,
+} from "@/lib/telegram/bot-api";
 import { HOUR_MS } from "@/lib/time";
 
 /**
@@ -79,6 +83,63 @@ const readDatabaseSignals = async (now: Date): Promise<DatabaseSignals> => {
   return row!;
 };
 
+/** The bot's webhook as Telegram reports it: delivered, complete and not failing. */
+export const telegramWebhookSignal = (
+  info: TelegramWebhookInfo,
+  now: Date,
+): PulseSignal => {
+  const lastErrorAt = info.last_error_date ? new Date(info.last_error_date * 1000) : null;
+  const recentError =
+    lastErrorAt !== null && now.getTime() - lastErrorAt.getTime() < HOUR_MS;
+
+  if (!info.url) {
+    return {
+      id: "telegram",
+      label: "Telegram-бот",
+      value: "Не подключён",
+      detail:
+        "Бот не получает сообщения из Telegram: входы в чаты не обрабатываются. Срочно напиши разработчику.",
+      tone: "danger",
+    };
+  }
+  const missingUpdates = TELEGRAM_WEBHOOK_UPDATES.filter(
+    (update) => !info.allowed_updates?.includes(update),
+  );
+  if (missingUpdates.length > 0) {
+    return {
+      id: "telegram",
+      label: "Telegram-бот",
+      value: missingUpdates.includes("chat_member")
+        ? "Не видит входы в чаты"
+        : "Не получает сообщения",
+      detail: missingUpdates.includes("chat_member")
+        ? "Telegram не присылает боту входы и выходы в чатах: доступ не отзывается, чужие не удаляются. Напиши разработчику: вебхук нужно переустановить."
+        : "Telegram не присылает боту сообщения: команды бота не работают. Напиши разработчику: вебхук нужно переустановить.",
+      tone: "danger",
+    };
+  }
+  if (recentError) {
+    return {
+      id: "telegram",
+      label: "Telegram-бот",
+      value: "Ошибки",
+      // Telegram's own error text is English and technical: only when and what to do.
+      detail: `Последняя ошибка: ${formatAgo(lastErrorAt, now)}. Входы в чаты могут не обрабатываться. Если повторяется, напиши разработчику.`,
+      tone: "danger",
+    };
+  }
+  return {
+    id: "telegram",
+    label: "Telegram-бот",
+    value: info.pending_update_count > 50 ? "Отстаёт" : "Работает",
+    detail:
+      info.pending_update_count > 0
+        ? `Ждут обработки сообщений из Telegram: ${info.pending_update_count}.`
+        : "Бот работает, сообщения из Telegram доходят.",
+    tone: info.pending_update_count > 50 ? "warning" : "success",
+  };
+};
+
 const telegramSignal = async (now: Date): Promise<PulseSignal> => {
   try {
     // The overview waits for this answer: a slow Telegram must not slow the admin.
@@ -91,42 +152,7 @@ const telegramSignal = async (now: Date): Promise<PulseSignal> => {
         ),
       ),
     ]);
-    const lastErrorAt = info.last_error_date
-      ? new Date(info.last_error_date * 1000)
-      : null;
-    const recentError =
-      lastErrorAt !== null && now.getTime() - lastErrorAt.getTime() < HOUR_MS;
-
-    if (!info.url) {
-      return {
-        id: "telegram",
-        label: "Telegram-бот",
-        value: "Не подключён",
-        detail:
-          "Бот не получает сообщения из Telegram: входы в чаты не обрабатываются. Срочно напиши разработчику.",
-        tone: "danger",
-      };
-    }
-    if (recentError) {
-      return {
-        id: "telegram",
-        label: "Telegram-бот",
-        value: "Ошибки",
-        // Telegram's own error text is English and technical: only when and what to do.
-        detail: `Последняя ошибка: ${formatAgo(lastErrorAt, now)}. Входы в чаты могут не обрабатываться. Если повторяется, напиши разработчику.`,
-        tone: "danger",
-      };
-    }
-    return {
-      id: "telegram",
-      label: "Telegram-бот",
-      value: info.pending_update_count > 50 ? "Отстаёт" : "Работает",
-      detail:
-        info.pending_update_count > 0
-          ? `Ждут обработки сообщений из Telegram: ${info.pending_update_count}.`
-          : "Бот работает, сообщения из Telegram доходят.",
-      tone: info.pending_update_count > 50 ? "warning" : "success",
-    };
+    return telegramWebhookSignal(info, now);
   } catch {
     return {
       id: "telegram",
