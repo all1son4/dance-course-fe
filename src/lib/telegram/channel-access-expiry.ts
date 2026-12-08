@@ -12,6 +12,8 @@ import { isTimedAccessOfferId, parseTimestamp } from "./channel-access-rules";
 import { getTelegramChannelAccessDurationMs } from "./offer-access";
 
 type RevokeExpiredTelegramAccessResult = {
+  /** Groups left for the next run because the run's time budget ran out. */
+  deferredGroups: number;
   failedGroups: number;
   processedGroups: number;
   revokedBindings: number;
@@ -46,87 +48,113 @@ const getEffectiveBindingAccessExpiresAt = ({
   return toUtcIso(new Date(boundAtTimestamp + accessDurationMs));
 };
 
-export const revokeExpiredTelegramChannelAccess =
-  async (): Promise<RevokeExpiredTelegramAccessResult> => {
-    const activeBindings = (await findActiveTelegramUserBindings())
-      .filter((binding) => isTimedAccessOfferId(binding.offer_id))
-      .map((binding) => ({
-        ...binding,
-        access_expires_at: getEffectiveBindingAccessExpiresAt({
-          accessExpiresAt: binding.access_expires_at,
-          boundAt: binding.bound_at,
-          offerId: binding.offer_id,
-        }),
-      }));
-    const groups = new Map<
-      string,
-      {
-        bindings: typeof activeBindings;
-        chatId: string;
-        telegramUserId: string;
-      }
-    >();
-    let revokedGroups = 0;
-    let processedGroups = 0;
-    let revokedBindings = 0;
-    let failedGroups = 0;
+export const revokeExpiredTelegramChannelAccess = async ({
+  deadline = Number.POSITIVE_INFINITY,
+}: {
+  /** Epoch ms after which no new group starts; the rest waits for the next run. */
+  deadline?: number;
+} = {}): Promise<RevokeExpiredTelegramAccessResult> => {
+  const activeBindings = (await findActiveTelegramUserBindings())
+    .filter((binding) => isTimedAccessOfferId(binding.offer_id))
+    .map((binding) => ({
+      ...binding,
+      access_expires_at: getEffectiveBindingAccessExpiresAt({
+        accessExpiresAt: binding.access_expires_at,
+        boundAt: binding.bound_at,
+        offerId: binding.offer_id,
+      }),
+    }));
+  const groups = new Map<
+    string,
+    {
+      bindings: typeof activeBindings;
+      chatId: string;
+      telegramUserId: string;
+    }
+  >();
+  let revokedGroups = 0;
+  let processedGroups = 0;
+  let revokedBindings = 0;
+  let failedGroups = 0;
+  let deferredGroups = 0;
 
-    activeBindings.forEach((binding) => {
-      const chatId = binding.chat_id.trim();
-      const telegramUserId = binding.telegram_user_id.trim();
+  activeBindings.forEach((binding) => {
+    const chatId = binding.chat_id.trim();
+    const telegramUserId = binding.telegram_user_id.trim();
 
-      if (!chatId || !telegramUserId) {
-        return;
-      }
+    if (!chatId || !telegramUserId) {
+      return;
+    }
 
-      const groupKey = `${telegramUserId}:${chatId}`;
-      const existingGroup = groups.get(groupKey);
+    const groupKey = `${telegramUserId}:${chatId}`;
+    const existingGroup = groups.get(groupKey);
 
-      if (existingGroup) {
-        existingGroup.bindings.push(binding);
-        return;
-      }
+    if (existingGroup) {
+      existingGroup.bindings.push(binding);
+      return;
+    }
 
-      groups.set(groupKey, {
-        bindings: [binding],
-        chatId,
-        telegramUserId,
-      });
+    groups.set(groupKey, {
+      bindings: [binding],
+      chatId,
+      telegramUserId,
     });
+  });
 
-    for (const group of groups.values()) {
-      processedGroups += 1;
-      const maxAccessExpiresAtTs = getMaxExpiresAtTs(
-        group.bindings.map((binding) => binding.access_expires_at),
-      );
+  for (const group of groups.values()) {
+    processedGroups += 1;
+    const maxAccessExpiresAtTs = getMaxExpiresAtTs(
+      group.bindings.map((binding) => binding.access_expires_at),
+    );
 
-      if (!maxAccessExpiresAtTs || maxAccessExpiresAtTs > Date.now()) {
-        continue;
-      }
+    if (!maxAccessExpiresAtTs || maxAccessExpiresAtTs > Date.now()) {
+      continue;
+    }
 
-      let canProceedWithRevocation = false;
+    if (Date.now() >= deadline) {
+      deferredGroups += 1;
+      continue;
+    }
 
-      try {
-        await kickUnexpectedMember(group.chatId, group.telegramUserId);
+    let canProceedWithRevocation = false;
+
+    try {
+      await kickUnexpectedMember(group.chatId, group.telegramUserId);
+      canProceedWithRevocation = true;
+    } catch (error) {
+      if (shouldIgnoreKickFailure(error)) {
         canProceedWithRevocation = true;
-      } catch (error) {
-        if (shouldIgnoreKickFailure(error)) {
-          canProceedWithRevocation = true;
-        } else {
-          failedGroups += 1;
-          logSafeError("Failed to revoke Telegram access for expired member", error);
-        }
+      } else {
+        failedGroups += 1;
+        logSafeError("Failed to revoke Telegram access for expired member", error);
       }
+    }
 
-      if (!canProceedWithRevocation) {
-        continue;
-      }
+    if (!canProceedWithRevocation) {
+      continue;
+    }
 
-      const now = toUtcIso();
-      revokedGroups += 1;
+    const now = toUtcIso();
 
+    // One member's failed write must not stop the others. The purchase is marked
+    // first and the binding last: a binding still active is what brings this
+    // member back into the next run, so a failure in between is retried.
+    try {
       for (const binding of group.bindings) {
-        revokedBindings += 1;
+        const paymentRecord = await findPaymentRecordByIntentId(
+          binding.payment_intent_id,
+        );
+
+        if (paymentRecord) {
+          await persistTelegramPaymentAccess({
+            patch: {
+              telegram_access_revoked_at: now,
+              telegram_access_status: "revoked",
+              updated_at: now,
+            },
+            paymentRecord,
+          });
+        }
 
         await upsertTelegramUserBindingRecord({
           ...binding,
@@ -135,30 +163,20 @@ export const revokeExpiredTelegramChannelAccess =
           revoked_reason: "expired",
           status: "revoked",
         });
-
-        const paymentRecord = await findPaymentRecordByIntentId(
-          binding.payment_intent_id,
-        );
-
-        if (!paymentRecord) {
-          continue;
-        }
-
-        await persistTelegramPaymentAccess({
-          patch: {
-            telegram_access_revoked_at: now,
-            telegram_access_status: "revoked",
-            updated_at: now,
-          },
-          paymentRecord,
-        });
+        revokedBindings += 1;
       }
+      revokedGroups += 1;
+    } catch (error) {
+      failedGroups += 1;
+      logSafeError("Failed to record revoked Telegram channel access", error);
     }
+  }
 
-    return {
-      failedGroups,
-      processedGroups,
-      revokedBindings,
-      revokedGroups,
-    };
+  return {
+    deferredGroups,
+    failedGroups,
+    processedGroups,
+    revokedBindings,
+    revokedGroups,
   };
+};

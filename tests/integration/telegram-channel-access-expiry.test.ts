@@ -234,3 +234,18 @@ test("a refused kick keeps the access; a member already gone is closed", async (
   assert.ok(isRevoked(await readState(gone.purchaseId)));
   assert.ok(result.failedGroups >= 1);
 });
+
+test("past the run's time budget an expired member waits for the next run", async (t) => {
+  const waiting = await seatMember({
+    accessExpiresAt: new Date(Date.now() - DAY_MS),
+    offerId: CHOREO_OFFER,
+    productId: CHOREO.id,
+  });
+  const calls = stubTelegram(t);
+
+  const result = await revokeExpiredTelegramChannelAccess({ deadline: Date.now() });
+
+  assert.ok(isUntouched(await readState(waiting.purchaseId)));
+  assert.ok(!calls.some((call) => call.userId === waiting.telegramUserId));
+  assert.ok(result.deferredGroups >= 1);
+});

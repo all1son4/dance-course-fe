@@ -20,7 +20,11 @@ import type { PaymentRecordSnapshot } from "@/lib/payment-record";
 import { logSafeError } from "@/lib/safe-error-log";
 
 import { hashAccessToken } from "./access-records";
-import { kickUnexpectedMember, revokeTelegramChatInviteLink } from "./bot-api";
+import {
+  kickUnexpectedMember,
+  revokeTelegramChatInviteLink,
+  shouldIgnoreKickFailure,
+} from "./bot-api";
 import {
   findStandaloneHubRight,
   getPlusAccessTargets,
@@ -565,7 +569,15 @@ export const syncOnlineGroupMembership = async ({
   }
 
   if (membershipResult.shouldKick) {
-    await kickUnexpectedMember(normalizedChatId, normalizedUserId);
+    // A refused removal is logged, not thrown: a failing webhook would make Telegram
+    // redeliver the same update, and the person has to be removed by hand anyway.
+    try {
+      await kickUnexpectedMember(normalizedChatId, normalizedUserId);
+    } catch (error) {
+      if (!shouldIgnoreKickFailure(error)) {
+        logSafeError("Failed to remove an unexpected Online Group member", error);
+      }
+    }
     return true;
   }
 
