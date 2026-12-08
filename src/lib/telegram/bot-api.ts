@@ -188,6 +188,7 @@ export type TelegramInlineKeyboardMarkup = {
 export const sendTelegramMessage = async ({
   botToken,
   chatId,
+  disableNotification,
   disableWebPagePreview,
   maxAttempts,
   parseMode,
@@ -196,6 +197,8 @@ export const sendTelegramMessage = async ({
 }: {
   botToken?: string;
   chatId: number | string;
+  /** Delivered without a sound or a banner. */
+  disableNotification?: boolean;
   disableWebPagePreview?: boolean;
   maxAttempts?: number;
   parseMode?: "HTML" | "MarkdownV2";
@@ -206,6 +209,7 @@ export const sendTelegramMessage = async ({
     "sendMessage",
     {
       chat_id: chatId,
+      disable_notification: disableNotification,
       disable_web_page_preview: disableWebPagePreview,
       parse_mode: parseMode,
       reply_markup: replyMarkup,
