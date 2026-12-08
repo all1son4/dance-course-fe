@@ -154,9 +154,12 @@ export const buildCohortClosurePost = ({
 /** Section 8, text 2a: the reminder on the day before the Plus library's last day. */
 export const buildCohortGraceReminder = ({
   accessEndsAt,
+  isLastDay = false,
   nextCohortStartsAt,
 }: {
   accessEndsAt: Date;
+  /** Posted on the last day itself, when the night before was missed. */
+  isLastDay?: boolean;
   nextCohortStartsAt: Date;
 }) => {
   const lastDay = formatDay(getPlusHubLastDay(accessEndsAt));
@@ -167,7 +170,7 @@ export const buildCohortGraceReminder = ({
   const hub = priceAgainst(hubSpecialPrice(), hubPrice(INSPIRATION_HUB_ACCESS_OFFER_ID));
 
   return [
-    `⏳ Tomorrow, *${lastDay}*, is the last day of the ${IH} library for those who had Plus in the previous cycle.`,
+    `⏳ ${isLastDay ? "Today" : "Tomorrow"}, *${lastDay}*, is the last day of the ${IH} library for those who had Plus in the previous cycle.`,
     "",
     `${SIGN.plus} Renew Plus for the cycle that starts on *${formatDay(nextCohortStartsAt)}*${plus ? ` (${plus})` : ""} and the library stays with you.`,
     `${SIGN.hub} Or get ${IH} alone — 8 weeks${hub ? ` for ${hub}` : ""}; this price is valid until *${lastDay}* inclusive.`,

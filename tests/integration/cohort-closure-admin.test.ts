@@ -232,6 +232,47 @@ test("the grace reminder is queued on its day only, after a published post", asy
       ["💎 Renew Plus", "📚 Inspiration\u00a0HUB only"],
     );
     assert.match(job?.payload.buttons[0]?.url ?? "", /renewal=rnw_plus_/u);
+
+    // The last day's catch-up never posts a second reminder.
+    await admin.enqueueDueCohortGraceReminders(
+      new Date(reminderDay.getTime() + 24 * 3600_000),
+    );
+    const [one] = await client<{ count: number }[]>`
+      SELECT count(*)::int AS count FROM purchase_side_effects
+      WHERE deduplication_key = ${`cohort_grace_reminder:${cohortId}`}`;
+    assert.equal(one?.count, 1);
+  });
+});
+
+test("a missed reminder night catches up on the last day, and not after it", async (t) => {
+  stubTelegram(t);
+  await withCohorts(async ({ cohortId }) => {
+    await admin.closeCohortFromAdmin({
+      cohortId,
+      confirmationTitle: "Online Group 3.0",
+      lessonsCleared: true,
+      openNextCohortSales: true,
+      post: { pin: false, text: "Поток завершён" },
+    });
+    const [cohort] = await client<{ access_ends_at: Date }[]>`
+      SELECT access_ends_at FROM online_group_cohorts WHERE id = ${cohortId}`;
+    assert.ok(cohort);
+    const lastDay = new Date(
+      cohort.access_ends_at.getTime() + 6 * 24 * 3600_000 + 3 * 3600_000,
+    );
+    const readJobs = () => client<{ payload: { text: string } }[]>`
+      SELECT payload FROM purchase_side_effects
+      WHERE deduplication_key = ${`cohort_grace_reminder:${cohortId}`}`;
+
+    await admin.enqueueDueCohortGraceReminders(
+      new Date(lastDay.getTime() + 24 * 3600_000),
+    );
+    assert.equal((await readJobs()).length, 0);
+
+    await admin.enqueueDueCohortGraceReminders(lastDay);
+    const jobs = await readJobs();
+    assert.equal(jobs.length, 1);
+    assert.match(jobs[0]?.payload.text ?? "", /^⏳ Today, .* is the last day/u);
   });
 });
 

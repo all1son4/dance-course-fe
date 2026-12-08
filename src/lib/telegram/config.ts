@@ -1,3 +1,4 @@
+import { logSafeError } from "@/lib/safe-error-log";
 import {
   formatPurchaseLine,
   getBuyerPurchaseLine,
@@ -142,7 +143,9 @@ const parseOfferLanguageMap = <
     }
 
     return entries;
-  } catch {
+  } catch (error) {
+    // Without this line a typo in the variable reads as "not configured" everywhere.
+    logSafeError(`Failed to parse ${envName}`, error);
     return new Map<string, T>();
   }
 };

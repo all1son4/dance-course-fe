@@ -50,3 +50,11 @@ test("a calm pulse adds nothing", () => {
     [],
   );
 });
+
+test("a failed or missing night reaches the overview", () => {
+  const [item] = getUrgentPulseItems([
+    signal({ id: "nightly", label: "Ночной прогон", tone: "danger", value: "Были сбои" }),
+  ]);
+
+  assert.equal(item?.title, "Ночной прогон: были сбои");
+});
