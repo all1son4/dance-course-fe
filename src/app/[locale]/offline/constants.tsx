@@ -150,34 +150,10 @@ export const getOfflineCoursesArray = (
       OFFLINE_BEGINNER_REGISTRATION_FORM_VIEW_URL,
     ),
   },
-  // {
-  //   id: "advanced",
-  //   title: t("cards.advanced.title"),
-  //   topRowContent: (
-  //     <ContentStack $gap="26px">
-  //       <DetailText>{t("cards.advanced.description")}</DetailText>
-  //       {buildScheduleAndLocationContent(t, [
-  //         "cards.advanced.schedule.1",
-  //         "cards.advanced.schedule.2",
-  //       ])}
-  //     </ContentStack>
-  //   ),
-  //   bottomRowContent: buildPriceRow(
-  //     t,
-  //     "cards.advanced.price",
-  //     "cards.advanced.priceSuffix",
-  //   ),
-  //   buttonText: t("cards.common.button"),
-  //   buttonHref: TRIAL_REGISTRATION_FORM_VIEW_URL,
-  //   buttonTarget: "_blank",
-  //   buttonRel: "noopener noreferrer",
-  // },
   {
     id: "impro",
     title: t("cards.impro.title"),
     headerPhoto: "/images/photos/card_impro_room.webp",
-    // Remove this prop (or set it to undefined) to turn off the seasonal treatment.
-    occasion: undefined,
     topRowContent: (
       <ContentStack $gap="26px">
         <ContentStack $gap="16px">
