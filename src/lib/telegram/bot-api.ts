@@ -237,32 +237,6 @@ export const pinTelegramChatMessage = async ({
     { botToken },
   );
 
-export const copyTelegramMessage = async ({
-  botToken,
-  protectContent = true,
-  sourceChatId,
-  sourceMessageId,
-  targetChatId,
-}: {
-  botToken?: string;
-  protectContent?: boolean;
-  sourceChatId: string;
-  sourceMessageId: number;
-  targetChatId: number | string;
-}) =>
-  callTelegramApi(
-    "copyMessage",
-    {
-      chat_id: targetChatId,
-      from_chat_id: sourceChatId,
-      message_id: sourceMessageId,
-      protect_content: protectContent,
-    },
-    {
-      botToken,
-    },
-  );
-
 type TelegramInviteLink = {
   expire_date?: number;
   invite_link: string;
