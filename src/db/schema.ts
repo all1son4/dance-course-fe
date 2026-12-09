@@ -831,9 +831,11 @@ export const invoices = pgTable(
   "invoices",
   {
     id: uuid("id").primaryKey().defaultRandom(),
+    // An issued invoice outlives any attempt to delete its purchase: a removed
+    // number would leave a hole in the month's sequence (М14).
     purchaseId: uuid("purchase_id")
       .notNull()
-      .references(() => purchases.id, { onDelete: "cascade" }),
+      .references(() => purchases.id, { onDelete: "restrict" }),
     invoiceNumber: text("invoice_number").notNull(),
     issuedAt: timestamp("issued_at", { withTimezone: true }).notNull(),
     sequenceYear: integer("sequence_year").notNull(),
