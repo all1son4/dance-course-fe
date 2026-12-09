@@ -176,6 +176,7 @@ const NIGHTLY_STEP_NAMES: Record<string, string> = {
   monthly_report: "месячный отчёт",
   old_records: "удаление старых записей журнала",
   payment_jobs: "дообработка оплат Stripe",
+  personal_data: "удаление личных данных по сроку хранения",
   polish_reminder: "напоминание о кассе",
   signup_answers: "удаление старых ответов форм",
   spent_links: "стирание использованных ссылок",
