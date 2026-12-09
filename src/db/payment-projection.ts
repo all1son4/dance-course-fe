@@ -345,6 +345,9 @@ export const projectPaymentStateInTransaction = async ({
       });
   }
 
+  // An issued invoice is never rewritten: the buyer already has it as a PDF, and a
+  // later projection of the same payment must not change its buyer, amount or
+  // number. Only a purchase without one gets it here.
   if (command.invoice) {
     await transaction
       .insert(invoices)
@@ -353,20 +356,7 @@ export const projectPaymentStateInTransaction = async ({
         purchaseId,
         updatedAt: command.projectedAt,
       })
-      .onConflictDoUpdate({
-        set: {
-          amountMinor: command.invoice.amountMinor,
-          buyerEmailSnapshot: command.invoice.buyerEmailSnapshot,
-          buyerNameSnapshot: command.invoice.buyerNameSnapshot,
-          currency: command.invoice.currency,
-          issuedAt: command.invoice.issuedAt,
-          sequenceMonth: command.invoice.sequenceMonth,
-          sequenceNumber: command.invoice.sequenceNumber,
-          sequenceYear: command.invoice.sequenceYear,
-          updatedAt: command.projectedAt,
-        },
-        target: invoices.purchaseId,
-      });
+      .onConflictDoNothing({ target: invoices.purchaseId });
   }
 
   for (const job of command.outboxJobs) {
