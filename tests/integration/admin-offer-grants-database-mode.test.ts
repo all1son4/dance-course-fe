@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import test, { after, type TestContext } from "node:test";
+import test, { after } from "node:test";
 
 import postgres from "postgres";
 
@@ -25,43 +25,13 @@ after(async () => {
   await Promise.all([client.end(), applicationClient.end()]);
 });
 
-const restoreEnvironmentVariable = (name: string, value: string | undefined) => {
-  if (value === undefined) {
-    delete process.env[name];
-    return;
-  }
-
-  process.env[name] = value;
-};
-
-const configureDatabaseOnlyAdminOffers = (context: TestContext) => {
-  const previousExportMode = process.env.DB_SHEETS_EXPORT_MODE;
-  const previousGooglePrivateKey = process.env.GOOGLE_PRIVATE_KEY;
-  const previousGoogleEmail = process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL;
-  const previousGoogleSheetId = process.env.GOOGLE_SHEETS_SPREADSHEET_ID;
-
-  process.env.DB_SHEETS_EXPORT_MODE = "legacy";
-  delete process.env.GOOGLE_PRIVATE_KEY;
-  delete process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL;
-  delete process.env.GOOGLE_SHEETS_SPREADSHEET_ID;
-
-  context.after(() => {
-    restoreEnvironmentVariable("DB_SHEETS_EXPORT_MODE", previousExportMode);
-    restoreEnvironmentVariable("GOOGLE_PRIVATE_KEY", previousGooglePrivateKey);
-    restoreEnvironmentVariable("GOOGLE_SERVICE_ACCOUNT_EMAIL", previousGoogleEmail);
-    restoreEnvironmentVariable("GOOGLE_SHEETS_SPREADSHEET_ID", previousGoogleSheetId);
-  });
-};
-
-test("[BEH-ADMIN-01] creates and reads one atomic admin grant without export even with a stale legacy flag", async (t) => {
+test("[BEH-ADMIN-01] creates and reads one atomic admin grant", async () => {
   const suffix = randomUUID().replaceAll("-", "");
   const productExternalId = `prd_write05_${suffix}`;
   const offerExternalId = `off_write05_${suffix}`;
   const paymentIntentId = `adm_offer_pi_${suffix}`;
   const checkoutSessionId = `adm_offer_cs_${suffix}`;
   const eventId = `adm_offer_evt_${suffix}`;
-
-  configureDatabaseOnlyAdminOffers(t);
 
   try {
     const [product] = await client<{ id: string }[]>`
@@ -277,14 +247,11 @@ test("[BEH-ADMIN-01] creates and reads one atomic admin grant without export eve
   }
 });
 
-test("creates a DB-native Online Group grant without an export flag or Google credentials", async (t) => {
+test("creates a DB-native Online Group grant", async () => {
   const suffix = randomUUID().replaceAll("-", "");
   const productExternalId = `prd_write05_no_export_${suffix}`;
   const offerExternalId = `off_write05_no_export_${suffix}`;
   const paymentIntentId = `adm_offer_pi_no_export_${suffix}`;
-
-  configureDatabaseOnlyAdminOffers(t);
-  delete process.env.DB_SHEETS_EXPORT_MODE;
 
   try {
     const [product] = await client<{ id: string }[]>`

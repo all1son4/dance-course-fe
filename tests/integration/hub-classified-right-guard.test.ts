@@ -12,14 +12,14 @@ import {
 } from "@/lib/payment-record";
 import { ensureOnlineGroupAccessForPayment } from "@/lib/telegram/online-group-access";
 
-import { upsertPaymentRecordToDatabase } from "../helpers/legacy-payment-writer";
+import { projectPayment } from "../helpers/project-payment";
 import { createTestTelegramUserId } from "../helpers/telegram-user-id";
 import { getRequiredTestDatabaseUrl } from "../helpers/test-database";
 
 const databaseUrl = getRequiredTestDatabaseUrl();
 process.env.DATABASE_ENV = "development";
 process.env.DATABASE_DEV_DATABASE_URL = databaseUrl;
-process.env.TELEGRAM_BOT_TOKEN = "hub-writer-guard-test-token";
+process.env.TELEGRAM_BOT_TOKEN = "hub-classified-right-guard-test-token";
 
 const applicationClient = getDatabaseClient();
 const client = postgres(databaseUrl, { max: 2, prepare: false });
@@ -54,7 +54,7 @@ function makeRecord(chatId: string, telegramUserId: string): PaymentRecordSnapsh
     first_seen_at: "2026-10-01T08:00:00.000Z",
     offer_id: STANDARD_OFFER_ID,
     outcome: "succeeded",
-    payment_intent_id: `pi_hub_writer_guard_${randomUUID()}`,
+    payment_intent_id: `pi_hub_right_guard_${randomUUID()}`,
     status: "succeeded",
     telegram_access_expires_at: "2026-12-01T00:00:00.000Z",
     telegram_access_status: "activated",
@@ -96,11 +96,11 @@ async function classifyPrimary(
 }
 
 async function withChat(run: (chatId: string) => Promise<string[]>) {
-  const chatId = `hub_writer_guard_${randomUUID()}`;
+  const chatId = `hub_right_guard_${randomUUID()}`;
   const paymentIntentIds: string[] = [];
   await client`
     INSERT INTO telegram_chats (chat_id, title, type)
-    VALUES (${chatId}, 'Legacy writer guard', 'supergroup')
+    VALUES (${chatId}, 'Classified right guard', 'supergroup')
   `;
   try {
     paymentIntentIds.push(...(await run(chatId)));
@@ -129,12 +129,12 @@ function stubTelegram(context: TestContext) {
 test("a payment replay keeps the period and revocation of classified rights only", async () => {
   await withChat(async (chatId) => {
     const ownerId = createTestTelegramUserId();
-    const legacy = makeRecord(chatId, ownerId);
+    const unclassified = makeRecord(chatId, ownerId);
     const classified = makeRecord(chatId, ownerId);
     const revoked = makeRecord(chatId, ownerId);
 
-    for (const record of [legacy, classified, revoked]) {
-      await upsertPaymentRecordToDatabase(record);
+    for (const record of [unclassified, classified, revoked]) {
+      await projectPayment(record);
     }
     await classifyPrimary(classified.payment_intent_id, {
       revokedAt: null,
@@ -152,13 +152,16 @@ test("a payment replay keeps the period and revocation of classified rights only
       telegram_token_used_at: "2026-10-07T08:00:00.000Z",
       updated_at: "2026-10-01T08:05:00.000Z",
     };
-    for (const record of [legacy, classified, revoked]) {
-      await upsertPaymentRecordToDatabase({ ...record, ...replay });
+    for (const record of [unclassified, classified, revoked]) {
+      await projectPayment({ ...record, ...replay });
     }
 
-    const legacyRow = await readPrimary(legacy.payment_intent_id);
-    assert.deepEqual(legacyRow.expires_at, new Date(replay.telegram_access_expires_at));
-    assert.deepEqual(legacyRow.starts_at, new Date(replay.telegram_token_used_at));
+    const unclassifiedRow = await readPrimary(unclassified.payment_intent_id);
+    assert.deepEqual(
+      unclassifiedRow.expires_at,
+      new Date(replay.telegram_access_expires_at),
+    );
+    assert.deepEqual(unclassifiedRow.starts_at, new Date(replay.telegram_token_used_at));
 
     assert.deepEqual(await readPrimary(classified.payment_intent_id), {
       starts_at: ENTRY,
@@ -166,7 +169,7 @@ test("a payment replay keeps the period and revocation of classified rights only
       revoked_at: null,
       revoked_reason: null,
       // Delivery status still follows the writer while the right is not revoked.
-      status: legacyRow.status,
+      status: unclassifiedRow.status,
     });
     assert.deepEqual(await readPrimary(revoked.payment_intent_id), {
       starts_at: ENTRY,
@@ -176,37 +179,38 @@ test("a payment replay keeps the period and revocation of classified rights only
       status: "revoked",
     });
 
-    return [legacy, classified, revoked].map((record) => record.payment_intent_id);
+    return [unclassified, classified, revoked].map((record) => record.payment_intent_id);
   });
 });
 
-test("Online delivery keeps a classified end the legacy writer would clear", async (t) => {
+test("Online delivery keeps a classified end it clears on an unclassified right", async (t) => {
   const methods = stubTelegram(t);
   await withChat(async (chatId) => {
     const ownerId = createTestTelegramUserId();
-    const legacy = makeRecord(chatId, ownerId);
+    const unclassified = makeRecord(chatId, ownerId);
     const classified = makeRecord(chatId, ownerId);
-    for (const record of [legacy, classified]) {
-      await upsertPaymentRecordToDatabase(record);
+    for (const record of [unclassified, classified]) {
+      await projectPayment(record);
     }
     await classifyPrimary(classified.payment_intent_id, {
       revokedAt: null,
       status: "activated",
     });
 
-    const [legacyAccess] = (await ensureOnlineGroupAccessForPayment(legacy)) ?? [];
+    const [unclassifiedAccess] =
+      (await ensureOnlineGroupAccessForPayment(unclassified)) ?? [];
     const [classifiedAccess] =
       (await ensureOnlineGroupAccessForPayment(classified)) ?? [];
 
-    assert.equal(legacyAccess?.status, "ready");
+    assert.equal(unclassifiedAccess?.status, "ready");
     assert.equal(classifiedAccess?.status, "ready");
     assert.ok(methods.includes("createChatInviteLink"));
-    assert.equal((await readPrimary(legacy.payment_intent_id)).expires_at, null);
+    assert.equal((await readPrimary(unclassified.payment_intent_id)).expires_at, null);
     const classifiedRow = await readPrimary(classified.payment_intent_id);
     assert.deepEqual(classifiedRow.expires_at, CLOSED_END);
     assert.equal(classifiedRow.status, "token_issued");
 
-    return [legacy, classified].map((record) => record.payment_intent_id);
+    return [unclassified, classified].map((record) => record.payment_intent_id);
   });
 });
 
@@ -214,7 +218,7 @@ test("Online delivery issues no invite for a revoked classified right", async (t
   const methods = stubTelegram(t);
   await withChat(async (chatId) => {
     const record = makeRecord(chatId, createTestTelegramUserId());
-    await upsertPaymentRecordToDatabase(record);
+    await projectPayment(record);
     await classifyPrimary(record.payment_intent_id, {
       revokedAt: REVOKED_AT,
       status: "revoked",
@@ -252,15 +256,15 @@ async function readOwnerAndStatus(paymentIntentId: string) {
   return row;
 }
 
-test("a legacy replay never moves a classified right to or from expired and revoked", async () => {
+test("a payment replay never moves a classified right to or from expired and revoked", async () => {
   await withChat(async (chatId) => {
     const ownerId = createTestTelegramUserId();
     const ended = makeRecord(chatId, ownerId);
     const active = makeRecord(chatId, ownerId);
-    const legacy = makeRecord(chatId, ownerId);
+    const unclassified = makeRecord(chatId, ownerId);
 
-    for (const record of [ended, active, legacy]) {
-      await upsertPaymentRecordToDatabase(record);
+    for (const record of [ended, active, unclassified]) {
+      await projectPayment(record);
     }
     // The cron ended this right; no revocation time is involved.
     await classifyPrimary(ended.payment_intent_id, {
@@ -272,13 +276,13 @@ test("a legacy replay never moves a classified right to or from expired and revo
       status: "activated",
     });
 
-    await upsertPaymentRecordToDatabase({
+    await projectPayment({
       ...ended,
       telegram_access_status: "token_issued",
       updated_at: "2026-10-01T08:05:00.000Z",
     });
-    for (const record of [active, legacy]) {
-      await upsertPaymentRecordToDatabase({
+    for (const record of [active, unclassified]) {
+      await projectPayment({
         ...record,
         telegram_access_status: "expired",
         updated_at: "2026-10-01T08:05:00.000Z",
@@ -287,21 +291,21 @@ test("a legacy replay never moves a classified right to or from expired and revo
 
     assert.equal((await readPrimary(ended.payment_intent_id)).status, "expired");
     assert.equal((await readPrimary(active.payment_intent_id)).status, "activated");
-    assert.equal((await readPrimary(legacy.payment_intent_id)).status, "expired");
+    assert.equal((await readPrimary(unclassified.payment_intent_id)).status, "expired");
 
-    return [ended, active, legacy].map((record) => record.payment_intent_id);
+    return [ended, active, unclassified].map((record) => record.payment_intent_id);
   });
 });
 
-test("a legacy replay fills an empty classified owner but never replaces one", async () => {
+test("a payment replay fills an empty classified owner but never replaces one", async () => {
   await withChat(async (chatId) => {
     const [ownerId, otherId] = [createTestTelegramUserId(), createTestTelegramUserId()];
     const owned = makeRecord(chatId, ownerId);
     const ownerless = makeRecord(chatId, "");
-    const legacy = makeRecord(chatId, ownerId);
+    const unclassified = makeRecord(chatId, ownerId);
 
-    for (const record of [owned, ownerless, legacy]) {
-      await upsertPaymentRecordToDatabase(record);
+    for (const record of [owned, ownerless, unclassified]) {
+      await projectPayment(record);
       await classifyPrimary(record.payment_intent_id, {
         revokedAt: null,
         status: "activated",
@@ -311,22 +315,22 @@ test("a legacy replay fills an empty classified owner but never replaces one", a
       UPDATE access_entitlements entitlement SET source_kind = NULL
       FROM purchases purchase
       WHERE purchase.id = entitlement.purchase_id
-        AND purchase.payment_intent_id = ${legacy.payment_intent_id}
+        AND purchase.payment_intent_id = ${unclassified.payment_intent_id}
     `;
 
     const replay = { updated_at: "2026-10-01T08:05:00.000Z" };
-    await upsertPaymentRecordToDatabase({
+    await projectPayment({
       ...owned,
       ...replay,
       telegram_user_id: otherId,
     });
-    await upsertPaymentRecordToDatabase({
+    await projectPayment({
       ...ownerless,
       ...replay,
       telegram_user_id: otherId,
     });
-    await upsertPaymentRecordToDatabase({
-      ...legacy,
+    await projectPayment({
+      ...unclassified,
       ...replay,
       telegram_user_id: otherId,
     });
@@ -340,12 +344,12 @@ test("a legacy replay fills an empty classified owner but never replaces one", a
       otherId,
     );
     assert.equal(
-      (await readOwnerAndStatus(legacy.payment_intent_id)).telegram_user_id,
+      (await readOwnerAndStatus(unclassified.payment_intent_id)).telegram_user_id,
       otherId,
     );
 
     // An empty value is not an owner either.
-    await upsertPaymentRecordToDatabase({
+    await projectPayment({
       ...owned,
       telegram_user_id: "",
       updated_at: "2026-10-01T08:06:00.000Z",
@@ -355,16 +359,16 @@ test("a legacy replay fills an empty classified owner but never replaces one", a
       ownerId,
     );
 
-    return [owned, ownerless, legacy].map((record) => record.payment_intent_id);
+    return [owned, ownerless, unclassified].map((record) => record.payment_intent_id);
   });
 });
 
 test("an ended Plus Hub of the period model gets no new invite (К10)", async (t) => {
   const methods = stubTelegram(t);
-  const hubChatId = `hub_writer_guard_hub_${randomUUID()}`;
+  const hubChatId = `hub_right_guard_hub_${randomUUID()}`;
   await client`
     INSERT INTO telegram_chats (chat_id, title, type)
-    VALUES (${hubChatId}, 'Legacy writer guard Hub', 'supergroup')
+    VALUES (${hubChatId}, 'Classified right guard Hub', 'supergroup')
   `;
   try {
     await withChat(async (chatId) => {
@@ -379,7 +383,7 @@ test("an ended Plus Hub of the period model gets no new invite (К10)", async (t
           Date.now() + 10 * 24 * 3600_000,
         ).toISOString(),
       };
-      await upsertPaymentRecordToDatabase(record);
+      await projectPayment(record);
       // ...while the closure recorded the real end on the classified Hub right.
       await client`
         INSERT INTO access_entitlements (purchase_id, access_key, status, source_kind,

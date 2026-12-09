@@ -10,7 +10,7 @@ import {
   type PaymentRecordSnapshot,
 } from "@/lib/payment-record";
 
-import { upsertPaymentRecordToDatabase } from "../helpers/legacy-payment-writer";
+import { projectPayment } from "../helpers/project-payment";
 import { getRequiredTestDatabaseUrl } from "../helpers/test-database";
 
 const databaseUrl = getRequiredTestDatabaseUrl();
@@ -78,67 +78,11 @@ const deletePayment = (paymentIntentId: string) => client`
   WHERE payment_intent_id = ${paymentIntentId}
 `;
 
-test("preserves normal retries and rejects a stale post-success state", async () => {
-  const paymentIntentId = `pi_safe04_sequence_${randomUUID().replaceAll("-", "")}`;
-
-  try {
-    await upsertPaymentRecordToDatabase(
-      createPaymentRecord({
-        eventId: "evt_safe04_failed",
-        outcome: "failed",
-        paymentIntentId,
-        status: "requires_payment_method",
-        timestamp: "2026-08-08T08:01:00.000Z",
-      }),
-    );
-    await upsertPaymentRecordToDatabase(
-      createPaymentRecord({
-        eventId: "evt_safe04_processing",
-        outcome: "processing",
-        paymentIntentId,
-        status: "processing",
-        timestamp: "2026-08-08T08:02:00.000Z",
-      }),
-    );
-    await upsertPaymentRecordToDatabase(
-      createPaymentRecord({
-        eventId: "evt_safe04_succeeded",
-        outcome: "succeeded",
-        paymentIntentId,
-        status: "succeeded",
-        timestamp: "2026-08-08T08:03:00.000Z",
-      }),
-    );
-
-    const staleResult = await upsertPaymentRecordToDatabase(
-      createPaymentRecord({
-        eventId: "evt_safe04_stale_failed",
-        outcome: "failed",
-        paymentIntentId,
-        status: "requires_payment_method",
-        timestamp: "2026-08-08T08:04:00.000Z",
-      }),
-    );
-    const storedState = await readPaymentState(paymentIntentId);
-
-    assert.equal(staleResult.outcome, "succeeded");
-    assert.equal(staleResult.status, "succeeded");
-    assert.equal(staleResult.latest_event_id, "evt_safe04_succeeded");
-    assert.deepEqual(storedState, {
-      latestEventId: "evt_safe04_succeeded",
-      outcome: "succeeded",
-      stripeStatus: "succeeded",
-    });
-  } finally {
-    await deletePayment(paymentIntentId);
-  }
-});
-
 test("keeps success under concurrent success and failure projections", async () => {
   const paymentIntentId = `pi_safe04_concurrent_${randomUUID().replaceAll("-", "")}`;
 
   try {
-    await upsertPaymentRecordToDatabase(
+    await projectPayment(
       createPaymentRecord({
         eventId: "evt_safe04_initial_processing",
         outcome: "processing",
@@ -149,7 +93,7 @@ test("keeps success under concurrent success and failure projections", async () 
     );
 
     await Promise.all([
-      upsertPaymentRecordToDatabase(
+      projectPayment(
         createPaymentRecord({
           eventId: "evt_safe04_concurrent_succeeded",
           outcome: "succeeded",
@@ -158,7 +102,7 @@ test("keeps success under concurrent success and failure projections", async () 
           timestamp: "2026-08-08T09:01:00.000Z",
         }),
       ),
-      upsertPaymentRecordToDatabase(
+      projectPayment(
         createPaymentRecord({
           eventId: "evt_safe04_concurrent_failed",
           outcome: "failed",

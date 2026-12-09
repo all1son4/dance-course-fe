@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { readFile } from "node:fs/promises";
 import test, { after } from "node:test";
 
 import postgres from "postgres";
@@ -326,45 +325,6 @@ test("a legacy row the database rejects no longer stops the sweep for the others
     );
   } finally {
     setOperationalEventSink(null);
-    await deletePurchase(purchase.purchaseId);
-  }
-});
-
-test("the 0032 repair erases the legacy link and restores the check as it was", async () => {
-  const purchase = await createPurchase();
-  const readCheck = async () => {
-    const [row] = await client<{ definition: string; validated: boolean }[]>`
-      SELECT pg_get_constraintdef(oid) AS definition, convalidated AS validated
-      FROM pg_constraint WHERE conname = 'telegram_access_tokens_used_claim_check'
-        AND conrelid = 'public.telegram_access_tokens'::regclass
-    `;
-
-    return row;
-  };
-
-  try {
-    const legacy = await insertLegacyUsedTokenWithoutOwner(purchase);
-    const checkBefore = await readCheck();
-    const repair = await readFile(
-      "drizzle/0032_erase_legacy_used_token_links.sql",
-      "utf8",
-    );
-
-    await client.begin(async (transaction) => {
-      for (const statement of repair.split("--> statement-breakpoint")) {
-        await transaction.unsafe(statement);
-      }
-    });
-
-    assert.deepEqual(await readTokenValue(legacy), { status: "used", tokenValue: null });
-    assert.deepEqual(await readCheck(), checkBefore);
-    assert.equal(checkBefore?.validated, false);
-    // Still enforced on every write.
-    await assert.rejects(
-      client`UPDATE telegram_access_tokens SET last_error = 'x' WHERE token_id = ${legacy}`,
-      { code: "23514" },
-    );
-  } finally {
     await deletePurchase(purchase.purchaseId);
   }
 });

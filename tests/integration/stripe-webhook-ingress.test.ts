@@ -26,14 +26,7 @@ const client = postgres(databaseUrl, {
 const applicationClient = getDatabaseClient();
 let POST: (request: Request) => Promise<Response>;
 
-const clearGoogleSheetsConfiguration = () => {
-  delete process.env.GOOGLE_PRIVATE_KEY;
-  delete process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL;
-  delete process.env.GOOGLE_SHEETS_SPREADSHEET_ID;
-};
-
 before(async () => {
-  clearGoogleSheetsConfiguration();
   ({ POST } = await import("@/app/api/stripe/webhook/route"));
 });
 
@@ -130,38 +123,6 @@ test("persists a verified event before acknowledging it from the durable inbox",
 
     assert.equal(stored?.count, 1);
     assert.equal(stored?.event_type, event.type);
-    assert.ok(
-      stored?.processing_status === "pending" || stored?.processing_status === "skipped",
-    );
-    assert.equal(stored?.provider_payload_verified, true);
-  } finally {
-    await deleteEvent(eventId);
-  }
-});
-
-test("does not require Google credentials after accepting verified evidence", async () => {
-  clearGoogleSheetsConfiguration();
-  const eventId = `evt_write01_legacy_outage_${randomUUID()}`;
-
-  try {
-    const response = await POST(createSignedRequest(createEvent({ eventId })));
-
-    assert.equal(response.status, 200);
-    assert.deepEqual(await response.json(), {
-      eventId,
-      queued: true,
-      received: true,
-      type: "customer.created",
-    });
-
-    const [stored] = await client<
-      { processing_status: string; provider_payload_verified: boolean }[]
-    >`
-      SELECT processing_status, provider_payload_verified
-      FROM stripe_events
-      WHERE stripe_event_id = ${eventId}
-    `;
-
     assert.ok(
       stored?.processing_status === "pending" || stored?.processing_status === "skipped",
     );

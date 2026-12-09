@@ -41,7 +41,7 @@ import {
 import { ensureOnlineGroupAccessForPayment } from "@/lib/telegram/online-group-access";
 import { syncOnlineGroupMembership } from "@/lib/telegram/online-group-membership";
 
-import { upsertPaymentRecordToDatabase } from "../helpers/legacy-payment-writer";
+import { projectPayment } from "../helpers/project-payment";
 import { createTestTelegramUserIdPair } from "../helpers/telegram-user-id";
 import { getRequiredTestDatabaseUrl } from "../helpers/test-database";
 
@@ -460,7 +460,7 @@ function makeRecord(values: Partial<PaymentRecordSnapshot>): PaymentRecordSnapsh
 }
 
 async function recordPayment(record: PaymentRecordSnapshot, metadata: Stripe.Metadata) {
-  await upsertPaymentRecordToDatabase(record);
+  await projectPayment(record);
   await client`
     UPDATE purchases SET succeeded_at = ${PAID_AT.toISOString()}
     WHERE payment_intent_id = ${record.payment_intent_id}
@@ -636,7 +636,7 @@ test("the first join through the personal link writes the owner into the purchas
     telegram_channel_chat_id: chatId,
   });
   try {
-    await upsertPaymentRecordToDatabase(record);
+    await projectPayment(record);
     const [access] = (await ensureOnlineGroupAccessForPayment(record)) ?? [];
     assert.equal(access?.status, "ready");
     assert.ok(access.accessUrl);

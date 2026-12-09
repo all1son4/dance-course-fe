@@ -57,24 +57,15 @@ const restoreEnvironmentVariable = (name: string, value: string | undefined) => 
 
 const configureDatabaseOnlyTelegramAccess = (context: TestContext) => {
   const previousBotUsername = process.env.TELEGRAM_BOT_USERNAME;
-  const previousGooglePrivateKey = process.env.GOOGLE_PRIVATE_KEY;
-  const previousGoogleEmail = process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL;
-  const previousGoogleSheetId = process.env.GOOGLE_SHEETS_SPREADSHEET_ID;
 
   process.env.TELEGRAM_BOT_USERNAME = "write04_fixture_bot";
-  delete process.env.GOOGLE_PRIVATE_KEY;
-  delete process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL;
-  delete process.env.GOOGLE_SHEETS_SPREADSHEET_ID;
 
   context.after(() => {
     restoreEnvironmentVariable("TELEGRAM_BOT_USERNAME", previousBotUsername);
-    restoreEnvironmentVariable("GOOGLE_PRIVATE_KEY", previousGooglePrivateKey);
-    restoreEnvironmentVariable("GOOGLE_SERVICE_ACCOUNT_EMAIL", previousGoogleEmail);
-    restoreEnvironmentVariable("GOOGLE_SHEETS_SPREADSHEET_ID", previousGoogleSheetId);
   });
 };
 
-test("activates legacy Telegram access through PostgreSQL without Sheets", async (t) => {
+test("activates a /start access token and binds the buyer once", async (t) => {
   const suffix = randomUUID().replaceAll("-", "");
   const paymentIntentId = `pi_write04_${suffix}`;
 
@@ -276,7 +267,7 @@ test("activates legacy Telegram access through PostgreSQL without Sheets", async
   }
 });
 
-test("[BEH-TG-01] preserves timed join and leave semantics in PostgreSQL-only mode", async (t) => {
+test("[BEH-TG-01] preserves timed join and leave semantics", async (t) => {
   const suffix = randomUUID().replaceAll("-", "");
   const paymentIntentId = `pi_write04_timed_${suffix}`;
   const inviteLink = `https://t.me/+write04-${suffix}`;

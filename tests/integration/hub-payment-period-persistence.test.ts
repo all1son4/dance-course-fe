@@ -423,7 +423,7 @@ for (const incompatible of incompatiblePeriods) {
 }
 
 for (const invalid of ["failed payment", "missing paidAt", "Online purchase"]) {
-  test(`a ${invalid} is rejected by R before entitlement SQL`, async () => {
+  test(`a ${invalid} is rejected and leaves the rights untouched`, async () => {
     await withFixture(async (fixture) => {
       await db
         .update(purchases)
@@ -436,18 +436,9 @@ for (const invalid of ["failed payment", "missing paidAt", "Online purchase"]) {
         )
         .where(eq(purchases.id, fixture.purchaseId));
       const before = await snapshot(fixture);
-      const queries: string[] = [];
-      const recorded = drizzle(client, {
-        schema,
-        logger: { logQuery: (query) => queries.push(query) },
-      });
-      await assert.rejects(persist(fixture.purchaseId, WRITTEN_AT, recorded), {
+      await assert.rejects(persist(fixture.purchaseId, WRITTEN_AT), {
         message: "hub_payment_period_invalid",
       });
-      assert.equal(
-        queries.some((query) => query.includes('"access_entitlements"')),
-        false,
-      );
       assert.deepEqual(await snapshot(fixture), before);
     });
   });

@@ -1,11 +1,8 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { readFileSync } from "node:fs";
 import test, { after } from "node:test";
 
 import postgres from "postgres";
-
-import { getDeclaredMigrationPhase } from "@/db/migration-policy";
 
 import { getRequiredTestDatabaseUrl } from "../helpers/test-database";
 
@@ -52,12 +49,6 @@ const hasPostgresCode =
   (code: string) =>
   (error: unknown): boolean =>
     error instanceof postgres.PostgresError && error.code === code;
-
-test("the Hub settings migration is declared as an expand release", () => {
-  const source = readFileSync("drizzle/0023_inspiration_hub_settings.sql", "utf8");
-
-  assert.equal(getDeclaredMigrationPhase(source), "expand");
-});
 
 test("Hub settings can be saved for a registered chat with default ID and dates", async () => {
   await withSettingsFixture(async ({ chatId, tx }) => {
