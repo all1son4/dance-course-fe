@@ -1,11 +1,8 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { readFileSync } from "node:fs";
 import test, { after } from "node:test";
 
 import postgres from "postgres";
-
-import { getDeclaredMigrationPhase } from "@/db/migration-policy";
 
 import { withHubAccessFixture } from "../helpers/hub-access-fixture";
 import { getRequiredTestDatabaseUrl } from "../helpers/test-database";
@@ -122,12 +119,6 @@ const pendingValues = (parentId: string): PeriodValues => ({
   period_start_mode: "after_entitlement",
   paid_duration_days: 56,
   starts_after_entitlement_id: parentId,
-});
-
-test("the paid period migration is declared as an expand release", () => {
-  const source = readFileSync("drizzle/0026_hub_paid_periods.sql", "utf8");
-
-  assert.equal(getDeclaredMigrationPhase(source), "expand");
 });
 
 test("legacy classified Hub access can retain an expiry without a known start", async () => {

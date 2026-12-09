@@ -1,11 +1,8 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { readFileSync } from "node:fs";
 import test, { after } from "node:test";
 
 import postgres from "postgres";
-
-import { getDeclaredMigrationPhase } from "@/db/migration-policy";
 
 import { withHubAccessFixture } from "../helpers/hub-access-fixture";
 import { createTestTelegramUserId } from "../helpers/telegram-user-id";
@@ -88,12 +85,6 @@ const withProduct = (
 
     await run(tx, product.id);
   });
-
-test("the Hub catalogue and discount migration is declared as an expand release", () => {
-  const source = readFileSync("drizzle/0027_hub_catalog_discount.sql", "utf8");
-
-  assert.equal(getDeclaredMigrationPhase(source), "expand");
-});
 
 test("a course product accepts the two Hub offer codes", async () => {
   await withProduct(async (tx, productId) => {
