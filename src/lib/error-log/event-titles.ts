@@ -6,6 +6,8 @@
 const TITLES: Record<string, string> = {
   "Cohort chat post was sent but not pinned":
     "Пост в чате потока отправлен, но не закреплён",
+  "The First Touch waitlist's bot trap was filled":
+    "Лист ожидания First Touch: заполнено поле-ловушка для ботов (заявка не сохранена)",
   "Daily maintenance: Stripe background recovery failed":
     "Ночная задача: не удалось дообработать оплаты Stripe",
   "Daily maintenance: Stripe reconciliation failed":
@@ -16,6 +18,8 @@ const TITLES: Record<string, string> = {
     "Ночная задача: одну из ссылок не удалось стереть (остальные стёрты)",
   "Daily maintenance: business outbox recovery failed":
     "Ночная задача: не удалось дообработать очередь писем и Telegram",
+  "Daily maintenance: failed to delete expired personal data":
+    "Ночная задача: не удалось удалить личные данные по сроку хранения",
   "Daily maintenance: failed to delete old operational events":
     "Ночная задача: не удалось удалить старые записи журнала",
   "Daily maintenance: failed to erase spent invite links":
