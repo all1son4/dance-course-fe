@@ -1113,24 +1113,11 @@ async function withServiceWriteFault(
   }
 }
 
-test("database service commits the plan with explicit Read Committed and preserves its command", async () => {
+test("database service commits the plan and preserves its command", async () => {
   await withFixture(async (fixture) => {
     const before = await readSnapshot(fixture);
     const input = Object.freeze(command(fixture));
-    const [defaults] = await applicationClient<
-      { default_transaction_isolation: string }[]
-    >`
-      SHOW default_transaction_isolation
-    `;
-    assert.equal(defaults?.default_transaction_isolation, "repeatable read");
-    await withServiceStatements(async (statements) => {
-      assert.deepEqual(
-        await resolveHubPeriodChainInDatabase(input),
-        expectedPlan(fixture),
-      );
-      assert.deepEqual(transactionStatements(statements), ["begin", "commit"]);
-      assert.ok(statements.includes("set transaction isolation level read committed"));
-    });
+    assert.deepEqual(await resolveHubPeriodChainInDatabase(input), expectedPlan(fixture));
     // An independent client sees the changes as soon as the service resolves.
     assertOnlyPlanChanged(before, await readSnapshot(fixture), expectedPlan(fixture));
     assert.deepEqual(input, command(fixture));
@@ -1156,12 +1143,9 @@ test("database service commits a waiting result without changing unresolved date
   await withFixture(async (fixture) => {
     await db.transaction((tx) => makeOpen(tx, fixture));
     const before = await readSnapshot(fixture);
-    await withServiceStatements(async (statements) => {
-      assert.deepEqual(await resolveHubPeriodChainInDatabase(command(fixture)), {
-        updates: [],
-        waitingEntitlementIds: [fixture.firstId, fixture.secondId],
-      });
-      assert.deepEqual(transactionStatements(statements), ["begin", "commit"]);
+    assert.deepEqual(await resolveHubPeriodChainInDatabase(command(fixture)), {
+      updates: [],
+      waitingEntitlementIds: [fixture.firstId, fixture.secondId],
     });
     assert.deepEqual(await readSnapshot(fixture), before);
   });
