@@ -79,6 +79,25 @@ const toWarsawInstant = (targetCalendarTimestamp: number): Date => {
 };
 
 /**
+ * The moment a Warsaw wall-clock reading means, by the same rule as every date
+ * here: a repeated time (the autumn hour) is its earlier occurrence, a skipped
+ * time (the spring hour) moves forward by the gap. `month` counts from 1.
+ */
+export const warsawClockToInstant = ({
+  day,
+  hour,
+  minute,
+  month,
+  year,
+}: {
+  day: number;
+  hour: number;
+  minute: number;
+  month: number;
+  year: number;
+}): Date => toWarsawInstant(Date.UTC(year, month - 1, day, hour, minute));
+
+/**
  * Adds whole calendar days in Europe/Warsaw without mutating date.
  * Preserves local clock time and milliseconds across offset changes.
  * A repeated time uses its earlier occurrence; a skipped time moves forward

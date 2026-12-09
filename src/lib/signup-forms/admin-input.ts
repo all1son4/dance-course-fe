@@ -5,6 +5,7 @@ import {
   type SignupQuestionKind,
   type SignupQuestionOption,
 } from "@/db/schema";
+import { isUuid } from "@/lib/uuid";
 
 import { SIGNUP_SLUG_MAX, SIGNUP_SLUG_PATTERN } from "./slug";
 import {
@@ -37,12 +38,7 @@ export const SIGNUP_OPTIONS_MAX = 30;
 export const SIGNUP_MARK_LABEL_MAX = 40;
 export const SIGNUP_NOTE_MAX = 2000;
 
-const UUID_PATTERN =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
 const OPTION_CODE_PATTERN = /^[a-z0-9_-]{1,40}$/u;
-
-export const isUuid = (value: unknown): value is string =>
-  typeof value === "string" && UUID_PATTERN.test(value);
 
 const ok = <T>(value: T): AdminInputResult<T> => ({ ok: true, value });
 const fail = <T>(error: string): AdminInputResult<T> => ({ ok: false, error });

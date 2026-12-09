@@ -1,7 +1,8 @@
 import { SUPPORT_TELEGRAM_URL } from "@/constants/links";
+import { escapeHtml } from "@/lib/html";
 
 import { formatEmailDate } from "./dates";
-import { buildMyAccessEmailBlock, escapeEmailHtml } from "./my-access";
+import { buildMyAccessEmailBlock } from "./my-access";
 
 /*
  * Admin invitations (Online Group Standard/Plus, the Hub on its own): the joining
@@ -203,10 +204,10 @@ const layout = ({
 <body style="margin:0;padding:32px 12px;background:#f3f2ef;font-family:Arial,Helvetica,sans-serif;color:#121212;">
   <div style="max-width:560px;margin:0 auto;background:#fff;border:1px solid #e8e4df;border-radius:24px;padding:32px;">
     <p style="margin:0 0 20px;color:#7c0002;font-size:11px;font-weight:700;letter-spacing:1.5px;">FRAME UP STRIP BY ANNA STROK</p>
-    <h1 style="margin:0 0 12px;font-size:26px;line-height:1.25;font-weight:600;">${escapeEmailHtml(heading)}</h1>
+    <h1 style="margin:0 0 12px;font-size:26px;line-height:1.25;font-weight:600;">${escapeHtml(heading)}</h1>
     ${body}
     <p style="margin:26px 0 0;padding-top:18px;border-top:1px solid #ece8e3;font-size:12px;line-height:1.5;">
-      <a href="${SUPPORT_TELEGRAM_URL}" style="color:#777;text-decoration:underline;">${escapeEmailHtml(COPY[locale].support)}</a>
+      <a href="${SUPPORT_TELEGRAM_URL}" style="color:#777;text-decoration:underline;">${escapeHtml(COPY[locale].support)}</a>
     </p>
   </div>
 </body></html>`;
@@ -214,7 +215,7 @@ const layout = ({
 const paragraph = (
   text: string,
   style = "margin:0 0 16px;font-size:16px;line-height:1.5;",
-) => `<p style="${style}">${escapeEmailHtml(text)}</p>`;
+) => `<p style="${style}">${escapeHtml(text)}</p>`;
 
 /** The links as buttons, then the lines of accesses that need none. */
 const accessesHtml = (
@@ -224,7 +225,7 @@ const accessesHtml = (
   const buttons = accesses.flatMap((access) =>
     access.kind === "link"
       ? [
-          `<a href="${escapeEmailHtml(access.url)}" style="${PRIMARY_BUTTON}margin:0 8px 10px 0;">${escapeEmailHtml(COPY[locale].buttons[access.accessKey])}</a>`,
+          `<a href="${escapeHtml(access.url)}" style="${PRIMARY_BUTTON}margin:0 8px 10px 0;">${escapeHtml(COPY[locale].buttons[access.accessKey])}</a>`,
         ]
       : [],
   );
@@ -232,7 +233,7 @@ const accessesHtml = (
     const line = accessLine(locale, access);
     return line
       ? [
-          `<p style="margin:0 0 10px;padding:14px 16px;border-radius:14px;background:#f6e9e9;color:#7c0002;font-size:15px;line-height:1.5;">${escapeEmailHtml(line)}</p>`,
+          `<p style="margin:0 0 10px;padding:14px 16px;border-radius:14px;background:#f6e9e9;color:#7c0002;font-size:15px;line-height:1.5;">${escapeHtml(line)}</p>`,
         ]
       : [];
   });
@@ -343,9 +344,9 @@ export const buildInvitationRenewalEmail = ({
         ),
         paragraph(copy.renewal.intro(what)),
         `<ol style="margin:0 0 24px;padding:14px 16px 14px 36px;border-radius:14px;background:#f6e9e9;color:#7c0002;font-size:15px;line-height:1.7;">${steps
-          .map((step) => `<li>${escapeEmailHtml(step)}</li>`)
+          .map((step) => `<li>${escapeHtml(step)}</li>`)
           .join("")}</ol>`,
-        `<a href="${escapeEmailHtml(pageUrl)}" style="${PRIMARY_BUTTON}">${escapeEmailHtml(copy.renewal.button)}</a>`,
+        `<a href="${escapeHtml(pageUrl)}" style="${PRIMARY_BUTTON}">${escapeHtml(copy.renewal.button)}</a>`,
         paragraph(
           copy.renewal.note,
           "margin:16px 0 0;font-size:13px;line-height:1.6;color:#555;",

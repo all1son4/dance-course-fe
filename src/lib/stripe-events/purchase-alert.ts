@@ -6,6 +6,7 @@ import {
   isOnlineGroupLibraryOfferId,
 } from "@/constants/sellable-products";
 import { BLACK_FRIDAY_CAMPAIGN } from "@/lib/black-friday";
+import { escapeHtml } from "@/lib/html";
 import type { PaymentRecordSnapshot } from "@/lib/payment-record";
 import { pluralize } from "@/lib/plural";
 import {
@@ -40,19 +41,13 @@ const MATERIALS_LANGUAGE_BY_LANGUAGE = {
   ru: "на русском",
 } as const;
 
-const escapeTelegramHtml = (value: string) =>
-  value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
-
-const escapeTelegramHtmlAttribute = (value: string) =>
-  escapeTelegramHtml(value).replaceAll('"', "&quot;");
-
 const collapseWhitespace = (value: string) => value.trim().replace(/\s+/gu, " ");
 
 /** Monospace, which Telegram copies on tap. */
 const codeHtml = (value: string) => {
   const normalizedValue = collapseWhitespace(value);
 
-  return normalizedValue ? `<code>${escapeTelegramHtml(normalizedValue)}</code>` : "—";
+  return normalizedValue ? `<code>${escapeHtml(normalizedValue)}</code>` : "—";
 };
 
 const getFormattedAmountLabel = ({
@@ -308,7 +303,7 @@ const formatProcessingStatus = ({ detail, label }: PurchaseProcessingStatus) =>
   detail ? `${label}: ${detail}` : label;
 
 const buildProcessingStatusLine = (status: PurchaseProcessingStatus) =>
-  `${PROCESSING_STATE_ICON[status.state]} ${escapeTelegramHtml(formatProcessingStatus(status))}`;
+  `${PROCESSING_STATE_ICON[status.state]} ${escapeHtml(formatProcessingStatus(status))}`;
 
 const buildTelegramUsernameValueHtml = (nickname: string) => {
   const normalizedNickname = nickname.trim()
@@ -319,14 +314,14 @@ const buildTelegramUsernameValueHtml = (nickname: string) => {
   const username = normalizedNickname.replace(/^@/u, "");
 
   if (!normalizedNickname) {
-    return escapeTelegramHtml("—");
+    return escapeHtml("—");
   }
 
   if (!/^[A-Za-z0-9_]{5,32}$/u.test(username)) {
-    return escapeTelegramHtml(normalizedNickname);
+    return escapeHtml(normalizedNickname);
   }
 
-  return `<a href="https://t.me/${escapeTelegramHtmlAttribute(username)}">${escapeTelegramHtml(
+  return `<a href="https://t.me/${escapeHtml(username)}">${escapeHtml(
     normalizedNickname,
   )}</a>`;
 };
@@ -346,9 +341,9 @@ const buildContactHandleLineHtml = (
     return `💬 ${buildTelegramUsernameValueHtml(paymentRecord.customer_nickname)}`;
   }
 
-  return `📷 <a href="https://www.instagram.com/${escapeTelegramHtmlAttribute(
+  return `📷 <a href="https://www.instagram.com/${escapeHtml(
     encodeURIComponent(instagram),
-  )}/">${escapeTelegramHtml(`@${instagram}`)}</a>`;
+  )}/">${escapeHtml(`@${instagram}`)}</a>`;
 };
 
 const getPaymentProcessingStatus = (
@@ -774,7 +769,7 @@ const formatUtcTimestamp = (isoValue: string) => {
 };
 
 const buildCatalogueIdLine = (label: string, code: string, id: string) =>
-  `${label} ${code ? `${escapeTelegramHtml(code)} · ` : ""}${codeHtml(id)}`;
+  `${label} ${code ? `${escapeHtml(code)} · ` : ""}${codeHtml(id)}`;
 
 /** Inline keyboard for the alert: the two places an operator actually goes when
  * a purchase needs a second look. */
@@ -885,8 +880,8 @@ export const buildPurchaseAlertText = ({
   const headline =
     [amountLabel, getPurchaseItemLabel(paymentRecord)].filter(Boolean).join(" · ") || "—";
   const customerLine = [
-    fullName ? `<b>${escapeTelegramHtml(fullName)}</b>` : "—",
-    ...(countryLabel ? [escapeTelegramHtml(countryLabel)] : []),
+    fullName ? `<b>${escapeHtml(fullName)}</b>` : "—",
+    ...(countryLabel ? [escapeHtml(countryLabel)] : []),
   ].join(" · ");
   const statusLines = statuses
     .filter((status) => status.state !== "not-applicable")
@@ -909,14 +904,14 @@ export const buildPurchaseAlertText = ({
       catalogueMetadata?.offerCode ?? "",
       paymentRecord.offer_id,
     ),
-    `Событие ${codeHtml(eventId)} · ${escapeTelegramHtml(eventType || "—")}`,
-    `Stripe ${escapeTelegramHtml(formatUtcTimestamp(eventCreatedAtIso))}`,
-    `Обработано ${escapeTelegramHtml(formatUtcTimestamp(processedAtIso))}</blockquote>`,
+    `Событие ${codeHtml(eventId)} · ${escapeHtml(eventType || "—")}`,
+    `Stripe ${escapeHtml(formatUtcTimestamp(eventCreatedAtIso))}`,
+    `Обработано ${escapeHtml(formatUtcTimestamp(processedAtIso))}</blockquote>`,
   ].join("\n");
 
   return [
-    `<b>${PROCESSING_STATE_ICON[headerState]} ${escapeTelegramHtml(headline)}</b>`,
-    `<i>${escapeTelegramHtml(
+    `<b>${PROCESSING_STATE_ICON[headerState]} ${escapeHtml(headline)}</b>`,
+    `<i>${escapeHtml(
       getProcessingSummaryLine({ hasClosedSales, state: processingState, statuses }),
     )}</i>`,
     ...(hasClosedSales
@@ -926,9 +921,9 @@ export const buildPurchaseAlertText = ({
         ]
       : []),
     "",
-    `🔑 ${escapeTelegramHtml(getAccessFieldValue(paymentRecord, paidHubPeriodDays))}`,
-    ...(campaignLine ? [escapeTelegramHtml(campaignLine)] : []),
-    `🌐 ${escapeTelegramHtml(
+    `🔑 ${escapeHtml(getAccessFieldValue(paymentRecord, paidHubPeriodDays))}`,
+    ...(campaignLine ? [escapeHtml(campaignLine)] : []),
+    `🌐 ${escapeHtml(
       getLanguageLine({ checkoutLocale, lessonLanguage: paymentRecord.lesson_language }),
     )}`,
     "",

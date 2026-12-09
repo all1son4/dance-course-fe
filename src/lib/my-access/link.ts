@@ -1,6 +1,7 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 
 import { normalizedSiteUrl } from "@/lib/seo";
+import { isUuid } from "@/lib/uuid";
 
 /*
  * «Мой доступ» opens by a personal link from our emails (HUB-D30, HUB-D31): the
@@ -17,7 +18,6 @@ const TOKEN_PURPOSE = "my-access:v1";
  */
 const CALENDAR_TOKEN_PURPOSE = "my-access-calendar:v1";
 const MIN_SECRET_LENGTH = 32;
-const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u;
 
 /** The server secret of our signed links; empty when it is missing or too short. */
 export const getAccessLinkSecret = () => {
@@ -35,7 +35,7 @@ const createToken = (purpose: string, customerId: string): string | null => {
   const secret = getAccessLinkSecret();
   const id = customerId.trim().toLowerCase();
 
-  if (!secret || !UUID_PATTERN.test(id)) {
+  if (!secret || !isUuid(id)) {
     return null;
   }
 
@@ -46,7 +46,7 @@ const verifyToken = (purpose: string, token: string | null | undefined) => {
   const secret = getAccessLinkSecret();
   const [id = "", signature = "", ...rest] = (token ?? "").trim().split(".");
 
-  if (!secret || rest.length > 0 || !UUID_PATTERN.test(id) || !signature) {
+  if (!secret || rest.length > 0 || !isUuid(id) || !signature) {
     return null;
   }
 

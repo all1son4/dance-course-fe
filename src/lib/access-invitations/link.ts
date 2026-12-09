@@ -3,6 +3,7 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import { getAccessLinkSecret } from "@/lib/my-access/link";
 import { normalizedSiteUrl } from "@/lib/seo";
 import { DAY_MS } from "@/lib/time";
+import { isUuid } from "@/lib/uuid";
 
 /*
  * The page of a renewal invitation opens by a signed link, nothing stored (as «Мой
@@ -13,7 +14,6 @@ import { DAY_MS } from "@/lib/time";
 
 const TOKEN_PURPOSE = "access-invitation:v1";
 export const INVITATION_LINK_TTL_MS = 30 * DAY_MS;
-const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u;
 
 const sign = (secret: string, purchaseId: string, issuedAt: number) =>
   createHmac("sha256", secret)
@@ -27,7 +27,7 @@ export const createInvitationToken = (
   const secret = getAccessLinkSecret();
   const id = purchaseId.trim().toLowerCase();
 
-  if (!secret || !UUID_PATTERN.test(id)) return null;
+  if (!secret || !isUuid(id)) return null;
 
   const issuedAt = Math.floor(now.getTime() / 1000);
   return `${id}.${issuedAt.toString(36)}.${sign(secret, id, issuedAt)}`;
@@ -47,7 +47,7 @@ export const verifyInvitationToken = (
   if (
     !secret ||
     rest.length > 0 ||
-    !UUID_PATTERN.test(id) ||
+    !isUuid(id) ||
     !signature ||
     !Number.isSafeInteger(issuedAt)
   ) {

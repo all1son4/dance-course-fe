@@ -1,5 +1,9 @@
-/** The address shape every email field checks: name@domain.tld, no spaces. */
-export const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/u;
+/**
+ * The address shape every email field checks, on the page and on the server:
+ * name@domain.tld, no spaces, a top-level domain of two characters or more
+ * («a@gmail.c» and «anna@gmailcom» would bounce the email with the access link).
+ */
+export const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@.]{2,}$/u;
 
 /**
  * Mail providers our buyers actually use. A typo in the domain is the one

@@ -1,3 +1,4 @@
+import { escapeHtml } from "@/lib/html";
 /**
  * The little markup of the bot's chat posts, the one people know from messengers:
  * `*bold*`, `~struck~` and lines starting with `> ` for a quote. The admin edits the
@@ -40,9 +41,6 @@ export const parseTelegramPost = (text: string): PostBlock[] => {
   }
   return blocks;
 };
-
-const escapeHtml = (value: string) =>
-  value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
 const spanHtml = ({ bold, strike, text }: PostSpan) => {
   const escaped = escapeHtml(text);

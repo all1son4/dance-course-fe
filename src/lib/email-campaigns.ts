@@ -21,10 +21,10 @@ import {
   enqueueCampaignEmailDelivery,
   processBusinessOperationOutboxJob,
 } from "@/lib/business-operation-outbox";
-import { escapeEmailHtml } from "@/lib/email/my-access";
 import { buildUnsubscribeUrl } from "@/lib/email/unsubscribe-link";
 import type { EmailCampaignLeadRecord } from "@/lib/email-campaign-record";
 import { EMAIL_PATTERN } from "@/lib/email-suggestion";
+import { escapeHtml } from "@/lib/html";
 
 export const FIRST_TOUCH_SALES_START_CAMPAIGN_KEY = "first_touch_sales_start";
 
@@ -316,16 +316,16 @@ const getFirstTouchEmailCopy = (locale: string) => {
 export const buildFirstTouchSalesStartEmail = (lead: EmailCampaignLeadRecord) => {
   const copy = getFirstTouchEmailCopy(lead.locale);
   const checkoutUrl = getFirstTouchCheckoutUrl(lead.locale);
-  const safeCheckoutUrl = escapeEmailHtml(checkoutUrl);
-  const safeTitle = escapeEmailHtml(copy.title);
-  const safeIntro = escapeEmailHtml(copy.intro);
-  const safeButton = escapeEmailHtml(copy.button);
-  const safeContactIntro = escapeEmailHtml(copy.contactIntro);
-  const safeContactTelegramButton = escapeEmailHtml(copy.contactTelegramButton);
-  const safeDescription = copy.description.map((item) => escapeEmailHtml(item));
-  const safeStepsTitle = escapeEmailHtml(copy.stepsTitle);
-  const safeSteps = copy.steps.map((item) => escapeEmailHtml(item));
-  const safeTelegramUrl = escapeEmailHtml(SUPPORT_TELEGRAM_URL);
+  const safeCheckoutUrl = escapeHtml(checkoutUrl);
+  const safeTitle = escapeHtml(copy.title);
+  const safeIntro = escapeHtml(copy.intro);
+  const safeButton = escapeHtml(copy.button);
+  const safeContactIntro = escapeHtml(copy.contactIntro);
+  const safeContactTelegramButton = escapeHtml(copy.contactTelegramButton);
+  const safeDescription = copy.description.map((item) => escapeHtml(item));
+  const safeStepsTitle = escapeHtml(copy.stepsTitle);
+  const safeSteps = copy.steps.map((item) => escapeHtml(item));
+  const safeTelegramUrl = escapeHtml(SUPPORT_TELEGRAM_URL);
   // The same unsubscribe as the cohort broadcast: it blocks the address for every
   // campaign; purchase emails are not campaigns and keep coming.
   const unsubscribeUrl = buildUnsubscribeUrl(lead.lead_id, lead.locale);
@@ -354,7 +354,7 @@ export const buildFirstTouchSalesStartEmail = (lead: EmailCampaignLeadRecord) =>
           </div>
           ${
             unsubscribeUrl
-              ? `<p style="margin:20px 0 0;font-size:11px;line-height:1.5;"><a href="${escapeEmailHtml(unsubscribeUrl)}" style="color:#999;text-decoration:underline;">${escapeEmailHtml(copy.unsubscribe)}</a></p>`
+              ? `<p style="margin:20px 0 0;font-size:11px;line-height:1.5;"><a href="${escapeHtml(unsubscribeUrl)}" style="color:#999;text-decoration:underline;">${escapeHtml(copy.unsubscribe)}</a></p>`
               : ""
           }
         </div>
