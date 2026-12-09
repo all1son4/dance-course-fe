@@ -1,5 +1,5 @@
+import { refuseAdminRead } from "@/lib/admin/route-guard";
 import { getSystemPulse } from "@/lib/admin/system-pulse";
-import { isAdminInviteLinksRequestAuthenticated } from "@/lib/admin-invite-links-auth";
 import { jsonErrorNoStore, jsonNoStore } from "@/lib/http-security";
 import { logSafeError } from "@/lib/safe-error-log";
 
@@ -7,9 +7,8 @@ export const runtime = "nodejs";
 
 /** Live, read-only signals of payments, the delivery queue and the Telegram bot. */
 export async function GET(request: Request) {
-  if (!isAdminInviteLinksRequestAuthenticated(request)) {
-    return jsonErrorNoStore("unauthorized", { status: 401 });
-  }
+  const refused = await refuseAdminRead(request);
+  if (refused) return refused;
 
   try {
     return jsonNoStore(await getSystemPulse());

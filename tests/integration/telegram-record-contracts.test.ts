@@ -7,13 +7,11 @@ import postgres from "postgres";
 import { getDatabaseClient } from "@/db/client";
 import {
   claimTelegramAccessTokenRecord,
+  findTelegramAccessTokenRecordByTokenHash,
+  findTelegramUserBindingByPaymentIntentId,
   upsertTelegramAccessTokenRecord,
   upsertTelegramUserBindingRecord,
 } from "@/lib/telegram/access-persistence";
-import {
-  findTelegramAccessTokenRecordByTokenHash,
-  findTelegramUserBindingByPaymentIntentId,
-} from "@/lib/telegram/access-read-runtime";
 
 import {
   createTelegramBindingFixture,

@@ -1,11 +1,11 @@
 import {
-  ADMIN_INVITE_LINKS_SESSION_COOKIE_NAME,
-  ADMIN_INVITE_LINKS_SESSION_TTL_SECONDS,
-  createAdminInviteLinksSessionCookieValue,
-  isAdminInviteLinksPasswordConfigured,
-  isAdminInviteLinksPasswordValid,
-  isAdminInviteLinksRequestAuthenticated,
-} from "@/lib/admin-invite-links-auth";
+  ADMIN_SESSION_COOKIE_NAME,
+  ADMIN_SESSION_TTL_SECONDS,
+  createAdminSessionCookieValue,
+  isAdminPasswordConfigured,
+  isAdminPasswordValid,
+  isAdminRequestAuthenticated,
+} from "@/lib/admin/session";
 import {
   getBrowserJsonRequestErrorResponse,
   isTrustedBrowserOrigin,
@@ -25,12 +25,12 @@ type AuthBody = {
 };
 
 export async function GET(request: Request) {
-  if (!isAdminInviteLinksPasswordConfigured()) {
+  if (!isAdminPasswordConfigured()) {
     return jsonErrorNoStore("auth_not_configured", { status: 503 });
   }
 
   return jsonNoStore({
-    authorized: isAdminInviteLinksRequestAuthenticated(request),
+    authorized: isAdminRequestAuthenticated(request),
   });
 }
 
@@ -42,7 +42,7 @@ export async function POST(request: Request) {
     return jsonErrorNoStore("invalid_origin", { status: 403 });
   }
 
-  if (!isAdminInviteLinksPasswordConfigured()) {
+  if (!isAdminPasswordConfigured()) {
     return jsonErrorNoStore("auth_not_configured", { status: 503 });
   }
 
@@ -81,11 +81,11 @@ export async function POST(request: Request) {
 
   const password = body.password?.trim() ?? "";
 
-  if (!isAdminInviteLinksPasswordValid(password)) {
+  if (!isAdminPasswordValid(password)) {
     return jsonErrorNoStore("invalid_password", { status: 401 });
   }
 
-  const sessionCookieValue = createAdminInviteLinksSessionCookieValue();
+  const sessionCookieValue = createAdminSessionCookieValue();
 
   if (!sessionCookieValue) {
     return jsonErrorNoStore("auth_not_configured", { status: 503 });
@@ -97,10 +97,10 @@ export async function POST(request: Request) {
   });
 
   response.cookies.set({
-    name: ADMIN_INVITE_LINKS_SESSION_COOKIE_NAME,
+    name: ADMIN_SESSION_COOKIE_NAME,
     value: sessionCookieValue,
     httpOnly: true,
-    maxAge: ADMIN_INVITE_LINKS_SESSION_TTL_SECONDS,
+    maxAge: ADMIN_SESSION_TTL_SECONDS,
     path: "/admin",
     sameSite: "lax",
     secure: process.env.NODE_ENV === "production",
@@ -119,7 +119,7 @@ export async function DELETE(request: Request) {
   });
 
   response.cookies.set({
-    name: ADMIN_INVITE_LINKS_SESSION_COOKIE_NAME,
+    name: ADMIN_SESSION_COOKIE_NAME,
     value: "",
     httpOnly: true,
     maxAge: 0,

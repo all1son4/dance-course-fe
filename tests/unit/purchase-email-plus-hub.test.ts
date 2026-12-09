@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { buildPurchaseSuccessEmail } from "@/app/api/stripe/webhook/_lib/purchase-success-email";
+import { buildPurchaseSuccessEmail } from "@/lib/stripe-events/purchase-success-email";
 
 const plusEmail = (myAccessUrl?: string) =>
   buildPurchaseSuccessEmail({

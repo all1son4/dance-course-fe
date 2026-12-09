@@ -1,5 +1,6 @@
 import { getDatabase } from "@/db/client";
 import { findMyAccessCustomerIdForPaymentIntent } from "@/db/my-access";
+import { findPaymentAccessRecord } from "@/db/payment-records";
 import {
   getBrowserJsonRequestErrorResponse,
   jsonErrorNoStore,
@@ -9,7 +10,6 @@ import {
   parseJsonBody,
 } from "@/lib/http-security";
 import { buildMyAccessPath } from "@/lib/my-access/link";
-import { findPaymentAccessRecord } from "@/lib/payment-read-runtime";
 import { consumeRequestRateLimit } from "@/lib/rate-limit";
 import { logSafeError } from "@/lib/safe-error-log";
 import { normalizePaymentIntentId } from "@/lib/stripe-checkout";

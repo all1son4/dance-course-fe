@@ -6,7 +6,6 @@ import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 
-import { buildPurchaseSuccessEmail } from "@/app/api/stripe/webhook/_lib/purchase-success-email";
 import { POST as requestAccessLink } from "@/app/api/telegram/access-link/route";
 import {
   INSPIRATION_HUB_ACCESS_OFFER_ID,
@@ -16,6 +15,7 @@ import { getDatabaseClient } from "@/db/client";
 import { findPaymentRecordByIntentIdFromDatabase } from "@/db/payment-records";
 import { ensureHubPurchaseAccessInDatabase } from "@/db/purchase-access-source";
 import * as schema from "@/db/schema";
+import { buildPurchaseSuccessEmail } from "@/lib/stripe-events/purchase-success-email";
 import { ensureOnlineGroupAccessForPayment } from "@/lib/telegram/online-group-access";
 import { revokeExpiredOnlineGroupHubAccess } from "@/lib/telegram/online-group-hub-expiry";
 import { syncOnlineGroupMembership } from "@/lib/telegram/online-group-membership";

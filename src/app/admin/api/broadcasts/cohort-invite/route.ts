@@ -1,4 +1,4 @@
-import { isAdminInviteLinksRequestAuthenticated } from "@/lib/admin-invite-links-auth";
+import { readAdminWrite, refuseAdminRead } from "@/lib/admin/route-guard";
 import {
   checkCohortInviteList,
   excludeCohortInviteAddress,
@@ -8,14 +8,7 @@ import {
   sendCohortInviteTest,
 } from "@/lib/cohort-invite-broadcast";
 import { isValidEmailCampaignEmail } from "@/lib/email-campaigns";
-import {
-  getBrowserJsonRequestErrorResponse,
-  jsonErrorNoStore,
-  jsonNoStore,
-  parseJsonBody,
-  rateLimitErrorResponse,
-} from "@/lib/http-security";
-import { consumeRequestRateLimit } from "@/lib/rate-limit";
+import { jsonErrorNoStore, jsonNoStore } from "@/lib/http-security";
 import { logSafeError } from "@/lib/safe-error-log";
 
 /*
@@ -31,26 +24,6 @@ export const maxDuration = 60;
 // Room for a typed list of up to 50 addresses.
 const MAX_BODY_BYTES = 16 * 1024;
 
-const rateLimited = async ({
-  keyPrefix,
-  limit,
-  request,
-}: {
-  keyPrefix: string;
-  limit: number;
-  request: Request;
-}) => {
-  const rateLimit = await consumeRequestRateLimit({
-    keyPrefix,
-    limit,
-    onBackendUnavailable: "deny",
-    request,
-    windowMs: 60_000,
-  });
-
-  return rateLimitErrorResponse(rateLimit);
-};
-
 const BATCH_ERROR_STATUS: Record<string, number> = {
   batch_in_progress: 409,
   batch_size_invalid: 400,
@@ -65,16 +38,11 @@ const BATCH_ERROR_STATUS: Record<string, number> = {
 };
 
 export async function GET(request: Request) {
-  if (!isAdminInviteLinksRequestAuthenticated(request)) {
-    return jsonErrorNoStore("unauthorized", { status: 401 });
-  }
-
-  const limited = await rateLimited({
+  const refused = await refuseAdminRead(request, {
     keyPrefix: "admin:cohort-invite:read",
     limit: 60,
-    request,
   });
-  if (limited) return limited;
+  if (refused) return refused;
 
   try {
     return jsonNoStore({ snapshot: await getCohortInviteAdminSnapshot() });
@@ -85,29 +53,20 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  if (!isAdminInviteLinksRequestAuthenticated(request)) {
-    return jsonErrorNoStore("unauthorized", { status: 401 });
-  }
-
-  const requestError = getBrowserJsonRequestErrorResponse(request, MAX_BODY_BYTES);
-  if (requestError) return requestError;
-
-  const limited = await rateLimited({
-    keyPrefix: "admin:cohort-invite:send",
-    limit: 10,
-    request,
-  });
-  if (limited) return limited;
-
-  const { body, errorResponse } = await parseJsonBody<{
+  const write = await readAdminWrite<{
     action?: string;
     addresses?: string;
     email?: string;
     links?: string;
     locale?: string;
     size?: unknown;
-  }>(request, MAX_BODY_BYTES);
-  if (errorResponse) return errorResponse;
+  }>(request, {
+    keyPrefix: "admin:cohort-invite:send",
+    limit: 10,
+    maxBodyBytes: MAX_BODY_BYTES,
+  });
+  if (write.response) return write.response;
+  const { body } = write;
 
   try {
     if (body?.action === "batch") {
@@ -158,25 +117,13 @@ export async function POST(request: Request) {
 }
 
 export async function PATCH(request: Request) {
-  if (!isAdminInviteLinksRequestAuthenticated(request)) {
-    return jsonErrorNoStore("unauthorized", { status: 401 });
-  }
-
-  const requestError = getBrowserJsonRequestErrorResponse(request, MAX_BODY_BYTES);
-  if (requestError) return requestError;
-
-  const limited = await rateLimited({
+  const write = await readAdminWrite<{ email?: string; scope?: string }>(request, {
     keyPrefix: "admin:cohort-invite:exclude",
     limit: 40,
-    request,
+    maxBodyBytes: MAX_BODY_BYTES,
   });
-  if (limited) return limited;
-
-  const { body, errorResponse } = await parseJsonBody<{ email?: string; scope?: string }>(
-    request,
-    MAX_BODY_BYTES,
-  );
-  if (errorResponse) return errorResponse;
+  if (write.response) return write.response;
+  const { body } = write;
 
   const email = body?.email?.trim() ?? "";
   const scope =

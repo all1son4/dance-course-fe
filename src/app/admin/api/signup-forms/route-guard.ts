@@ -1,28 +1,21 @@
 import { revalidateTag } from "next/cache";
 
 import type { SignupAdminResult } from "@/db/signup-forms-admin";
-import { isAdminInviteLinksRequestAuthenticated } from "@/lib/admin-invite-links-auth";
-import {
-  getBrowserJsonRequestErrorResponse,
-  isTrustedBrowserOrigin,
-  jsonErrorNoStore,
-  jsonNoStore,
-  parseJsonBody,
-  rateLimitErrorResponse,
-} from "@/lib/http-security";
-import { consumeRequestRateLimit } from "@/lib/rate-limit";
+import { readAdminWrite, refuseAdminAction } from "@/lib/admin/route-guard";
+import { jsonErrorNoStore, jsonNoStore } from "@/lib/http-security";
 import { logSafeError } from "@/lib/safe-error-log";
-import { isUuid } from "@/lib/signup-forms/admin-input";
 import { createSignupPreviewToken } from "@/lib/signup-forms/preview-token";
 import { SIGNUP_FORMS_CACHE_TAG } from "@/lib/signup-forms/public-links";
+import { isUuid } from "@/lib/uuid";
 
 /*
- * The one gate every sign-up form admin route goes through: the admin session,
- * a same-site browser request, a generous rate limit (Anna ticks a table of rows
- * quickly), a bounded JSON body; and one way to answer a refusal from the data
- * layer. Not a route itself: only `route.ts` files are.
+ * What every sign-up form admin route shares on top of the admin gate: one
+ * generous rate limit (Anna ticks a table of rows quickly), a 64 KB body, and
+ * one way to answer a refusal from the data layer. Not a route itself: only
+ * `route.ts` files are.
  */
 
+const SIGNUP_FORMS_LIMIT = { keyPrefix: "admin:signup-forms", limit: 240 };
 const MAX_BODY_BYTES = 64 * 1024;
 
 const STATUS_BY_ERROR: Record<string, number> = {
@@ -30,53 +23,18 @@ const STATUS_BY_ERROR: Record<string, number> = {
   not_found: 404,
 };
 
-export const unauthorizedResponse = () =>
-  jsonErrorNoStore("unauthorized", { status: 401 });
-
 export const notFoundResponse = () => jsonErrorNoStore("not_found", { status: 404 });
 
 /** A route's ids are uuids; anything else is a form that does not exist. */
 export const allUuids = (...ids: string[]) => ids.every(isUuid);
 
-const consumeLimit = async (request: Request) =>
-  rateLimitErrorResponse(
-    await consumeRequestRateLimit({
-      keyPrefix: "admin:signup-forms",
-      limit: 240,
-      onBackendUnavailable: "deny",
-      request,
-      windowMs: 60_000,
-    }),
-  );
-
-export type AdminWrite =
-  { body: unknown; response?: never } | { body?: never; response: Response };
-
 /** For POST and PATCH: the parsed body, or the response that refuses the request. */
-export const readAdminWrite = async (request: Request): Promise<AdminWrite> => {
-  if (!isAdminInviteLinksRequestAuthenticated(request)) {
-    return { response: unauthorizedResponse() };
-  }
-  const requestError = getBrowserJsonRequestErrorResponse(request, MAX_BODY_BYTES);
-  if (requestError) return { response: requestError };
-  const limited = await consumeLimit(request);
-  if (limited) return { response: limited };
-  const { body, errorResponse } = await parseJsonBody<unknown>(request, MAX_BODY_BYTES);
-  if (errorResponse) return { response: errorResponse };
-  if (body === null || typeof body !== "object") {
-    return { response: jsonErrorNoStore("invalid_request_body", { status: 400 }) };
-  }
-  return { body };
-};
+export const readFormWrite = (request: Request) =>
+  readAdminWrite(request, { ...SIGNUP_FORMS_LIMIT, maxBodyBytes: MAX_BODY_BYTES });
 
 /** For DELETE: no body, but the same session, origin and limit. */
-export const checkAdminDelete = async (request: Request): Promise<Response | null> => {
-  if (!isAdminInviteLinksRequestAuthenticated(request)) return unauthorizedResponse();
-  if (!isTrustedBrowserOrigin(request)) {
-    return jsonErrorNoStore("invalid_origin", { status: 403 });
-  }
-  return consumeLimit(request);
-};
+export const refuseFormDelete = (request: Request) =>
+  refuseAdminAction(request, SIGNUP_FORMS_LIMIT);
 
 /** A field the admin sent that does not pass the rules. */
 export const invalidInputResponse = (error: string) =>

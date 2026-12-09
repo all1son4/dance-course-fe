@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { buildPurchaseSuccessEmail } from "@/app/api/stripe/webhook/_lib/purchase-success-email";
+import { buildPurchaseSuccessEmail } from "@/lib/stripe-events/purchase-success-email";
 
 test("purchase email reports the exact configured access days in every language and link state", () => {
   for (const checkoutLocale of ["ru", "en", "pl"]) {

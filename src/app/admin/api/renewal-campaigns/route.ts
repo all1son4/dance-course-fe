@@ -5,16 +5,9 @@ import {
   listRecentRenewalCampaigns,
   setRenewalCampaignStatus,
 } from "@/db/renewal-campaigns";
-import { isAdminInviteLinksRequestAuthenticated } from "@/lib/admin-invite-links-auth";
-import {
-  getBrowserJsonRequestErrorResponse,
-  jsonErrorNoStore,
-  jsonNoStore,
-  parseJsonBody,
-  rateLimitErrorResponse,
-} from "@/lib/http-security";
+import { readAdminWrite, refuseAdminRead } from "@/lib/admin/route-guard";
+import { jsonErrorNoStore, jsonNoStore } from "@/lib/http-security";
 import { resolveRenewalTargetChatId } from "@/lib/online-group/cohort-admin";
-import { consumeRequestRateLimit } from "@/lib/rate-limit";
 import { logSafeError } from "@/lib/safe-error-log";
 
 export const runtime = "nodejs";
@@ -74,9 +67,8 @@ const buildRenewalCheckoutUrl = ({
 };
 
 export async function GET(request: Request) {
-  if (!isAdminInviteLinksRequestAuthenticated(request)) {
-    return jsonErrorNoStore("unauthorized", { status: 401 });
-  }
+  const refused = await refuseAdminRead(request);
+  if (refused) return refused;
 
   try {
     const campaigns = await listRecentRenewalCampaigns();
@@ -110,45 +102,15 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  if (!isAdminInviteLinksRequestAuthenticated(request)) {
-    return jsonErrorNoStore("unauthorized", { status: 401 });
-  }
-
-  const requestErrorResponse = getBrowserJsonRequestErrorResponse(
-    request,
-    MAX_RENEWAL_CAMPAIGN_BODY_BYTES,
-  );
-
-  if (requestErrorResponse) {
-    return requestErrorResponse;
-  }
-
-  const rateLimit = await consumeRequestRateLimit({
+  const write = await readAdminWrite<CreateRenewalCampaignBody>(request, {
     keyPrefix: "admin:renewal-campaigns",
     limit: 30,
-    onBackendUnavailable: "deny",
-    request,
-    windowMs: 60_000,
+    maxBodyBytes: MAX_RENEWAL_CAMPAIGN_BODY_BYTES,
   });
-
-  const rateLimitError = rateLimitErrorResponse(rateLimit);
-  if (rateLimitError) return rateLimitError;
+  if (write.response) return write.response;
+  const { body } = write;
 
   try {
-    const { body, errorResponse: bodyErrorResponse } =
-      await parseJsonBody<CreateRenewalCampaignBody>(
-        request,
-        MAX_RENEWAL_CAMPAIGN_BODY_BYTES,
-      );
-
-    if (bodyErrorResponse) {
-      return bodyErrorResponse;
-    }
-
-    if (!body) {
-      return jsonErrorNoStore("invalid_request_body", { status: 400 });
-    }
-
     const sourceChatIds = [
       ...(Array.isArray(body.sourceChatIds) ? body.sourceChatIds : []),
       body.sourceChatId ?? "",
@@ -235,38 +197,16 @@ export async function POST(request: Request) {
 }
 
 export async function PATCH(request: Request) {
-  if (!isAdminInviteLinksRequestAuthenticated(request)) {
-    return jsonErrorNoStore("unauthorized", { status: 401 });
-  }
-
-  const requestErrorResponse = getBrowserJsonRequestErrorResponse(
-    request,
-    MAX_RENEWAL_CAMPAIGN_BODY_BYTES,
-  );
-
-  if (requestErrorResponse) {
-    return requestErrorResponse;
-  }
-
-  const rateLimit = await consumeRequestRateLimit({
-    keyPrefix: "admin:renewal-campaigns:status",
-    limit: 30,
-    onBackendUnavailable: "deny",
-    request,
-    windowMs: 60_000,
-  });
-
-  const rateLimitError = rateLimitErrorResponse(rateLimit);
-  if (rateLimitError) return rateLimitError;
-
-  const { body, errorResponse: bodyErrorResponse } = await parseJsonBody<{
+  const write = await readAdminWrite<{
     active?: boolean;
     slug?: string;
-  }>(request, MAX_RENEWAL_CAMPAIGN_BODY_BYTES);
-
-  if (bodyErrorResponse) {
-    return bodyErrorResponse;
-  }
+  }>(request, {
+    keyPrefix: "admin:renewal-campaigns:status",
+    limit: 30,
+    maxBodyBytes: MAX_RENEWAL_CAMPAIGN_BODY_BYTES,
+  });
+  if (write.response) return write.response;
+  const { body } = write;
 
   if (!body?.slug || typeof body.active !== "boolean") {
     return jsonErrorNoStore("invalid_request_body", { status: 400 });

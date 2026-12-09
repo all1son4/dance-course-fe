@@ -1,14 +1,7 @@
 import { dismissDeadLetter } from "@/db/admin-operations";
 import { archiveOperationalEventGroup } from "@/db/operational-events";
-import { isAdminInviteLinksRequestAuthenticated } from "@/lib/admin-invite-links-auth";
-import {
-  getBrowserJsonRequestErrorResponse,
-  jsonErrorNoStore,
-  jsonNoStore,
-  parseJsonBody,
-  rateLimitErrorResponse,
-} from "@/lib/http-security";
-import { consumeRequestRateLimit } from "@/lib/rate-limit";
+import { readAdminWrite } from "@/lib/admin/route-guard";
+import { jsonErrorNoStore, jsonNoStore } from "@/lib/http-security";
 import { logSafeError } from "@/lib/safe-error-log";
 
 export const runtime = "nodejs";
@@ -32,30 +25,15 @@ const text = (value: unknown, max: number) =>
  * again; «Решено» takes a dead letter out of the alerts. Nothing is deleted.
  */
 export async function POST(request: Request) {
-  if (!isAdminInviteLinksRequestAuthenticated(request)) {
-    return jsonErrorNoStore("unauthorized", { status: 401 });
-  }
-
-  const requestError = getBrowserJsonRequestErrorResponse(request, MAX_BODY_BYTES);
-  if (requestError) return requestError;
-
-  const rateLimit = await consumeRequestRateLimit({
+  const write = await readAdminWrite<TidyBody>(request, {
     keyPrefix: "admin:operations-tidy",
     limit: 30,
-    onBackendUnavailable: "deny",
-    request,
-    windowMs: 60_000,
+    maxBodyBytes: MAX_BODY_BYTES,
   });
-  const rateLimitError = rateLimitErrorResponse(rateLimit);
-  if (rateLimitError) return rateLimitError;
+  if (write.response) return write.response;
+  const { body } = write;
 
   try {
-    const { body, errorResponse } = await parseJsonBody<TidyBody>(
-      request,
-      MAX_BODY_BYTES,
-    );
-    if (errorResponse) return errorResponse;
-
     if (body?.action === "archive_event") {
       const area = text(body.area, 20);
       const event = text(body.event, 200);
