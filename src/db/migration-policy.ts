@@ -115,3 +115,24 @@ export const getPendingMigrationPlan = ({
 
   return pending;
 };
+
+/**
+ * Applied migrations against the ones this code ships: fewer means the database is
+ * behind (the code may read tables or columns that are not there yet); more means
+ * this checkout is older than the database.
+ */
+export const compareAppliedMigrations = (
+  appliedCount: number,
+  journalEntries: readonly { tag: string }[],
+) => {
+  const expectedCount = journalEntries.length;
+
+  return {
+    expectedCount,
+    pendingTags: journalEntries.slice(appliedCount).map((entry) => entry.tag),
+    warning:
+      appliedCount > expectedCount
+        ? `The database has ${appliedCount - expectedCount} migration(s) this checkout does not know; update the code.`
+        : null,
+  };
+};

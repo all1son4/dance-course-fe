@@ -3,7 +3,7 @@ import postgres from "postgres";
 
 import { SELLABLE_PRODUCTS_LIST } from "@/constants/sellable-products";
 
-import { getDatabaseEnvSelection, getRequiredDatabaseUrlFromEnv } from "./env";
+import { getRequiredDatabaseUrlFromEnv, requireScopedDatabaseSelection } from "./env";
 import { loadDatabaseEnvConfig } from "./load-env";
 import { offerPrices, productOffers, products } from "./schema";
 
@@ -121,7 +121,7 @@ const buildPriceUpdateValues = (amountMajor: number) => ({
 const main = async () => {
   // Prices are live the moment they are written: the target is named twice, like the
   // other writing scripts (DB_SEED_CONFIRM=production DATABASE_ENV=production).
-  const database = getDatabaseEnvSelection("unpooled");
+  const database = requireScopedDatabaseSelection("unpooled", "The product seed");
   const confirmation = process.env.DB_SEED_CONFIRM?.trim() ?? "";
 
   if (!database.variableName || confirmation !== database.deploymentEnvironment) {
