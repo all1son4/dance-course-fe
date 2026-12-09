@@ -1,5 +1,5 @@
 import { getHubAdminOverview, readHubChatMembers } from "@/lib/admin/hub-admin";
-import { isAdminInviteLinksRequestAuthenticated } from "@/lib/admin-invite-links-auth";
+import { refuseAdminRead } from "@/lib/admin/route-guard";
 import { jsonErrorNoStore, jsonNoStore } from "@/lib/http-security";
 import { logSafeError } from "@/lib/safe-error-log";
 
@@ -12,9 +12,8 @@ const MAX_PREVIEW_DAYS = 120;
  * another moment; the preview never writes and never calls Telegram.
  */
 export async function GET(request: Request) {
-  if (!isAdminInviteLinksRequestAuthenticated(request)) {
-    return jsonErrorNoStore("unauthorized", { status: 401 });
-  }
+  const refused = await refuseAdminRead(request);
+  if (refused) return refused;
 
   const previewParam = new URL(request.url).searchParams.get("previewAt");
   const previewAt = previewParam ? new Date(previewParam) : undefined;

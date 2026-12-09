@@ -6,7 +6,7 @@ import {
   failureResponse,
   invalidInputResponse,
   notFoundResponse,
-  readAdminWrite,
+  readFormWrite,
   resultResponse,
 } from "../../route-guard";
 
@@ -17,7 +17,7 @@ export async function POST(
   request: Request,
   { params }: { params: Promise<{ formId: string }> },
 ) {
-  const write = await readAdminWrite(request);
+  const write = await readFormWrite(request);
   if (write.response) return write.response;
   const { formId } = await params;
   if (!allUuids(formId)) return notFoundResponse();

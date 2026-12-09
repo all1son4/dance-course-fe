@@ -1,13 +1,6 @@
-import { isAdminInviteLinksRequestAuthenticated } from "@/lib/admin-invite-links-auth";
-import {
-  getBrowserJsonRequestErrorResponse,
-  jsonErrorNoStore,
-  jsonNoStore,
-  parseJsonBody,
-  rateLimitErrorResponse,
-} from "@/lib/http-security";
+import { readAdminWrite } from "@/lib/admin/route-guard";
+import { jsonErrorNoStore, jsonNoStore } from "@/lib/http-security";
 import { createNextCohortFromAdmin } from "@/lib/online-group/cohort-admin";
-import { consumeRequestRateLimit } from "@/lib/rate-limit";
 import { logSafeError } from "@/lib/safe-error-log";
 
 export const runtime = "nodejs";
@@ -26,33 +19,21 @@ const CLIENT_ERRORS = new Set([
 
 /** «Завести следующий поток»: records the cohort that follows a running one. */
 export async function POST(request: Request) {
-  if (!isAdminInviteLinksRequestAuthenticated(request)) {
-    return jsonErrorNoStore("unauthorized", { status: 401 });
-  }
-
-  const requestErrorResponse = getBrowserJsonRequestErrorResponse(request, 2048);
-  if (requestErrorResponse) return requestErrorResponse;
-
-  const rateLimit = await consumeRequestRateLimit({
+  const write = await readAdminWrite<{
+    durationWeeks?: unknown;
+    mainChatId?: unknown;
+    previousCohortId?: unknown;
+    startsAt?: unknown;
+    title?: unknown;
+  }>(request, {
     keyPrefix: "admin:online-group-next-cohort",
     limit: 10,
-    onBackendUnavailable: "deny",
-    request,
-    windowMs: 60_000,
+    maxBodyBytes: 2048,
   });
-  const rateLimitError = rateLimitErrorResponse(rateLimit);
-  if (rateLimitError) return rateLimitError;
+  if (write.response) return write.response;
+  const { body } = write;
 
   try {
-    const { body, errorResponse } = await parseJsonBody<{
-      durationWeeks?: unknown;
-      mainChatId?: unknown;
-      previousCohortId?: unknown;
-      startsAt?: unknown;
-      title?: unknown;
-    }>(request, 2048);
-    if (errorResponse) return errorResponse;
-
     if (
       typeof body?.previousCohortId !== "string" ||
       typeof body.mainChatId !== "string" ||

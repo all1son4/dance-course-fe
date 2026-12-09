@@ -1,18 +1,11 @@
-import { isAdminInviteLinksRequestAuthenticated } from "@/lib/admin-invite-links-auth";
-import {
-  getBrowserJsonRequestErrorResponse,
-  jsonErrorNoStore,
-  jsonNoStore,
-  parseJsonBody,
-  rateLimitErrorResponse,
-} from "@/lib/http-security";
+import { readAdminWrite, refuseAdminRead } from "@/lib/admin/route-guard";
+import { jsonErrorNoStore, jsonNoStore } from "@/lib/http-security";
 import {
   closeCohortFromAdmin,
   getCohortsOverview,
   setCohortDurationWeeks,
   setCohortPreviousChatRemoval,
 } from "@/lib/online-group/cohort-admin";
-import { consumeRequestRateLimit } from "@/lib/rate-limit";
 import { logSafeError } from "@/lib/safe-error-log";
 
 export const runtime = "nodejs";
@@ -39,9 +32,8 @@ const CLIENT_ERRORS = new Set([
 ]);
 
 export async function GET(request: Request) {
-  if (!isAdminInviteLinksRequestAuthenticated(request)) {
-    return jsonErrorNoStore("unauthorized", { status: 401 });
-  }
+  const refused = await refuseAdminRead(request);
+  if (refused) return refused;
 
   try {
     return jsonNoStore({ cohorts: await getCohortsOverview() });
@@ -53,33 +45,15 @@ export async function GET(request: Request) {
 
 /** The "Закрыть поток" window (section 6.2, HUB-D19, D20, D27, D29). */
 export async function POST(request: Request) {
-  if (!isAdminInviteLinksRequestAuthenticated(request)) {
-    return jsonErrorNoStore("unauthorized", { status: 401 });
-  }
-
-  const requestErrorResponse = getBrowserJsonRequestErrorResponse(
-    request,
-    MAX_BODY_BYTES,
-  );
-  if (requestErrorResponse) return requestErrorResponse;
-
-  const rateLimit = await consumeRequestRateLimit({
+  const write = await readAdminWrite<CloseCohortBody>(request, {
     keyPrefix: "admin:online-group-cohort-close",
     limit: 5,
-    onBackendUnavailable: "deny",
-    request,
-    windowMs: 60_000,
+    maxBodyBytes: MAX_BODY_BYTES,
   });
-  const rateLimitError = rateLimitErrorResponse(rateLimit);
-  if (rateLimitError) return rateLimitError;
+  if (write.response) return write.response;
+  const { body } = write;
 
   try {
-    const { body, errorResponse } = await parseJsonBody<CloseCohortBody>(
-      request,
-      MAX_BODY_BYTES,
-    );
-    if (errorResponse) return errorResponse;
-
     const cohortId = typeof body?.cohortId === "string" ? body.cohortId.trim() : "";
     const confirmationTitle =
       typeof body?.confirmationTitle === "string" ? body.confirmationTitle : "";
@@ -115,31 +89,19 @@ export async function POST(request: Request) {
 
 /** HUB-D44: turns the removal from the previous cohort's chat on or off. */
 export async function PATCH(request: Request) {
-  if (!isAdminInviteLinksRequestAuthenticated(request)) {
-    return jsonErrorNoStore("unauthorized", { status: 401 });
-  }
-
-  const requestErrorResponse = getBrowserJsonRequestErrorResponse(request, 1024);
-  if (requestErrorResponse) return requestErrorResponse;
-
-  const rateLimit = await consumeRequestRateLimit({
+  const write = await readAdminWrite<{
+    cohortId?: unknown;
+    durationWeeks?: unknown;
+    removesPreviousChatMembers?: unknown;
+  }>(request, {
     keyPrefix: "admin:online-group-cohort-switch",
     limit: 20,
-    onBackendUnavailable: "deny",
-    request,
-    windowMs: 60_000,
+    maxBodyBytes: 1024,
   });
-  const rateLimitError = rateLimitErrorResponse(rateLimit);
-  if (rateLimitError) return rateLimitError;
+  if (write.response) return write.response;
+  const { body } = write;
 
   try {
-    const { body, errorResponse } = await parseJsonBody<{
-      cohortId?: unknown;
-      durationWeeks?: unknown;
-      removesPreviousChatMembers?: unknown;
-    }>(request, 1024);
-    if (errorResponse) return errorResponse;
-
     const cohortId = typeof body?.cohortId === "string" ? body.cohortId.trim() : "";
     if (!cohortId) return jsonErrorNoStore("invalid_request_body", { status: 400 });
 

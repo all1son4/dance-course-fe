@@ -5,7 +5,7 @@ import {
   readSignupFormHead,
   type SignupAnswersPage,
 } from "@/db/signup-forms-admin";
-import { isAdminInviteLinksRequestAuthenticated } from "@/lib/admin-invite-links-auth";
+import { refuseAdminRead } from "@/lib/admin/route-guard";
 import { API_NO_STORE_HEADERS, jsonNoStore } from "@/lib/http-security";
 import { isUuid, parseSignupManualAnswer } from "@/lib/signup-forms/admin-input";
 import { buildCsv } from "@/lib/signup-forms/answers-csv";
@@ -20,9 +20,8 @@ import {
   failureResponse,
   invalidInputResponse,
   notFoundResponse,
-  readAdminWrite,
+  readFormWrite,
   resultResponse,
-  unauthorizedResponse,
 } from "../../route-guard";
 
 export const runtime = "nodejs";
@@ -92,7 +91,8 @@ const answersCsv = (page: SignupAnswersPage) => {
  * tabs; `&format=csv` downloads the same table as a file.
  */
 export async function GET(request: Request, { params }: Context) {
-  if (!isAdminInviteLinksRequestAuthenticated(request)) return unauthorizedResponse();
+  const refused = await refuseAdminRead(request);
+  if (refused) return refused;
   const { formId } = await params;
   if (!allUuids(formId)) return notFoundResponse();
   const url = new URL(request.url);
@@ -128,7 +128,7 @@ export async function GET(request: Request, { params }: Context) {
 
 /** «+ Строка»: a person Anna adds herself to the current round. */
 export async function POST(request: Request, { params }: Context) {
-  const write = await readAdminWrite(request);
+  const write = await readFormWrite(request);
   if (write.response) return write.response;
   const { formId } = await params;
   const roundId = (write.body as { roundId?: unknown }).roundId;
