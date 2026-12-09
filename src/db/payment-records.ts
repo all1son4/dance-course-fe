@@ -314,3 +314,29 @@ export const findLatestPaymentRecordByCheckoutSessionIdFromDatabase = async (
 
   return records[0] ?? null;
 };
+
+/**
+ * The payment a Telegram access request points at: the payment intent's own
+ * record wins; failing that, the checkout session's latest record, and only
+ * once it succeeded.
+ */
+export const findPaymentAccessRecord = async ({
+  checkoutSessionId,
+  paymentIntentId,
+}: {
+  checkoutSessionId: string;
+  paymentIntentId: string;
+}) => {
+  const paymentIntentRecord = paymentIntentId
+    ? await findPaymentRecordByIntentIdFromDatabase(paymentIntentId)
+    : null;
+
+  if (paymentIntentRecord) {
+    return paymentIntentRecord;
+  }
+
+  const checkoutRecord =
+    await findLatestPaymentRecordByCheckoutSessionIdFromDatabase(checkoutSessionId);
+
+  return checkoutRecord?.outcome === "succeeded" ? checkoutRecord : null;
+};
