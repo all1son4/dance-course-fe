@@ -138,6 +138,11 @@ test("allocates and hydrates one invoice for a payment intent concurrently", asy
       count: 1,
     });
   } finally {
+    // An invoice keeps its purchase (RESTRICT): it goes first.
+    await client`
+      DELETE FROM invoices
+      WHERE purchase_id IN (SELECT id FROM purchases WHERE payment_intent_id = ${paymentIntentId})
+    `;
     await client`
       DELETE FROM purchases
       WHERE payment_intent_id = ${paymentIntentId}

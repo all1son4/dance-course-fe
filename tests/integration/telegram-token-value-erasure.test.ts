@@ -278,8 +278,10 @@ const insertLegacyUsedTokenWithoutOwner = async (
         'https://t.me/+hard03-legacy', 'channel_invite', 'used', '2026-07-02T00:00:00Z',
         '2026-07-01T00:00:00Z')
     `;
+    // Since 0037 the check is validated; a legacy row can only exist under a NOT
+    // VALID one, which the test restores (and validates again) when it is done.
     await transaction.unsafe(`ALTER TABLE telegram_access_tokens
-      ADD CONSTRAINT telegram_access_tokens_used_claim_check ${constraint.definition}`);
+      ADD CONSTRAINT telegram_access_tokens_used_claim_check ${constraint.definition.replace(/ NOT VALID$/u, "")} NOT VALID`);
   });
 
   return tokenId;
@@ -326,6 +328,8 @@ test("a legacy row the database rejects no longer stops the sweep for the others
   } finally {
     setOperationalEventSink(null);
     await deletePurchase(purchase.purchaseId);
+    await client`ALTER TABLE telegram_access_tokens
+      VALIDATE CONSTRAINT telegram_access_tokens_used_claim_check`;
   }
 });
 
