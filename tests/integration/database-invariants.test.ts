@@ -66,6 +66,42 @@ test("rolls back a failed event transaction", async () => {
   assert.equal(row?.count, 0);
 });
 
+test("an invoiced purchase cannot be deleted while its invoice exists", async () => {
+  const paymentIntentId = `pi_invoice_restrict_${randomUUID()}`;
+  const [purchase] = await client<{ id: string }[]>`
+    INSERT INTO purchases (payment_intent_id, amount_minor, currency, stripe_status, outcome)
+    VALUES (${paymentIntentId}, 5000, 'eur', 'succeeded', 'succeeded')
+    RETURNING id
+  `;
+
+  try {
+    await client`
+      INSERT INTO invoices (purchase_id, invoice_number, issued_at, sequence_year,
+        sequence_month, sequence_number, amount_minor, currency)
+      VALUES (${purchase!.id}, 'FV/2096/04/901', '2096-04-01T10:00:00Z', 2096, 4, 901,
+        5000, 'eur')
+    `;
+
+    // A deleted purchase would take the number with it and leave a hole (М14).
+    await assert.rejects(
+      client`DELETE FROM purchases WHERE id = ${purchase!.id}`,
+      (error: unknown) =>
+        typeof error === "object" &&
+        error !== null &&
+        "code" in error &&
+        error.code === "23503" &&
+        "constraint_name" in error &&
+        error.constraint_name === "invoices_purchase_id_purchases_id_fk",
+    );
+  } finally {
+    await client`DELETE FROM invoices WHERE purchase_id = ${purchase!.id}`;
+    await client`DELETE FROM purchases WHERE id = ${purchase!.id}`;
+    await client`
+      DELETE FROM invoice_sequences WHERE sequence_year = 2096 AND sequence_month = 4
+    `;
+  }
+});
+
 test("keeps invoice counters aligned for imported invoice numbers", async () => {
   const suffix = randomUUID();
   const paymentIntentIds = [
@@ -151,6 +187,11 @@ test("keeps invoice counters aligned for imported invoice numbers", async () => 
 
     assert.equal(afterUpdate?.lastSequence, 902);
   } finally {
+    // An invoice keeps its purchase (RESTRICT): it goes first.
+    await client`
+      DELETE FROM invoices
+      WHERE purchase_id IN (SELECT id FROM purchases WHERE payment_intent_id IN ${client(paymentIntentIds)})
+    `;
     await client`
       DELETE FROM purchases
       WHERE payment_intent_id IN ${client(paymentIntentIds)}
