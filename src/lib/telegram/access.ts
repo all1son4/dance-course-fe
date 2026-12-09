@@ -6,13 +6,9 @@ import { toUtcIso } from "@/lib/time";
 
 import {
   findLatestTelegramAccessTokenRecordByPaymentIntentId,
-  findPaymentRecordByIntentId,
   findTelegramAccessTokenRecordByTokenHash,
-  findTelegramUserBindingByPaymentIntentId,
-  findTelegramUserBindingsByCustomerEmail,
   persistTelegramPaymentAccess,
   upsertTelegramAccessTokenRecord,
-  upsertTelegramUserBindingRecord,
 } from "./access-persistence";
 import { hashAccessToken } from "./access-records";
 import { createTelegramChatInviteLink } from "./bot-api";
@@ -24,7 +20,6 @@ import {
   parseTimestamp,
 } from "./channel-access-rules";
 import { getTelegramChannelTargetByOfferId } from "./config";
-import { getReusableTimedAccessTelegramBindings } from "./identity-reuse-policy";
 import { parsePositiveEnvNumber } from "./offer-access";
 
 type TelegramAccessUnavailableReason =
@@ -177,86 +172,6 @@ const markTokenAsExpired = async ({
     ...tokenRecord,
     last_error: "",
     status: "expired",
-  });
-};
-
-const trySyncPaymentByExistingActiveBinding = async ({
-  accessExpiresAt,
-  chatId,
-  paymentRecord,
-}: {
-  accessExpiresAt: string;
-  chatId: string;
-  paymentRecord: PaymentRecordSnapshot;
-}) => {
-  const customerEmail = paymentRecord.customer_email.trim().toLowerCase();
-
-  if (!customerEmail) {
-    return;
-  }
-
-  const bindings = await findTelegramUserBindingsByCustomerEmail(customerEmail);
-  const reusableBindings = getReusableTimedAccessTelegramBindings({
-    bindings,
-    chatId,
-    nowMs: Date.now(),
-  });
-  const candidateBinding = reusableBindings[0];
-
-  if (!candidateBinding) {
-    return;
-  }
-
-  const candidateUserIds = new Set(
-    reusableBindings.map((binding) => binding.telegram_user_id.trim()),
-  );
-
-  if (candidateUserIds.size > 1) {
-    console.warn("Multiple Telegram identities matched timed-access reuse", {
-      candidateCount: candidateUserIds.size,
-      chatId,
-      paymentIntentId: paymentRecord.payment_intent_id,
-    });
-  }
-
-  const now = toUtcIso();
-  const existingBindingForPayment = await findTelegramUserBindingByPaymentIntentId(
-    paymentRecord.payment_intent_id,
-  );
-
-  await upsertTelegramUserBindingRecord({
-    access_expires_at: accessExpiresAt,
-    bound_at: existingBindingForPayment?.bound_at || now,
-    chat_id: chatId,
-    customer_email: paymentRecord.customer_email,
-    invite_link: existingBindingForPayment?.invite_link || "",
-    last_seen_at: now,
-    offer_id: paymentRecord.offer_id,
-    payment_intent_id: paymentRecord.payment_intent_id,
-    product_id: paymentRecord.product_id,
-    revoked_at: "",
-    revoked_reason: "",
-    status: "active",
-    telegram_user_id: candidateBinding.telegram_user_id,
-    telegram_username:
-      existingBindingForPayment?.telegram_username || candidateBinding.telegram_username,
-  });
-
-  const latestPaymentRecord =
-    (await findPaymentRecordByIntentId(paymentRecord.payment_intent_id)) ?? paymentRecord;
-
-  await persistTelegramPaymentAccess({
-    patch: {
-      telegram_access_expires_at: accessExpiresAt,
-      telegram_access_revoked_at: "",
-      telegram_access_status: "activated",
-      telegram_channel_chat_id: chatId,
-      telegram_user_id: candidateBinding.telegram_user_id,
-      telegram_username:
-        latestPaymentRecord.telegram_username || candidateBinding.telegram_username,
-      updated_at: now,
-    },
-    paymentRecord: latestPaymentRecord,
   });
 };
 
@@ -474,26 +389,6 @@ const resolveCurrentTelegramInvite = async ({
   };
 };
 
-const trySyncExistingTelegramBinding = async ({
-  accessExpiresAt,
-  normalizedChatId,
-  paymentRecord,
-}: {
-  accessExpiresAt: string;
-  normalizedChatId: string;
-  paymentRecord: PaymentRecordSnapshot;
-}): Promise<void> => {
-  try {
-    await trySyncPaymentByExistingActiveBinding({
-      accessExpiresAt,
-      chatId: normalizedChatId,
-      paymentRecord,
-    });
-  } catch (syncError) {
-    logSafeError("Failed to sync Telegram binding by existing active record", syncError);
-  }
-};
-
 const persistTelegramAccessLinkFailure = async ({
   createdAt,
   error,
@@ -573,7 +468,7 @@ const createTelegramAccessLink = async ({
       used_at: "",
     });
 
-    const nextPaymentRecord = await persistTelegramPaymentAccess({
+    await persistTelegramPaymentAccess({
       patch: {
         telegram_access_expires_at: context.accessExpiresAt,
         telegram_access_revoked_at: "",
@@ -586,14 +481,6 @@ const createTelegramAccessLink = async ({
       },
       paymentRecord,
     });
-
-    if (context.hasTimedAccess && context.accessExpiresAt) {
-      await trySyncExistingTelegramBinding({
-        accessExpiresAt: context.accessExpiresAt,
-        normalizedChatId: context.normalizedChatId,
-        paymentRecord: nextPaymentRecord,
-      });
-    }
 
     setCachedAccessLink({
       accessUrl: inviteLink.invite_link,
