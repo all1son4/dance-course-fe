@@ -159,3 +159,25 @@ export const getRequiredDatabaseUrlFromEnv = ({
 
   return databaseUrl;
 };
+
+/**
+ * For scripts that write: the connection must come from a variable that names the
+ * database's environment (…_DEV_… / …_PROD_…, matching DATABASE_ENV). A bare
+ * DATABASE_URL does not say which database it is, so a script refuses it rather
+ * than write into whichever one a local .env happens to hold.
+ */
+export const requireScopedDatabaseSelection = (
+  kind: DatabaseConnectionKind,
+  purpose: string,
+) => {
+  const selection = getDatabaseEnvSelection(kind);
+  const scope = selection.deploymentEnvironment === "production" ? "PROD" : "DEV";
+
+  if (!selection.variableName?.split("_").includes(scope)) {
+    throw new Error(
+      `${purpose} writes only through a ${scope} database variable (for example DATABASE_${scope}_DATABASE_URL); found ${selection.variableName ?? "none"}.`,
+    );
+  }
+
+  return selection;
+};

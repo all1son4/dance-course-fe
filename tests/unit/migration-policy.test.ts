@@ -3,6 +3,7 @@ import test from "node:test";
 
 import {
   type CommittedMigration,
+  compareAppliedMigrations,
   getExpectedMigrationApproval,
   getExpectedMigrationRef,
   getPendingMigrationPlan,
@@ -168,4 +169,16 @@ test("builds an unambiguous target and phase confirmation", () => {
   );
   assert.equal(getExpectedMigrationRef("development"), "dev");
   assert.equal(getExpectedMigrationRef("production"), "main");
+});
+
+test("a database behind the code names the migrations it still lacks", () => {
+  const journal = [{ tag: "0000_a" }, { tag: "0001_b" }, { tag: "0002_c" }];
+
+  assert.deepEqual(compareAppliedMigrations(1, journal), {
+    expectedCount: 3,
+    pendingTags: ["0001_b", "0002_c"],
+    warning: null,
+  });
+  assert.deepEqual(compareAppliedMigrations(3, journal).pendingTags, []);
+  assert.match(compareAppliedMigrations(4, journal).warning ?? "", /does not know/u);
 });
