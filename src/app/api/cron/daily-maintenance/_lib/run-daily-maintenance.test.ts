@@ -41,6 +41,7 @@ const fakeSteps = (overrides: Partial<DailyMaintenanceSteps> = {}) => {
       finished.push(args);
     },
     generateAndDeliverMonthlySalesReport: done("monthly_report", null as never),
+    pruneExpiredPersonalData: done("personal_data", null as never),
     revokeExpiredOnlineGroupHubAccess: done("og_revocation", {
       ...sweep(),
       problems: null as never,
@@ -112,6 +113,21 @@ test("a reconciliation that cannot reach Stripe is a failed step, not a finding"
   assert.equal(body.stripeReconciliationError, "stripe_reconciliation_failed");
   assert.equal(body.missingStripePayments, null);
   assert.deepEqual(finished[0]?.[1].failedSteps, ["stripe_reconciliation"]);
+});
+
+test("a failed retention sweep is its own step and the night still finishes", async () => {
+  const { finished, ran, steps } = fakeSteps({
+    pruneExpiredPersonalData: async () => {
+      throw new Error("database down");
+    },
+  });
+
+  const { body, status } = await runDailyMaintenance(NOW, steps);
+
+  assert.equal(status, 500);
+  assert.equal(body.personalDataError, "personal_data_retention_failed");
+  assert.ok(ran.includes("old_runs"));
+  assert.deepEqual(finished[0]?.[1].failedSteps, ["personal_data"]);
 });
 
 test("members that could not be removed make the night fail", async () => {

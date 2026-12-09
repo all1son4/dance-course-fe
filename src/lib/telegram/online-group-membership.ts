@@ -235,13 +235,11 @@ const resolveMembershipAccessKey = async ({
 const syncOnlineGroupMemberJoinedInTransaction = async ({
   identity,
   inviteHash,
-  inviteLink,
   now,
   transaction,
 }: {
   identity: OnlineGroupMembershipIdentity;
   inviteHash: string;
-  inviteLink: string;
   now: Date;
   transaction: DatabaseTransaction;
 }): Promise<OnlineGroupMembershipResult> => {
@@ -321,7 +319,6 @@ const syncOnlineGroupMemberJoinedInTransaction = async ({
     accessExpiresAt: token.accessExpiresAt?.toISOString() ?? "",
     accessKey,
     identity,
-    inviteLink,
     purchase,
     tokenId: token.tokenId,
     transaction,
@@ -367,7 +364,6 @@ const recordMemberInChatInTransaction = async ({
   accessExpiresAt,
   accessKey,
   identity,
-  inviteLink,
   purchase,
   tokenId,
   transaction,
@@ -375,7 +371,6 @@ const recordMemberInChatInTransaction = async ({
   accessExpiresAt: string;
   accessKey: OnlineGroupAccessKey;
   identity: OnlineGroupMembershipIdentity;
-  inviteLink: string;
   purchase: OnlineGroupPurchase;
   tokenId: string | null;
   transaction: DatabaseTransaction;
@@ -395,7 +390,6 @@ const recordMemberInChatInTransaction = async ({
     accessExpiresAt,
     chatId: identity.chatId,
     database: transaction,
-    inviteLink,
     purchase,
     telegramUserId: identity.telegramUserId,
     telegramUsername: identity.telegramUsername,
@@ -505,7 +499,6 @@ export const recordOnlineGroupMemberPresent = async ({
       accessExpiresAt: target.accessExpiresAt,
       accessKey,
       identity,
-      inviteLink: "",
       purchase,
       tokenId: null,
       transaction,
@@ -558,7 +551,6 @@ export const syncOnlineGroupMembership = async ({
     syncOnlineGroupMemberJoinedInTransaction({
       identity,
       inviteHash,
-      inviteLink: normalizedInviteLink,
       now,
       transaction,
     }),

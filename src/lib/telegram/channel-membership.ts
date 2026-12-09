@@ -317,12 +317,10 @@ const isBindingClaimedByAnotherUser = ({
 const revokeExpiredTelegramMembership = async ({
   accessContext,
   identity,
-  normalizedInviteLink,
   tokenRecord,
 }: {
   accessContext: TelegramJoinAccessContext;
   identity: TelegramMembershipIdentity;
-  normalizedInviteLink: string;
   tokenRecord: TelegramAccessTokenRecord;
 }): Promise<SyncTelegramChannelMembershipResult> => {
   await tryRemoveRejectedTelegramMember({
@@ -343,7 +341,8 @@ const revokeExpiredTelegramMembership = async ({
     bound_at: accessContext.existingBinding?.bound_at || identity.now,
     chat_id: identity.normalizedChatId,
     customer_email: accessContext.paymentRecord.customer_email,
-    invite_link: normalizedInviteLink,
+    // The used invite is not kept: the token row holds it until the nightly erase.
+    invite_link: "",
     last_seen_at: identity.now,
     offer_id: accessContext.paymentRecord.offer_id,
     payment_intent_id: accessContext.paymentRecord.payment_intent_id,
@@ -375,12 +374,10 @@ const revokeExpiredTelegramMembership = async ({
 const activateTelegramMembership = async ({
   accessContext,
   identity,
-  normalizedInviteLink,
   tokenRecord,
 }: {
   accessContext: TelegramJoinAccessContext;
   identity: TelegramMembershipIdentity;
-  normalizedInviteLink: string;
   tokenRecord: TelegramAccessTokenRecord;
 }): Promise<SyncTelegramChannelMembershipResult> => {
   const accessExpiresAt = accessContext.hasTimedAccess
@@ -423,7 +420,7 @@ const activateTelegramMembership = async ({
       bound_at: accessContext.existingBinding?.bound_at || identity.now,
       chat_id: identity.normalizedChatId,
       customer_email: accessContext.paymentRecord.customer_email,
-      invite_link: normalizedInviteLink,
+      invite_link: "",
       last_seen_at: identity.now,
       offer_id: accessContext.paymentRecord.offer_id,
       payment_intent_id: accessContext.paymentRecord.payment_intent_id,
@@ -548,7 +545,6 @@ const syncTelegramMemberJoined = async ({
     return revokeExpiredTelegramMembership({
       accessContext,
       identity,
-      normalizedInviteLink,
       tokenRecord,
     });
   }
@@ -556,7 +552,6 @@ const syncTelegramMemberJoined = async ({
   return activateTelegramMembership({
     accessContext,
     identity,
-    normalizedInviteLink,
     tokenRecord,
   });
 };

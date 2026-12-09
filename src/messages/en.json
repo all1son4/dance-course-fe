@@ -496,8 +496,7 @@
         "email": {
           "label": "Email",
           "placeholder": "name@example.com",
-          "suggestion": "Did you mean",
-          "duplicateError": "This email is already on the list"
+          "suggestion": "Did you mean"
         },
         "consent": {
           "label": "I agree to receive an email with the payment link when the course is about to start",

@@ -496,8 +496,7 @@
         "email": {
           "label": "Email",
           "placeholder": "name@example.com",
-          "suggestion": "Возможно, имелось в виду",
-          "duplicateError": "Этот email уже есть в списке на следующий поток"
+          "suggestion": "Возможно, имелось в виду"
         },
         "consent": {
           "label": "Даю согласие получить email о старте курса и ссылку на оплату",
