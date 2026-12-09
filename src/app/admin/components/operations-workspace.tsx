@@ -323,6 +323,7 @@ export const OperationsWorkspace = ({
       <OperationsGrid>
         <WorkspacePrimary>
           <Panel
+            pinActions
             title="Что нужно починить"
             description={`Строки со сбоем раскрыты сразу: внутри написано, что случилось, и есть кнопка починки. Проверено в ${formatDateTime(snapshot.capturedAt)}.`}
             actions={refreshButton}
