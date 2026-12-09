@@ -12,12 +12,6 @@ type BindingRecord = TelegramUserBindingRecord | null;
 export type TelegramAccessReadSource = {
   findActiveBindings: () => Promise<TelegramUserBindingRecord[]>;
   findBindingByPaymentIntentId: (paymentIntentId: string) => Promise<BindingRecord>;
-  findBindingsByCustomerEmail: (
-    customerEmail: string,
-  ) => Promise<TelegramUserBindingRecord[]>;
-  findBindingsByTelegramUserId: (
-    telegramUserId: string,
-  ) => Promise<TelegramUserBindingRecord[]>;
   findBindingsByTelegramUserIdAndChatId: (input: {
     chatId: string;
     telegramUserId: string;
@@ -40,10 +34,6 @@ const defaultDependencies: TelegramAccessReadDependencies = {
     findActiveBindings: domainRepositories.telegramAccessReads.findActiveBindings,
     findBindingByPaymentIntentId:
       domainRepositories.telegramAccessReads.findBindingByPaymentIntentId,
-    findBindingsByCustomerEmail:
-      domainRepositories.telegramAccessReads.findBindingsByCustomerEmail,
-    findBindingsByTelegramUserId:
-      domainRepositories.telegramAccessReads.findBindingsByTelegramUserId,
     findBindingsByTelegramUserIdAndChatId:
       domainRepositories.telegramAccessReads.findBindingsByTelegramUserIdAndChatId,
     findLatestTokenByPaymentIntentId:
@@ -75,16 +65,6 @@ export const findTelegramUserBindingByPaymentIntentId = (
   paymentIntentId: string,
   options?: TelegramAccessReadOptions,
 ) => getDatabaseSource(options).findBindingByPaymentIntentId(paymentIntentId);
-
-export const findTelegramUserBindingsByCustomerEmail = (
-  customerEmail: string,
-  options?: TelegramAccessReadOptions,
-) => getDatabaseSource(options).findBindingsByCustomerEmail(customerEmail);
-
-export const findTelegramUserBindingsByTelegramUserId = (
-  telegramUserId: string,
-  options?: TelegramAccessReadOptions,
-) => getDatabaseSource(options).findBindingsByTelegramUserId(telegramUserId);
 
 export const findTelegramUserBindingsByTelegramUserIdAndChatId = (
   input: { chatId: string; telegramUserId: string },

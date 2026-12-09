@@ -8,7 +8,6 @@ import { SELLABLE_PRODUCTS } from "@/constants/sellable-products";
 import { getDatabaseClient } from "@/db/client";
 import { findPaymentRecordByIntentIdFromDatabase } from "@/db/payment-records";
 import { ensureTelegramAccessLinkForPayment } from "@/lib/telegram/access";
-import { upsertTelegramUserBindingRecord } from "@/lib/telegram/access-persistence";
 
 import { createTestTelegramUserIdPair } from "../helpers/telegram-user-id";
 import { getRequiredTestDatabaseUrl } from "../helpers/test-database";
@@ -82,14 +81,12 @@ function stubTelegram(
 }
 
 async function insertPayment({
-  email = `channel_${randomUUID()}@example.test`,
   expiresAt = null,
   offerId,
   outcome = "succeeded",
   productId,
   startsAt = null,
 }: {
-  email?: string;
   expiresAt?: Date | null;
   offerId: string;
   outcome?: string;
@@ -101,8 +98,8 @@ async function insertPayment({
   const [purchase] = await client<{ id: string }[]>`
     INSERT INTO purchases (payment_intent_id, customer_email_snapshot, product_external_id,
       offer_external_id, amount_minor, currency, stripe_status, outcome)
-    VALUES (${paymentIntentId}, ${email}, ${productId}, ${offerId}, 6000, 'pln',
-      ${outcome}, ${outcome})
+    VALUES (${paymentIntentId}, ${`channel_${randomUUID()}@example.test`}, ${productId},
+      ${offerId}, 6000, 'pln', ${outcome}, ${outcome})
     RETURNING id
   `;
   assert.ok(purchase);
@@ -114,7 +111,7 @@ async function insertPayment({
   `;
   const paymentRecord = await findPaymentRecordByIntentIdFromDatabase(paymentIntentId);
   assert.ok(paymentRecord);
-  return { email, paymentIntentId, paymentRecord, purchaseId: purchase.id };
+  return { paymentIntentId, paymentRecord, purchaseId: purchase.id };
 }
 
 async function insertToken({
@@ -375,59 +372,4 @@ test("an ended access window answers access_window_expired and records it", asyn
   assert.equal(entitlement?.status, "expired");
   assert.equal(entitlement?.telegramChatId, CHOREO_CHAT);
   assert.ok(entitlement?.revokedAt);
-});
-
-test("a repeat buyer whose account already sits in the channel is bound at once", async (t) => {
-  stubTelegram(t);
-  const email = `channel_repeat_${randomUUID()}@example.test`;
-  const earlier = await insertPayment({
-    email,
-    offerId: CHOREO_OFFER,
-    productId: CHOREO.id,
-  });
-  const runningUntil = new Date(Date.now() + 30 * DAY_MS);
-  await upsertTelegramUserBindingRecord({
-    access_expires_at: runningUntil.toISOString(),
-    bound_at: new Date(Date.now() - 30 * DAY_MS).toISOString(),
-    chat_id: CHOREO_CHAT,
-    customer_email: email,
-    invite_link: "",
-    last_seen_at: new Date().toISOString(),
-    offer_id: CHOREO_OFFER,
-    payment_intent_id: earlier.paymentIntentId,
-    product_id: CHOREO.id,
-    revoked_at: "",
-    revoked_reason: "",
-    status: "active",
-    telegram_user_id: OWNER,
-    telegram_username: "repeat_buyer",
-  });
-  const renewedUntil = new Date(Date.now() + 60 * DAY_MS);
-  const repeat = await insertPayment({
-    email,
-    expiresAt: renewedUntil,
-    offerId: CHOREO_OFFER,
-    productId: CHOREO.id,
-  });
-
-  const result = await ensureTelegramAccessLinkForPayment(repeat.paymentRecord);
-
-  assert.equal(result.status, "ready");
-  assert.equal(
-    (await readTokens(repeat.purchaseId))[0]?.accessExpiresAt?.toISOString(),
-    renewedUntil.toISOString(),
-  );
-  const entitlement = await readEntitlement(repeat.purchaseId);
-  assert.equal(entitlement?.status, "activated");
-  assert.equal(entitlement?.telegramUserId, OWNER);
-  assert.equal(entitlement?.expiresAt?.toISOString(), renewedUntil.toISOString());
-  const [binding] = await client<
-    { accessExpiresAt: Date | null; status: string; telegramUserId: string }[]
-  >`SELECT access_expires_at AS "accessExpiresAt", status, telegram_user_id AS "telegramUserId"
-    FROM telegram_user_bindings WHERE purchase_id = ${repeat.purchaseId}`;
-  assert.deepEqual(binding, {
-    accessExpiresAt: renewedUntil,
-    status: "active",
-    telegramUserId: OWNER,
-  });
 });
