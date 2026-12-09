@@ -13,7 +13,7 @@ import {
 import { ensureOnlineGroupAccessForPayment } from "@/lib/telegram/online-group-access";
 import { syncOnlineGroupMembership } from "@/lib/telegram/online-group-membership";
 
-import { upsertPaymentRecordToDatabase } from "../helpers/legacy-payment-writer";
+import { projectPayment } from "../helpers/project-payment";
 import { createTestTelegramUserIdPair } from "../helpers/telegram-user-id";
 import { getRequiredTestDatabaseUrl } from "../helpers/test-database";
 
@@ -96,7 +96,7 @@ const setUp = async (removes: boolean) => {
     telegram_channel_chat_id: newChat,
     updated_at: new Date().toISOString(),
   };
-  await upsertPaymentRecordToDatabase(record);
+  await projectPayment(record);
   await client`UPDATE purchases SET online_group_cohort_id = ${cohort!.id}
     WHERE payment_intent_id = ${record.payment_intent_id}`;
 

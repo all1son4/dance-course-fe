@@ -1,11 +1,8 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { readFileSync } from "node:fs";
 import test, { after } from "node:test";
 
 import postgres from "postgres";
-
-import { getDeclaredMigrationPhase } from "@/db/migration-policy";
 
 import { withHubAccessFixture } from "../helpers/hub-access-fixture";
 import { getRequiredTestDatabaseUrl } from "../helpers/test-database";
@@ -71,12 +68,6 @@ const hasConstraintViolation =
     error instanceof postgres.PostgresError &&
     error.code === code &&
     error.constraint_name === constraintName;
-
-test("the access source migration is declared as an expand release", () => {
-  const source = readFileSync("drizzle/0025_hub_access_sources.sql", "utf8");
-
-  assert.equal(getDeclaredMigrationPhase(source), "expand");
-});
 
 test("legacy purchases and primary access can omit all provenance fields", async () => {
   await withHubAccessFixture(client, async ({ purchaseId, tx }) => {

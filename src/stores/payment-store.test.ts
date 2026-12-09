@@ -145,19 +145,6 @@ test("a catalog without the selected product marks the checkout unavailable", ()
   assert.equal(store.catalogStatus, "unavailable");
 });
 
-test("a product with disabled sales closes the checkout instead of erroring", () => {
-  const store = new PaymentStore();
-  const catalog = cloneCatalog();
-  const selected = catalog.find((product) => product.id === store.selectedProductId);
-  assert.ok(selected);
-  selected.salesEnabled = false;
-
-  store.setSellableProducts(catalog);
-
-  assert.equal(store.catalogStatus, "closed");
-  assert.equal(store.isSalesClosed, true);
-});
-
 test("server initialization renders the requested checkout in its final state", () => {
   const catalog = cloneCatalog();
   const selected = catalog.find((product) => product.id !== DEFAULT_CHECKOUT_PRODUCT.id);

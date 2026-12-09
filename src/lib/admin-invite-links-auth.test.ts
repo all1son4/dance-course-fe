@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import { createHmac } from "node:crypto";
 import test from "node:test";
 
 import {
@@ -82,17 +81,15 @@ test("current cookie authenticates admin requests until its signed expiry", () =
   });
 });
 
-test("expired cookies and shared-password rotation invalidate the current session", () => {
-  withAdminPassword(TEST_PASSWORD, () => {
-    const expiredAt = Math.floor(Date.now() / 1000) - 1;
-    const expiredSignature = createHmac("sha256", TEST_PASSWORD)
-      .update(String(expiredAt))
-      .digest("base64url");
+test("expired cookies and shared-password rotation invalidate the current session", (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: new Date("2026-12-09T12:00:00Z") });
 
-    assert.equal(
-      isAdminInviteLinksSessionCookieValid(`${expiredAt}.${expiredSignature}`),
-      false,
-    );
+  withAdminPassword(TEST_PASSWORD, () => {
+    const expiringValue = createAdminInviteLinksSessionCookieValue();
+    t.mock.timers.tick(ADMIN_INVITE_LINKS_SESSION_TTL_SECONDS * 1000 - 1000);
+    assert.equal(isAdminInviteLinksSessionCookieValid(expiringValue), true);
+    t.mock.timers.tick(2000);
+    assert.equal(isAdminInviteLinksSessionCookieValid(expiringValue), false);
 
     const cookieValue = createAdminInviteLinksSessionCookieValue();
 

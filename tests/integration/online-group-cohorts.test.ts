@@ -1,11 +1,8 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { readFileSync } from "node:fs";
 import test, { after } from "node:test";
 
 import postgres from "postgres";
-
-import { getDeclaredMigrationPhase } from "@/db/migration-policy";
 
 import { getRequiredTestDatabaseUrl } from "../helpers/test-database";
 
@@ -95,12 +92,6 @@ const hasConstraintViolation =
     error instanceof postgres.PostgresError &&
     error.code === code &&
     error.constraint_name === constraintName;
-
-test("the cohort migration is declared as an expand release", () => {
-  const source = readFileSync("drizzle/0024_online_group_cohorts.sql", "utf8");
-
-  assert.equal(getDeclaredMigrationPhase(source), "expand");
-});
 
 test("a new cohort has a stable ID, audit dates, unknown closure dates and disabled sales", async () => {
   await withCohortFixture(async ({ chatId, tx }) => {

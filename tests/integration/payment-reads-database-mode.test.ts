@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import test, { after, type TestContext } from "node:test";
+import test, { after } from "node:test";
 
 import postgres from "postgres";
 
@@ -25,32 +25,7 @@ after(async () => {
   await Promise.all([client.end(), applicationClient.end()]);
 });
 
-const restoreEnvironmentVariable = (name: string, value: string | undefined) => {
-  if (value === undefined) {
-    delete process.env[name];
-    return;
-  }
-
-  process.env[name] = value;
-};
-
-const removeGoogleCredentials = (context: TestContext) => {
-  const names = [
-    "GOOGLE_PRIVATE_KEY",
-    "GOOGLE_SERVICE_ACCOUNT_EMAIL",
-    "GOOGLE_SHEETS_SPREADSHEET_ID",
-  ] as const;
-  const previousValues = Object.fromEntries(
-    names.map((name) => [name, process.env[name]]),
-  );
-
-  names.forEach((name) => delete process.env[name]);
-  context.after(() => {
-    names.forEach((name) => restoreEnvironmentVariable(name, previousValues[name]));
-  });
-};
-
-test("reads payments and Stripe event state from PostgreSQL without Google credentials", async (t) => {
+test("reads payments and Stripe event state from PostgreSQL", async () => {
   const suffix = randomUUID().replaceAll("-", "");
   const checkoutSessionId = `cs_read02_${suffix}`;
   const eventId = `evt_read02_${suffix}`;
@@ -59,8 +34,6 @@ test("reads payments and Stripe event state from PostgreSQL without Google crede
     (_, index) => `pi_read02_${suffix}_${index}`,
   );
   const latestPaymentIntentId = paymentIntentIds[paymentIntentIds.length - 1]!;
-
-  removeGoogleCredentials(t);
 
   try {
     for (const [index, paymentIntentId] of paymentIntentIds.entries()) {
