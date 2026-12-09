@@ -2,6 +2,7 @@ import { and, eq, isNotNull, isNull, like, or } from "drizzle-orm";
 import Stripe from "stripe";
 
 import { getDatabase, getDatabaseClient } from "./client";
+import { requireScopedDatabaseSelection } from "./env";
 import { loadDatabaseEnvConfig } from "./load-env";
 import { purchases, stripeEvents } from "./schema";
 
@@ -169,6 +170,9 @@ const getSettlementSnapshot = async ({
 
 const main = async () => {
   const dryRun = !isWriteMode();
+  if (!dryRun) {
+    requireScopedDatabaseSelection("pooled", "The settlement backfill");
+  }
   const limit = getLimit();
   const db = getDatabase();
   const stripe = getStripe();

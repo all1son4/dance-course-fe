@@ -1,5 +1,5 @@
 import { getDatabaseClient } from "./client";
-import { getDatabaseEnvSelection } from "./env";
+import { requireScopedDatabaseSelection } from "./env";
 import { loadDatabaseEnvConfig } from "./load-env";
 
 loadDatabaseEnvConfig();
@@ -11,7 +11,7 @@ const parseLimit = (value: string | undefined, fallback: number) => {
 };
 
 const main = async () => {
-  const database = getDatabaseEnvSelection("pooled");
+  const database = requireScopedDatabaseSelection("pooled", "The business jobs run");
   const confirmation = process.env.DB_BUSINESS_JOBS_RUN_CONFIRM?.trim() ?? "";
 
   if (confirmation !== database.deploymentEnvironment) {
