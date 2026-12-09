@@ -161,6 +161,12 @@ const banCalls = (calls: TelegramCall[]) =>
     .filter((call) => call.method === "banChatMember")
     .map((call) => [call.body.chat_id, call.body.user_id]);
 
+/** The join closes the link it came through: its member limit is «at once», not «ever». */
+const revokeCalls = (calls: TelegramCall[]) =>
+  calls
+    .filter((call) => call.method === "revokeChatInviteLink")
+    .map((call) => [call.body.chat_id, call.body.invite_link]);
+
 test("an event without chat, user or a tracked invite is not handled", async (t) => {
   const calls = stubTelegram(t);
 
@@ -245,7 +251,11 @@ test("a choreo join starts its 60-day window at the join", async (t) => {
       tokenUserId: OWNER,
     },
   );
-  assert.equal(calls.length, 0);
+  assert.deepEqual(
+    calls.map((call) => call.method),
+    ["revokeChatInviteLink"],
+  );
+  assert.deepEqual(revokeCalls(calls), [[fixture.chatId, fixture.inviteLink]]);
 });
 
 test("a lifetime join, leave, second leave and rejoin", async (t) => {
@@ -271,7 +281,8 @@ test("a lifetime join, leave, second leave and rejoin", async (t) => {
     handled: false,
     reason: "no_active_bindings",
   });
-  assert.equal(calls.length, 0);
+  assert.deepEqual(revokeCalls(calls), [[fixture.chatId, fixture.inviteLink]]);
+  assert.equal(calls.length, 1);
 
   assert.deepEqual(await join(fixture, OWNER), {
     handled: false,
