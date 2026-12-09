@@ -2,9 +2,9 @@ import { removeSignupMark } from "@/db/signup-forms-admin";
 
 import {
   allUuids,
-  checkAdminDelete,
   failureResponse,
   notFoundResponse,
+  refuseFormDelete,
   resultResponse,
 } from "../../../route-guard";
 
@@ -15,7 +15,7 @@ export async function DELETE(
   request: Request,
   { params }: { params: Promise<{ formId: string; markId: string }> },
 ) {
-  const refused = await checkAdminDelete(request);
+  const refused = await refuseFormDelete(request);
   if (refused) return refused;
   const { formId, markId } = await params;
   if (!allUuids(formId, markId)) return notFoundResponse();

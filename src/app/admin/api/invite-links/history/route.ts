@@ -1,19 +1,8 @@
 import { setAdminJournalArchived } from "@/db/access-invitations";
 import { listAdminInviteLinkHistoryRecordsFromDatabase } from "@/db/admin-invite-link-history";
-import { isAdminInviteLinksRequestAuthenticated } from "@/lib/admin-invite-links-auth";
-import {
-  getBrowserJsonRequestErrorResponse,
-  jsonErrorNoStore,
-  jsonNoStore,
-  jsonRateLimited,
-  parseJsonBody,
-  rateLimitErrorResponse,
-} from "@/lib/http-security";
-import {
-  consumeRateLimit,
-  consumeRequestRateLimit,
-  getRequestIp,
-} from "@/lib/rate-limit";
+import { readAdminWrite, refuseAdminRead } from "@/lib/admin/route-guard";
+import { jsonErrorNoStore, jsonNoStore, jsonRateLimited } from "@/lib/http-security";
+import { consumeRateLimit, getRequestIp } from "@/lib/rate-limit";
 import { getSafeErrorCategory, logSafeError } from "@/lib/safe-error-log";
 import {
   formatPurchaseLine,
@@ -151,9 +140,8 @@ const resolveHistoryItems = async ({ forceRefresh }: { forceRefresh: boolean }) 
 };
 
 export async function GET(request: Request) {
-  if (!isAdminInviteLinksRequestAuthenticated(request)) {
-    return jsonErrorNoStore("unauthorized", { status: 401 });
-  }
+  const refused = await refuseAdminRead(request);
+  if (refused) return refused;
 
   const url = new URL(request.url);
   const forceRefresh = url.searchParams.get("refresh") === "1";
@@ -208,28 +196,18 @@ export async function GET(request: Request) {
 
 /** «Убрать из журнала» / «Вернуть в журнал» for one link; the access is untouched. */
 export async function POST(request: Request) {
-  if (!isAdminInviteLinksRequestAuthenticated(request)) {
-    return jsonErrorNoStore("unauthorized", { status: 401 });
-  }
-  const requestError = getBrowserJsonRequestErrorResponse(request, 1024);
-  if (requestError) return requestError;
-
-  const rateLimit = await consumeRequestRateLimit({
+  const write = await readAdminWrite<{
+    archived?: unknown;
+    purchaseId?: unknown;
+  }>(request, {
     keyPrefix: "admin:invite-links:archive",
     limit: 30,
-    onBackendUnavailable: "deny",
-    request,
-    windowMs: 60_000,
+    maxBodyBytes: 1024,
   });
-  const rateLimitError = rateLimitErrorResponse(rateLimit);
-  if (rateLimitError) return rateLimitError;
+  if (write.response) return write.response;
+  const { body } = write;
 
   try {
-    const { body, errorResponse } = await parseJsonBody<{
-      archived?: unknown;
-      purchaseId?: unknown;
-    }>(request, 1024);
-    if (errorResponse) return errorResponse;
     const purchaseId = typeof body?.purchaseId === "string" ? body.purchaseId.trim() : "";
     if (!/^[0-9a-f-]{36}$/u.test(purchaseId) || typeof body?.archived !== "boolean") {
       return jsonErrorNoStore("invalid_request_body", { status: 400 });

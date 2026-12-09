@@ -2,15 +2,8 @@ import {
   listRecentOnlineGroupCampaigns,
   saveOnlineGroupSettings,
 } from "@/db/online-group-campaigns";
-import { isAdminInviteLinksRequestAuthenticated } from "@/lib/admin-invite-links-auth";
-import {
-  getBrowserJsonRequestErrorResponse,
-  jsonErrorNoStore,
-  jsonNoStore,
-  parseJsonBody,
-  rateLimitErrorResponse,
-} from "@/lib/http-security";
-import { consumeRequestRateLimit } from "@/lib/rate-limit";
+import { readAdminWrite, refuseAdminRead } from "@/lib/admin/route-guard";
+import { jsonErrorNoStore, jsonNoStore } from "@/lib/http-security";
 import { logSafeError } from "@/lib/safe-error-log";
 
 export const runtime = "nodejs";
@@ -46,9 +39,8 @@ const serializeCampaign = (campaign: {
 });
 
 export async function GET(request: Request) {
-  if (!isAdminInviteLinksRequestAuthenticated(request)) {
-    return jsonErrorNoStore("unauthorized", { status: 401 });
-  }
+  const refused = await refuseAdminRead(request);
+  if (refused) return refused;
 
   try {
     const campaigns = await listRecentOnlineGroupCampaigns();
@@ -63,42 +55,15 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  if (!isAdminInviteLinksRequestAuthenticated(request)) {
-    return jsonErrorNoStore("unauthorized", { status: 401 });
-  }
-
-  const requestErrorResponse = getBrowserJsonRequestErrorResponse(
-    request,
-    MAX_BODY_BYTES,
-  );
-
-  if (requestErrorResponse) {
-    return requestErrorResponse;
-  }
-
-  const rateLimit = await consumeRequestRateLimit({
+  const write = await readAdminWrite<SaveSettingsBody>(request, {
     keyPrefix: "admin:online-group-settings",
     limit: 20,
-    onBackendUnavailable: "deny",
-    request,
-    windowMs: 60_000,
+    maxBodyBytes: MAX_BODY_BYTES,
   });
-
-  const rateLimitError = rateLimitErrorResponse(rateLimit);
-  if (rateLimitError) return rateLimitError;
+  if (write.response) return write.response;
+  const { body } = write;
 
   try {
-    const { body, errorResponse: bodyErrorResponse } =
-      await parseJsonBody<SaveSettingsBody>(request, MAX_BODY_BYTES);
-
-    if (bodyErrorResponse) {
-      return bodyErrorResponse;
-    }
-
-    if (!body) {
-      return jsonErrorNoStore("invalid_request_body", { status: 400 });
-    }
-
     const { campaign, inspirationChat, isReused, mainChat } =
       await saveOnlineGroupSettings({
         inspirationChatId: normalizeText(body.inspirationChatId, 80),

@@ -1,4 +1,4 @@
-import { isAdminInviteLinksRequestAuthenticated } from "@/lib/admin-invite-links-auth";
+import { refuseAdminRead } from "@/lib/admin/route-guard";
 import { API_NO_STORE_HEADERS, jsonErrorNoStore, jsonNoStore } from "@/lib/http-security";
 import { generateMonthlySalesReportCsvForMonth } from "@/lib/monthly-sales-report";
 import { logSafeError } from "@/lib/safe-error-log";
@@ -6,9 +6,8 @@ import { logSafeError } from "@/lib/safe-error-log";
 export const runtime = "nodejs";
 
 export async function GET(request: Request) {
-  if (!isAdminInviteLinksRequestAuthenticated(request)) {
-    return jsonErrorNoStore("unauthorized", { status: 401 });
-  }
+  const refused = await refuseAdminRead(request);
+  if (refused) return refused;
 
   try {
     const url = new URL(request.url);

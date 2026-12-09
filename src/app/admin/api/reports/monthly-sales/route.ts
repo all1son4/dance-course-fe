@@ -1,16 +1,9 @@
-import { isAdminInviteLinksRequestAuthenticated } from "@/lib/admin-invite-links-auth";
-import {
-  getBrowserJsonRequestErrorResponse,
-  jsonErrorNoStore,
-  jsonNoStore,
-  parseJsonBody,
-  rateLimitErrorResponse,
-} from "@/lib/http-security";
+import { readAdminWrite } from "@/lib/admin/route-guard";
+import { jsonErrorNoStore, jsonNoStore } from "@/lib/http-security";
 import {
   generateAndDeliverMonthlySalesReport,
   toMonthlySalesReportDeliveryResponse,
 } from "@/lib/monthly-sales-report";
-import { consumeRequestRateLimit } from "@/lib/rate-limit";
 import { logSafeError } from "@/lib/safe-error-log";
 
 export const runtime = "nodejs";
@@ -21,35 +14,15 @@ type MonthlySalesReportRequestBody = {
 };
 
 export async function POST(request: Request) {
-  if (!isAdminInviteLinksRequestAuthenticated(request)) {
-    return jsonErrorNoStore("unauthorized", { status: 401 });
-  }
-
-  // Origin, size and JSON type, like every other admin route that takes a body.
-  const requestError = getBrowserJsonRequestErrorResponse(request, MAX_REPORT_BODY_BYTES);
-  if (requestError) return requestError;
-
-  const rateLimit = await consumeRequestRateLimit({
+  const write = await readAdminWrite<MonthlySalesReportRequestBody>(request, {
     keyPrefix: "admin:monthly-sales-report:send",
     limit: 10,
-    onBackendUnavailable: "deny",
-    request,
-    windowMs: 60_000,
+    maxBodyBytes: MAX_REPORT_BODY_BYTES,
   });
-
-  const rateLimitError = rateLimitErrorResponse(rateLimit);
-  if (rateLimitError) return rateLimitError;
+  if (write.response) return write.response;
+  const { body } = write;
 
   try {
-    const { body, errorResponse } = await parseJsonBody<MonthlySalesReportRequestBody>(
-      request,
-      MAX_REPORT_BODY_BYTES,
-    );
-
-    if (errorResponse) {
-      return errorResponse;
-    }
-
     const reportMonth =
       typeof body?.reportMonth === "string" ? body.reportMonth.trim() : undefined;
     const result = await generateAndDeliverMonthlySalesReport({

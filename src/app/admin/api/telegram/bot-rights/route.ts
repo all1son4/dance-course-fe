@@ -2,15 +2,8 @@ import { eq } from "drizzle-orm";
 
 import { getDatabase } from "@/db/client";
 import { telegramChats } from "@/db/schema";
-import { isAdminInviteLinksRequestAuthenticated } from "@/lib/admin-invite-links-auth";
-import {
-  getBrowserJsonRequestErrorResponse,
-  jsonErrorNoStore,
-  jsonNoStore,
-  parseJsonBody,
-  rateLimitErrorResponse,
-} from "@/lib/http-security";
-import { consumeRequestRateLimit } from "@/lib/rate-limit";
+import { readAdminWrite } from "@/lib/admin/route-guard";
+import { jsonErrorNoStore, jsonNoStore } from "@/lib/http-security";
 import { logSafeError } from "@/lib/safe-error-log";
 import { getTelegramChatMember } from "@/lib/telegram/bot-api";
 
@@ -32,32 +25,15 @@ type BotMember = {
  * Read-only: one getChatMember call about the bot itself.
  */
 export async function POST(request: Request) {
-  if (!isAdminInviteLinksRequestAuthenticated(request)) {
-    return jsonErrorNoStore("unauthorized", { status: 401 });
-  }
-
-  const requestErrorResponse = getBrowserJsonRequestErrorResponse(
-    request,
-    MAX_BODY_BYTES,
-  );
-  if (requestErrorResponse) return requestErrorResponse;
-
-  const rateLimit = await consumeRequestRateLimit({
+  const write = await readAdminWrite<{ chatId?: unknown }>(request, {
     keyPrefix: "admin:telegram-bot-rights",
     limit: 20,
-    onBackendUnavailable: "deny",
-    request,
-    windowMs: 60_000,
+    maxBodyBytes: MAX_BODY_BYTES,
   });
-  const rateLimitError = rateLimitErrorResponse(rateLimit);
-  if (rateLimitError) return rateLimitError;
+  if (write.response) return write.response;
+  const { body } = write;
 
   try {
-    const { body, errorResponse } = await parseJsonBody<{ chatId?: unknown }>(
-      request,
-      MAX_BODY_BYTES,
-    );
-    if (errorResponse) return errorResponse;
     const chatId = typeof body?.chatId === "string" ? body.chatId.trim() : "";
     if (!chatId) return jsonErrorNoStore("invalid_request_body", { status: 400 });
 
