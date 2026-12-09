@@ -13,8 +13,6 @@ export type OutboxJobKind = typeof purchaseSideEffects.$inferSelect.kind;
 export type OutboxProvider = NonNullable<
   typeof purchaseSideEffects.$inferSelect.provider
 >;
-export type OutboxJobStatus = typeof purchaseSideEffects.$inferSelect.status;
-
 export type ClaimedOutboxJob = {
   attemptCount: number;
   deduplicationKey: string;

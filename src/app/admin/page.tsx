@@ -31,7 +31,11 @@ import { useSalesAdmin } from "./hooks/use-sales-admin";
 import { ADMIN_FEATURE_COPY, ADMIN_FEATURES } from "./lib/admin.constants";
 import type { AdminFeatureId } from "./lib/admin.types";
 import { readAdminDeepLink } from "./lib/admin-deep-link";
-import { WorkspaceGrid, WorkspacePrimary, WorkspaceSecondary } from "./page.styles";
+import {
+  WorkspaceGrid,
+  WorkspacePrimary,
+  WorkspaceSecondary,
+} from "./styles/workspace-shared.styles";
 import { ConfirmDialog, ToastProvider } from "./ui/feedback";
 import { StatusCallout } from "./ui/forms";
 import { PageHeader, Stack } from "./ui/primitives";

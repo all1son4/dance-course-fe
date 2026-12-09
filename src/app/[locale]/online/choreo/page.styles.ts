@@ -228,7 +228,3 @@ export const ChoreoSection = styled.div`
     gap: 24px;
   }
 `;
-
-/* Referenced by the preserved (commented-out) hero markup in page.tsx; the
-   definitions now live in the shared section styles. */
-export { Date, From } from "../_shared/section.styles";

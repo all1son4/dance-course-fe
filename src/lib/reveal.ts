@@ -3,7 +3,7 @@
  * `components/common/Reveal/RevealController`, mounted once in the locale
  * layout.
  *
- * Marking is declarative and server-safe: spread `revealTargetProps` onto an
+ * Marking is declarative and server-safe: put `data-reveal-target` on an
  * element that should fade up when it scrolls in, `revealGroupProps()` onto a
  * container whose children should follow each other, `imageFadeProps` onto an
  * `<img>` that should fade in once it has loaded. The markers are plain
@@ -38,11 +38,9 @@ export const REVEAL_SETTLE_FALLBACK_MS = 1000;
 /** Must cover the `[data-fade="in"]` transition in globals.css. */
 export const FADE_SETTLE_MS = 600;
 
-export type RevealTargetProps = { [REVEAL_TARGET_ATTRIBUTE]?: string };
 export type RevealGroupProps = { [REVEAL_GROUP_ATTRIBUTE]?: string };
 export type ImageFadeProps = { [FADE_TARGET_ATTRIBUTE]?: string };
 
-export const revealTargetProps: RevealTargetProps = { [REVEAL_TARGET_ATTRIBUTE]: "" };
 export const revealGroupProps = (staggerMs = REVEAL_STAGGER_MS): RevealGroupProps => ({
   [REVEAL_GROUP_ATTRIBUTE]: String(staggerMs),
 });

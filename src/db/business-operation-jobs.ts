@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, ne, sql } from "drizzle-orm";
+import { and, eq, inArray, ne, sql } from "drizzle-orm";
 
 import { getDatabase } from "./client";
 import { emailCampaignLeads, monthlyReportRuns, purchaseSideEffects } from "./schema";
@@ -110,12 +110,6 @@ export const recordMonthlyReportRunInDatabase = async (
 
   return run;
 };
-
-export const listEmailCampaignLeadsFromDatabase = () =>
-  getDatabase()
-    .select()
-    .from(emailCampaignLeads)
-    .orderBy(asc(emailCampaignLeads.createdAt), asc(emailCampaignLeads.leadId));
 
 export const createEmailCampaignLeadInDatabase = async (
   input: CreateEmailCampaignLeadInDatabaseInput,

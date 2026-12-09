@@ -345,23 +345,3 @@ export const CourseProgramImage = styled(Image)`
     border-radius: var(--radius-panel);
   }
 `;
-
-export const CourseProgramButtonBox = styled.div`
-  display: flex;
-  margin: 60px 0 0 85px;
-  width: 100%;
-  max-width: 310px;
-
-  @media (max-width: 880px) {
-    margin: 40px 0 0 85px;
-  }
-
-  @media (max-width: 450px) {
-    margin: 60px 0 0 55px;
-    max-width: 280px;
-  }
-
-  @media (max-width: 380px) {
-    max-width: 260px;
-  }
-`;

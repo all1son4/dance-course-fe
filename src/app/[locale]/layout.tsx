@@ -14,6 +14,7 @@ import BirthdayPopup from "@/components/other/BirthdayPopup";
 import { BlackFridayRibbonGate } from "@/components/other/BlackFriday";
 import { GLOBAL_CLIENT_NAMESPACES, pickMessages } from "@/i18n/client-messages";
 import { routing } from "@/i18n/routing";
+import { BIRTHDAY_CAMPAIGN_ENABLED } from "@/lib/birthday-popup/config";
 import {
   getOpenGraphLocale,
   normalizedSiteUrl,
@@ -133,7 +134,7 @@ export default async function RootLayout({ children, params }: LocaleLayoutProps
       <RevealController />
       <Footer />
       <DeferredCookieConsentBanner />
-      <BirthdayPopup />
+      {BIRTHDAY_CAMPAIGN_ENABLED ? <BirthdayPopup /> : null}
     </NextIntlClientProvider>
   );
 }

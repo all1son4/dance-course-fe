@@ -43,7 +43,6 @@ const parseStartDate = (value: string | Date) => {
   return date;
 };
 
-type DatabaseClient = ReturnType<typeof getDatabase>;
 type OnlineGroupCampaign = typeof onlineGroupCampaigns.$inferSelect;
 type TelegramChat = typeof telegramChats.$inferSelect;
 
