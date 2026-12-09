@@ -1,67 +1,50 @@
-import { createHmac } from "node:crypto";
+import { createHmac, scryptSync } from "node:crypto";
 
-import type { NextRequest } from "next/server";
+import { NextRequest } from "next/server";
 
 import { areEqualInTimingSafeWay } from "@/lib/http-security";
 
+/*
+ * The admin session: one shared password, a stateless cookie `<expires>.<signature>`
+ * for 30 days. The signature key is drawn from the password by scrypt, once per
+ * server process, never the password itself: whoever got hold of a cookie would
+ * otherwise test passwords against it offline at millions a second. Changing the
+ * password signs everyone out.
+ */
+
 export const ADMIN_SESSION_COOKIE_NAME = "admin_invite_links_session";
 export const ADMIN_SESSION_TTL_SECONDS = 30 * 24 * 60 * 60;
+/** Shorter than this, the pulse asks for a longer ADMIN_PASSWORD. */
+export const ADMIN_PASSWORD_MIN_LENGTH = 16;
+
+const SCRYPT_COST = { N: 2 ** 15, maxmem: 64 * 1024 * 1024, p: 1, r: 8 };
+let derived: { key: Buffer; password: string } | null = null;
 
 const getConfiguredPassword = () => process.env.ADMIN_PASSWORD?.trim() ?? "";
 
 const getNowUnixSeconds = () => Math.floor(Date.now() / 1000);
 
-const signSessionExpiry = ({
-  expiresAtUnix,
-  password,
-}: {
-  expiresAtUnix: number;
-  password: string;
-}) => createHmac("sha256", password).update(String(expiresAtUnix)).digest("base64url");
-
-const getCookieValueFromHeader = ({
-  cookieHeader,
-  cookieName,
-}: {
-  cookieHeader: string;
-  cookieName: string;
-}) => {
-  const cookieParts = cookieHeader.split(";").map((part) => part.trim());
-
-  for (const cookiePart of cookieParts) {
-    if (!cookiePart) {
-      continue;
-    }
-
-    const [name, ...valueParts] = cookiePart.split("=");
-
-    if (name?.trim() !== cookieName) {
-      continue;
-    }
-
-    return valueParts.join("=");
+const sessionKey = (password: string) => {
+  if (derived?.password !== password) {
+    derived = {
+      key: scryptSync(password, "annastrok:admin-session:v1", 32, SCRYPT_COST),
+      password,
+    };
   }
-
-  return "";
+  return derived.key;
 };
 
-const getCookieValueFromRequest = ({
-  cookieName,
-  request,
-}: {
-  cookieName: string;
-  request: Request | NextRequest;
-}) => {
-  const cookieHeader = request.headers.get("cookie")?.trim() ?? "";
-
-  if (!cookieHeader) {
-    return "";
-  }
-
-  return getCookieValueFromHeader({ cookieHeader, cookieName });
-};
+const signSessionExpiry = (expiresAtUnix: number, password: string) =>
+  createHmac("sha256", sessionKey(password))
+    .update(`admin-session:${expiresAtUnix}`)
+    .digest("base64url");
 
 export const isAdminPasswordConfigured = () => Boolean(getConfiguredPassword());
+
+export const isAdminPasswordShort = () => {
+  const password = getConfiguredPassword();
+  return Boolean(password) && password.length < ADMIN_PASSWORD_MIN_LENGTH;
+};
 
 export const isAdminPasswordValid = (candidatePassword: string) => {
   const configuredPassword = getConfiguredPassword();
@@ -82,12 +65,8 @@ export const createAdminSessionCookieValue = () => {
   }
 
   const expiresAtUnix = getNowUnixSeconds() + ADMIN_SESSION_TTL_SECONDS;
-  const signature = signSessionExpiry({
-    expiresAtUnix,
-    password: configuredPassword,
-  });
 
-  return `${expiresAtUnix}.${signature}`;
+  return `${expiresAtUnix}.${signSessionExpiry(expiresAtUnix, configuredPassword)}`;
 };
 
 export const isAdminSessionCookieValid = (cookieValue: string) => {
@@ -109,19 +88,16 @@ export const isAdminSessionCookieValid = (cookieValue: string) => {
     return false;
   }
 
-  const expectedSignature = signSessionExpiry({
-    expiresAtUnix,
-    password: configuredPassword,
-  });
-
-  return areEqualInTimingSafeWay(signature, expectedSignature);
+  return areEqualInTimingSafeWay(
+    signature,
+    signSessionExpiry(expiresAtUnix, configuredPassword),
+  );
 };
 
-export const isAdminRequestAuthenticated = (request: Request | NextRequest) => {
-  const cookieValue = getCookieValueFromRequest({
-    cookieName: ADMIN_SESSION_COOKIE_NAME,
-    request,
-  });
-
-  return isAdminSessionCookieValid(cookieValue);
-};
+/** Reads only the headers: the body stays unread for the route. */
+export const isAdminRequestAuthenticated = (request: Request) =>
+  isAdminSessionCookieValid(
+    new NextRequest(request.url, { headers: request.headers }).cookies.get(
+      ADMIN_SESSION_COOKIE_NAME,
+    )?.value ?? "",
+  );
