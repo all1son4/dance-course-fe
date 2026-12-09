@@ -28,6 +28,11 @@ import {
   TechDetails,
 } from "../styles/operations.styles";
 import type { AdminTone } from "../styles/tokens.styles";
+import {
+  WorkspaceGrid,
+  WorkspacePrimary,
+  WorkspaceSecondary,
+} from "../styles/workspace-shared.styles";
 import { CopyField } from "../ui/copy";
 import { StatusLine } from "../ui/forms";
 import {
@@ -68,6 +73,14 @@ const JournalFoot = styled.div`
   > :first-child {
     min-width: 0;
     overflow-wrap: anywhere;
+  }
+`;
+
+/* An opened system row holds tables and cards that need the full width: while
+   one is open, the grid is one column: the journal moves below the repairs. */
+const OperationsGrid = styled(WorkspaceGrid)`
+  &:has(details[data-system-row][open]) {
+    grid-template-columns: minmax(0, 1fr);
   }
 `;
 
@@ -306,122 +319,131 @@ export const OperationsWorkspace = ({
     <Stack $gap={16}>
       <StatusLine status={status} />
 
-      <Panel
-        title="Что нужно починить"
-        description={`Строки со сбоем раскрыты сразу: внутри написано, что случилось, и есть кнопка починки. Проверено в ${formatDateTime(snapshot.capturedAt)}.`}
-        actions={refreshButton}
-      >
-        <SystemList>
-          {systems.map((system) => {
-            const badge = SYSTEM_BADGES[system.state];
-            const showsHealedLinks =
-              system.key === "access" && healedReissuedLinks.length > 0;
-            const hasExpandableContent =
-              system.deadLetters.length > 0 ||
-              system.entitlements.length > 0 ||
-              system.notes.length > 0 ||
-              showsHealedLinks;
-            const header = (
-              <>
-                <SystemInfo>
-                  <strong>{system.name}</strong>
-                  <span>{system.detail}</span>
-                </SystemInfo>
-                <SystemSummaryEnd>
-                  <Badge $tone={badge.tone}>{badge.label}</Badge>
-                  {hasExpandableContent && <ChevronDown aria-hidden data-chevron />}
-                </SystemSummaryEnd>
-              </>
-            );
+      {/* On a wide screen the repairs and the journal stand side by side. */}
+      <OperationsGrid>
+        <WorkspacePrimary>
+          <Panel
+            title="Что нужно починить"
+            description={`Строки со сбоем раскрыты сразу: внутри написано, что случилось, и есть кнопка починки. Проверено в ${formatDateTime(snapshot.capturedAt)}.`}
+            actions={refreshButton}
+          >
+            <SystemList>
+              {systems.map((system) => {
+                const badge = SYSTEM_BADGES[system.state];
+                const showsHealedLinks =
+                  system.key === "access" && healedReissuedLinks.length > 0;
+                const hasExpandableContent =
+                  system.deadLetters.length > 0 ||
+                  system.entitlements.length > 0 ||
+                  system.notes.length > 0 ||
+                  showsHealedLinks;
+                const header = (
+                  <>
+                    <SystemInfo>
+                      <strong>{system.name}</strong>
+                      <span>{system.detail}</span>
+                    </SystemInfo>
+                    <SystemSummaryEnd>
+                      <Badge $tone={badge.tone}>{badge.label}</Badge>
+                      {hasExpandableContent && <ChevronDown aria-hidden data-chevron />}
+                    </SystemSummaryEnd>
+                  </>
+                );
 
-            if (!hasExpandableContent) {
-              return (
-                <SystemRow key={system.key}>
-                  <SystemRowStatic>{header}</SystemRowStatic>
-                </SystemRow>
-              );
-            }
+                if (!hasExpandableContent) {
+                  return (
+                    <SystemRow key={system.key}>
+                      <SystemRowStatic>{header}</SystemRowStatic>
+                    </SystemRow>
+                  );
+                }
 
-            return (
-              <SystemRow key={system.key}>
-                <SystemAccordion open={system.state === "alert" || showsHealedLinks}>
-                  <summary>{header}</summary>
-                  <SystemBody>
-                    {system.notes.map((note) => (
-                      <Callout key={note} tone="info">
-                        {note}
-                      </Callout>
-                    ))}
+                return (
+                  <SystemRow key={system.key}>
+                    <SystemAccordion
+                      data-system-row
+                      open={system.state === "alert" || showsHealedLinks}
+                    >
+                      <summary>{header}</summary>
+                      <SystemBody>
+                        {system.notes.map((note) => (
+                          <Callout key={note} tone="info">
+                            {note}
+                          </Callout>
+                        ))}
 
-                    {system.deadLetters.length > 0 && (
-                      <DeadLetterTable
-                        entries={system.deadLetters}
-                        onReplay={onReplay}
-                        onTidy={onTidy}
-                        replayingKey={replayingKey}
-                      />
-                    )}
+                        {system.deadLetters.length > 0 && (
+                          <DeadLetterTable
+                            entries={system.deadLetters}
+                            onReplay={onReplay}
+                            onTidy={onTidy}
+                            replayingKey={replayingKey}
+                          />
+                        )}
 
-                    {system.entitlements.map((entitlement) => (
-                      <EntitlementCard
-                        entitlement={entitlement}
-                        key={entitlement.entitlementId}
-                        links={reissuedLinks[entitlement.paymentIntentId] ?? []}
-                        onReissueAccess={onReissueAccess}
-                        reissuingPaymentIntentId={reissuingPaymentIntentId}
-                      />
-                    ))}
+                        {system.entitlements.map((entitlement) => (
+                          <EntitlementCard
+                            entitlement={entitlement}
+                            key={entitlement.entitlementId}
+                            links={reissuedLinks[entitlement.paymentIntentId] ?? []}
+                            onReissueAccess={onReissueAccess}
+                            reissuingPaymentIntentId={reissuingPaymentIntentId}
+                          />
+                        ))}
 
-                    {showsHealedLinks &&
-                      healedReissuedLinks.map(([paymentIntentId, links]) => (
-                        <ItemCard key={`healed-${paymentIntentId}`}>
-                          <ItemHead>
-                            <strong>Ссылки перевыпущены</strong>
-                            <Badge $tone="success">Готово</Badge>
-                          </ItemHead>
-                          <Meta>
-                            Доступ восстановлен. Скопируй ссылки и отправь покупателю (или
-                            переотправь письмо в разделе «Покупки»).
-                          </Meta>
-                          <Mono>{paymentIntentId}</Mono>
-                          <ReissuedLinks links={links} />
-                        </ItemCard>
-                      ))}
-                  </SystemBody>
-                </SystemAccordion>
-              </SystemRow>
-            );
-          })}
-        </SystemList>
+                        {showsHealedLinks &&
+                          healedReissuedLinks.map(([paymentIntentId, links]) => (
+                            <ItemCard key={`healed-${paymentIntentId}`}>
+                              <ItemHead>
+                                <strong>Ссылки перевыпущены</strong>
+                                <Badge $tone="success">Готово</Badge>
+                              </ItemHead>
+                              <Meta>
+                                Доступ восстановлен. Скопируй ссылки и отправь покупателю
+                                (или переотправь письмо в разделе «Покупки»).
+                              </Meta>
+                              <Mono>{paymentIntentId}</Mono>
+                              <ReissuedLinks links={links} />
+                            </ItemCard>
+                          ))}
+                      </SystemBody>
+                    </SystemAccordion>
+                  </SystemRow>
+                );
+              })}
+            </SystemList>
 
-        <TechDetails>
-          <summary>
-            <ChevronDown aria-hidden />
-            Технические детали
-          </summary>
-          <dl>
-            <div>
-              <dt>Доставлено не с первой попытки</dt>
-              <dd>
-                {snapshot.inbox.retries}{" "}
-                {plural(snapshot.inbox.retries, "событие", "события", "событий")} и{" "}
-                {snapshot.outbox.retries}{" "}
-                {plural(snapshot.outbox.retries, "письмо", "письма", "писем")}
-              </dd>
-            </div>
-            <div>
-              <dt>Старые события, до переезда сайта (ни на что не влияют)</dt>
-              <dd>{snapshot.projection.unverifiedEvents}</dd>
-            </div>
-            <div>
-              <dt>Обработанные события без привязки к покупке</dt>
-              <dd>{snapshot.projection.unlinkedProcessedEvents}</dd>
-            </div>
-          </dl>
-        </TechDetails>
-      </Panel>
-
-      <EventJournal events={snapshot.events ?? []} onTidy={onTidy} />
+            <TechDetails>
+              <summary>
+                <ChevronDown aria-hidden />
+                Технические детали
+              </summary>
+              <dl>
+                <div>
+                  <dt>Доставлено не с первой попытки</dt>
+                  <dd>
+                    {snapshot.inbox.retries}{" "}
+                    {plural(snapshot.inbox.retries, "событие", "события", "событий")} и{" "}
+                    {snapshot.outbox.retries}{" "}
+                    {plural(snapshot.outbox.retries, "письмо", "письма", "писем")}
+                  </dd>
+                </div>
+                <div>
+                  <dt>Старые события, до переезда сайта (ни на что не влияют)</dt>
+                  <dd>{snapshot.projection.unverifiedEvents}</dd>
+                </div>
+                <div>
+                  <dt>Обработанные события без привязки к покупке</dt>
+                  <dd>{snapshot.projection.unlinkedProcessedEvents}</dd>
+                </div>
+              </dl>
+            </TechDetails>
+          </Panel>
+        </WorkspacePrimary>
+        <WorkspaceSecondary>
+          <EventJournal events={snapshot.events ?? []} onTidy={onTidy} />
+        </WorkspaceSecondary>
+      </OperationsGrid>
     </Stack>
   );
 };
