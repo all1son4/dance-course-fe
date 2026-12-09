@@ -105,3 +105,12 @@ export const ResultReason = styled.p`
     font-size: var(--text-body-sm);
   }
 `;
+
+/* The bot trap: off screen and out of the tab order, so only a bot fills it. */
+export const TrapField = styled.div`
+  position: absolute;
+  left: -10000px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+`;

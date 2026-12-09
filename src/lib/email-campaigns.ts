@@ -22,6 +22,7 @@ import {
   processBusinessOperationOutboxJob,
 } from "@/lib/business-operation-outbox";
 import { escapeEmailHtml } from "@/lib/email/my-access";
+import { buildUnsubscribeUrl } from "@/lib/email/unsubscribe-link";
 import type { EmailCampaignLeadRecord } from "@/lib/email-campaign-record";
 import { EMAIL_PATTERN } from "@/lib/email-suggestion";
 
@@ -260,6 +261,7 @@ const getFirstTouchEmailCopy = (locale: string) => {
       ],
       stepsTitle: "What happens after payment",
       subject: "Pay for First Touch and join the course",
+      unsubscribe: "Unsubscribe from these emails",
       title: "Pay for First Touch",
     };
   }
@@ -283,6 +285,7 @@ const getFirstTouchEmailCopy = (locale: string) => {
       ],
       stepsTitle: "Co wydarzy się po płatności",
       subject: "Opłać First Touch i dołącz do kursu",
+      unsubscribe: "Wypisz się z takich wiadomości",
       title: "Opłać First Touch",
     };
   }
@@ -305,11 +308,12 @@ const getFirstTouchEmailCopy = (locale: string) => {
     ],
     stepsTitle: "Что будет после оплаты",
     subject: "Оплати First Touch и присоединяйся к курсу",
+    unsubscribe: "Отписаться от таких писем",
     title: "Оплати First Touch",
   };
 };
 
-const buildFirstTouchSalesStartEmail = (lead: EmailCampaignLeadRecord) => {
+export const buildFirstTouchSalesStartEmail = (lead: EmailCampaignLeadRecord) => {
   const copy = getFirstTouchEmailCopy(lead.locale);
   const checkoutUrl = getFirstTouchCheckoutUrl(lead.locale);
   const safeCheckoutUrl = escapeEmailHtml(checkoutUrl);
@@ -322,6 +326,9 @@ const buildFirstTouchSalesStartEmail = (lead: EmailCampaignLeadRecord) => {
   const safeStepsTitle = escapeEmailHtml(copy.stepsTitle);
   const safeSteps = copy.steps.map((item) => escapeEmailHtml(item));
   const safeTelegramUrl = escapeEmailHtml(SUPPORT_TELEGRAM_URL);
+  // The same unsubscribe as the cohort broadcast: it blocks the address for every
+  // campaign; purchase emails are not campaigns and keep coming.
+  const unsubscribeUrl = buildUnsubscribeUrl(lead.lead_id, lead.locale);
 
   return {
     html: `
@@ -345,6 +352,11 @@ const buildFirstTouchSalesStartEmail = (lead: EmailCampaignLeadRecord) => {
           <div style="display:block;margin:0;">
             <a href="${safeTelegramUrl}" style="display:inline-block;margin:0 0 8px 0;padding:11px 18px;border-radius:999px;background:#ffffff;color:#7c0002;text-decoration:none;font-weight:700;font-size:14px;line-height:20px;border:1px solid #7c0002;">${safeContactTelegramButton}</a>
           </div>
+          ${
+            unsubscribeUrl
+              ? `<p style="margin:20px 0 0;font-size:11px;line-height:1.5;"><a href="${escapeEmailHtml(unsubscribeUrl)}" style="color:#999;text-decoration:underline;">${escapeEmailHtml(copy.unsubscribe)}</a></p>`
+              : ""
+          }
         </div>
       </div>
     `,
@@ -363,7 +375,9 @@ const buildFirstTouchSalesStartEmail = (lead: EmailCampaignLeadRecord) => {
       "",
       copy.contactIntro,
       `${copy.contactTelegramButton}: ${SUPPORT_TELEGRAM_URL}`,
+      ...(unsubscribeUrl ? ["", `${copy.unsubscribe}: ${unsubscribeUrl}`] : []),
     ].join("\n"),
+    unsubscribeUrl,
   };
 };
 
@@ -485,6 +499,12 @@ const deliverFirstTouchSalesStartCampaignInternal =
         campaignKey: lead.campaign_key,
         deduplicationKey,
         email: {
+          headers: emailPayload.unsubscribeUrl
+            ? {
+                "List-Unsubscribe": `<${emailPayload.unsubscribeUrl}>`,
+                "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+              }
+            : undefined,
           html: emailPayload.html,
           subject: emailPayload.subject,
           text: emailPayload.text,

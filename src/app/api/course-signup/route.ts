@@ -25,6 +25,8 @@ type CourseSignupBody = {
   fullName?: string;
   locale?: string;
   socialContact?: string;
+  /** The bot trap: a person never sees it, so it arrives empty. */
+  website?: string;
 };
 
 const normalizeText = (value: unknown, maxLength = MAX_FIELD_LENGTH) =>
@@ -62,6 +64,17 @@ export async function POST(request: Request) {
     return jsonErrorNoStore("invalid_request_body", { status: 400 });
   }
 
+  // A filled trap looks registered to the bot and is never stored; the warning in
+  // «Система» keeps a real person caught by it from going unseen.
+  if (typeof body.website === "string" && body.website.trim()) {
+    logSafeError(
+      "The First Touch waitlist's bot trap was filled",
+      new Error("course_signup_trap_filled"),
+      { severity: "warning" },
+    );
+    return jsonNoStore({ status: "registered" });
+  }
+
   const fullName = normalizeText(body.fullName, 120);
   const socialContact = normalizeText(body.socialContact, 160);
   const email = normalizeEmailCampaignEmail(normalizeText(body.email, 254));
@@ -80,17 +93,16 @@ export async function POST(request: Request) {
   }
 
   try {
-    const result = await createEmailCampaignLead({
+    // An address already on the list gets the same answer as a new one, so the
+    // form cannot tell anybody whether someone else signed up; one email still
+    // reaches the address when sales open.
+    await createEmailCampaignLead({
       campaignKey: FIRST_TOUCH_SALES_START_CAMPAIGN_KEY,
       email,
       fullName,
       locale,
       socialContact,
     });
-
-    if (result.duplicate) {
-      return jsonErrorNoStore("duplicate_email", { status: 409 });
-    }
 
     return jsonNoStore({
       status: "registered",
