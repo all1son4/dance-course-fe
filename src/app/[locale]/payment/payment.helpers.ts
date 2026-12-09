@@ -19,6 +19,8 @@ import type { usePaymentStore } from "@/stores";
 
 export const PAYMENT_DRAFT_SAVE_DEBOUNCE_MS = 240;
 export const PAYMENT_INTENT_CREATION_DELAY_MS = 420;
+/** --motion-slow, the fold of a step body, plus a frame to settle. */
+export const STEP_FOLD_DURATION_MS = 340;
 const LEGACY_NAVIGATION_TYPE_RELOAD = 1;
 export const TELEGRAM_USERNAME_PATTERN = /^@[A-Za-z0-9_]{1,32}$/;
 export const PAYMENT_API_ENDPOINTS = {
