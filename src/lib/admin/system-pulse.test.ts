@@ -41,6 +41,22 @@ test("a failed night names its steps and the members left in chats", () => {
   assert.match(signal.detail, /закончившимся доступом: 2\./u);
 });
 
+test("payments that never reached the site get their own sentence, not «не выполнилось»", () => {
+  const found = run({ failedSteps: ["stripe_missing_payments"], ok: false });
+  const signal = nightlySignal({ latest: found, latestOk: null }, NOW);
+
+  assert.equal(signal.tone, "danger");
+  assert.match(signal.detail, /оплаты, о которых сайт не узнал/u);
+  assert.match(signal.detail, /«Resend»/u);
+  assert.doesNotMatch(signal.detail, /Не выполнилось/u);
+
+  const unreachable = run({ failedSteps: ["stripe_reconciliation"], ok: false });
+  assert.match(
+    nightlySignal({ latest: unreachable, latestOk: null }, NOW).detail,
+    /Не выполнилось: сверка оплат со Stripe\./u,
+  );
+});
+
 test("no run for more than a day is red", () => {
   const old = run({ startedAt: new Date(NOW.getTime() - 30 * HOUR) });
   const signal = nightlySignal({ latest: old, latestOk: old }, NOW);
