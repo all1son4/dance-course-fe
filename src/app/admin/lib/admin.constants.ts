@@ -35,8 +35,6 @@ export const ADMIN_API_ENDPOINTS = {
 
 export const ADMIN_SESSION_HEARTBEAT_MS = 5 * 60_000;
 export const JOURNAL_SKELETON_COUNT = 3;
-// Shared between the purchases DB query and the truncation hint in the UI.
-export const PURCHASES_LIST_LIMIT = 50;
 export const RATE_LIMITED_STATUS_TEXT =
   "Слишком много запросов. Подожди немного и попробуй снова.";
 

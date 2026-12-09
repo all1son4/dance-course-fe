@@ -1,4 +1,3 @@
-import { deliverPurchaseSuccessEmailFromOutbox } from "@/app/api/stripe/webhook/_lib/side-effects/purchase-email";
 import { findVerifiedSucceededStripeEvent } from "@/db/admin-operations";
 import { getDatabase } from "@/db/client";
 import { findMyAccessPurchase, readMyAccessSnapshot } from "@/db/my-access";
@@ -16,6 +15,7 @@ import { isMyAccessLinkConfigured, verifyMyAccessToken } from "@/lib/my-access/l
 import { consumeRateLimit, consumeRequestRateLimit } from "@/lib/rate-limit";
 import { logSafeError } from "@/lib/safe-error-log";
 import { getStripeServer } from "@/lib/stripe-checkout";
+import { deliverPurchaseSuccessEmailFromOutbox } from "@/lib/stripe-events/side-effects/purchase-email";
 import { ensureTelegramAccessLinkForPayment } from "@/lib/telegram/access";
 import { isStandardTelegramLinkPayment } from "@/lib/telegram/channel-access-rules";
 import { ensureOnlineGroupAccessForPayment } from "@/lib/telegram/online-group-access";
