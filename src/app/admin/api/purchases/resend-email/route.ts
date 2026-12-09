@@ -1,17 +1,10 @@
-import { deliverPurchaseSuccessEmailFromOutbox } from "@/app/api/stripe/webhook/_lib/side-effects/purchase-email";
 import { findVerifiedSucceededStripeEvent } from "@/db/admin-operations";
 import { findPaymentRecordByIntentIdFromDatabase } from "@/db/payment-records";
-import { isAdminInviteLinksRequestAuthenticated } from "@/lib/admin-invite-links-auth";
-import {
-  getBrowserJsonRequestErrorResponse,
-  jsonErrorNoStore,
-  jsonNoStore,
-  parseJsonBody,
-  rateLimitErrorResponse,
-} from "@/lib/http-security";
-import { consumeRequestRateLimit } from "@/lib/rate-limit";
+import { readAdminWrite } from "@/lib/admin/route-guard";
+import { jsonErrorNoStore, jsonNoStore } from "@/lib/http-security";
 import { logSafeError } from "@/lib/safe-error-log";
 import { getStripeServer } from "@/lib/stripe-checkout";
+import { deliverPurchaseSuccessEmailFromOutbox } from "@/lib/stripe-events/side-effects/purchase-email";
 
 export const runtime = "nodejs";
 
@@ -22,37 +15,15 @@ type ResendEmailBody = {
 };
 
 export async function POST(request: Request) {
-  if (!isAdminInviteLinksRequestAuthenticated(request)) {
-    return jsonErrorNoStore("unauthorized", { status: 401 });
-  }
-
-  const requestErrorResponse = getBrowserJsonRequestErrorResponse(
-    request,
-    MAX_BODY_BYTES,
-  );
-
-  if (requestErrorResponse) {
-    return requestErrorResponse;
-  }
-
-  const rateLimit = await consumeRequestRateLimit({
+  const write = await readAdminWrite<ResendEmailBody>(request, {
     keyPrefix: "admin:resend-purchase-email",
     limit: 10,
-    onBackendUnavailable: "deny",
-    request,
-    windowMs: 60_000,
+    maxBodyBytes: MAX_BODY_BYTES,
   });
-
-  const rateLimitError = rateLimitErrorResponse(rateLimit);
-  if (rateLimitError) return rateLimitError;
+  if (write.response) return write.response;
+  const { body } = write;
 
   try {
-    const { body, errorResponse: bodyErrorResponse } =
-      await parseJsonBody<ResendEmailBody>(request, MAX_BODY_BYTES);
-
-    if (bodyErrorResponse) {
-      return bodyErrorResponse;
-    }
     const paymentIntentId =
       typeof body?.paymentIntentId === "string" ? body.paymentIntentId.trim() : "";
 

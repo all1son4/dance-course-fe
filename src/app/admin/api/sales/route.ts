@@ -10,19 +10,12 @@ import {
   setOfferSalesEnabled,
   setProductSalesEnabled,
 } from "@/db/sellable-products";
-import { isAdminInviteLinksRequestAuthenticated } from "@/lib/admin-invite-links-auth";
-import {
-  getBrowserJsonRequestErrorResponse,
-  jsonErrorNoStore,
-  jsonNoStore,
-  parseJsonBody,
-  rateLimitErrorResponse,
-} from "@/lib/http-security";
+import { readAdminWrite, refuseAdminRead } from "@/lib/admin/route-guard";
+import { jsonErrorNoStore, jsonNoStore } from "@/lib/http-security";
 import {
   getOnlineGroupSale,
   ONLINE_GROUP_SALE_REFUSAL_LABELS,
 } from "@/lib/online-group-sale";
-import { consumeRequestRateLimit } from "@/lib/rate-limit";
 import { logSafeError } from "@/lib/safe-error-log";
 import { CATALOG_CACHE_TAG } from "@/lib/sales-availability";
 import { getMissingChoreoLessonLanguages } from "@/lib/telegram/choreo-sales";
@@ -96,9 +89,8 @@ const loadSalesState = async () => {
 };
 
 export async function GET(request: Request) {
-  if (!isAdminInviteLinksRequestAuthenticated(request)) {
-    return jsonErrorNoStore("unauthorized", { status: 401 });
-  }
+  const refused = await refuseAdminRead(request);
+  if (refused) return refused;
 
   try {
     return jsonNoStore(await loadSalesState());
@@ -109,38 +101,15 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  if (!isAdminInviteLinksRequestAuthenticated(request)) {
-    return jsonErrorNoStore("unauthorized", { status: 401 });
-  }
-
-  const requestErrorResponse = getBrowserJsonRequestErrorResponse(
-    request,
-    MAX_BODY_BYTES,
-  );
-
-  if (requestErrorResponse) {
-    return requestErrorResponse;
-  }
-
-  const rateLimit = await consumeRequestRateLimit({
+  const write = await readAdminWrite<ToggleSalesBody>(request, {
     keyPrefix: "admin:product-sales",
     limit: 30,
-    onBackendUnavailable: "deny",
-    request,
-    windowMs: 60_000,
+    maxBodyBytes: MAX_BODY_BYTES,
   });
-
-  const rateLimitError = rateLimitErrorResponse(rateLimit);
-  if (rateLimitError) return rateLimitError;
+  if (write.response) return write.response;
+  const { body } = write;
 
   try {
-    const { body, errorResponse: bodyErrorResponse } =
-      await parseJsonBody<ToggleSalesBody>(request, MAX_BODY_BYTES);
-
-    if (bodyErrorResponse) {
-      return bodyErrorResponse;
-    }
-
     if (!body || typeof body.salesEnabled !== "boolean") {
       return jsonErrorNoStore("invalid_request_body", { status: 400 });
     }

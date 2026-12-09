@@ -1,5 +1,5 @@
 import { getAdminOverview } from "@/lib/admin/overview";
-import { isAdminInviteLinksRequestAuthenticated } from "@/lib/admin-invite-links-auth";
+import { refuseAdminRead } from "@/lib/admin/route-guard";
 import { jsonErrorNoStore, jsonNoStore } from "@/lib/http-security";
 import { logSafeError } from "@/lib/safe-error-log";
 
@@ -7,9 +7,8 @@ export const runtime = "nodejs";
 
 /** The control centre's home: attention list, numbers, events and section badges. */
 export async function GET(request: Request) {
-  if (!isAdminInviteLinksRequestAuthenticated(request)) {
-    return jsonErrorNoStore("unauthorized", { status: 401 });
-  }
+  const refused = await refuseAdminRead(request);
+  if (refused) return refused;
 
   try {
     return jsonNoStore(await getAdminOverview());

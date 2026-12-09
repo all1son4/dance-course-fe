@@ -1,8 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { buildPurchaseAlertText } from "@/app/api/stripe/webhook/_lib/purchase-alert";
-import { buildPurchaseSuccessEmail } from "@/app/api/stripe/webhook/_lib/purchase-success-email";
 import { SELLABLE_PRODUCTS, SELLABLE_PRODUCTS_LIST } from "@/constants/sellable-products";
 import { buildChoreoAccessReminderEmail } from "@/lib/email/choreo-access-reminder";
 import { createEmptyPaymentRecord } from "@/lib/payment-record";
@@ -13,6 +11,8 @@ import {
   getLocalizedSellableProductTitle,
   shouldShowOfferToBuyer,
 } from "@/lib/sellable-products-localization";
+import { buildPurchaseAlertText } from "@/lib/stripe-events/purchase-alert";
+import { buildPurchaseSuccessEmail } from "@/lib/stripe-events/purchase-success-email";
 
 const HER_LIES = SELLABLE_PRODUCTS["choreo-her-lies"];
 const [HER_LIES_SELF_PACED] = HER_LIES.offers;

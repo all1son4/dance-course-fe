@@ -7,8 +7,6 @@ import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 import type Stripe from "stripe";
 
-import { deliverStripeOutboxJob } from "@/app/api/stripe/webhook/_lib/outbox-delivery";
-import { isRejectedPurchaseAccessError } from "@/app/api/stripe/webhook/_lib/side-effects/purchase-access";
 import {
   INSPIRATION_HUB_ACCESS_OFFER_ID,
   INSPIRATION_HUB_RENEWAL_OFFER_ID,
@@ -38,6 +36,8 @@ import {
   createEmptyPaymentRecord,
   type PaymentRecordSnapshot,
 } from "@/lib/payment-record";
+import { deliverStripeOutboxJob } from "@/lib/stripe-events/outbox-delivery";
+import { isRejectedPurchaseAccessError } from "@/lib/stripe-events/side-effects/purchase-access";
 import { ensureOnlineGroupAccessForPayment } from "@/lib/telegram/online-group-access";
 import { syncOnlineGroupMembership } from "@/lib/telegram/online-group-membership";
 

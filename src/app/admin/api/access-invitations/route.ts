@@ -20,16 +20,8 @@ import {
   revokeAccessInvitation,
   sendInvitationLinks,
 } from "@/lib/access-invitations/service";
-import { isAdminInviteLinksRequestAuthenticated } from "@/lib/admin-invite-links-auth";
-import {
-  getBrowserJsonRequestErrorResponse,
-  jsonErrorNoStore,
-  jsonNoStore,
-  jsonRateLimited,
-  parseJsonBody,
-  rateLimitErrorResponse,
-} from "@/lib/http-security";
-import { consumeRequestRateLimit } from "@/lib/rate-limit";
+import { readAdminWrite, refuseAdminRead } from "@/lib/admin/route-guard";
+import { jsonErrorNoStore, jsonNoStore } from "@/lib/http-security";
 import { logSafeError } from "@/lib/safe-error-log";
 
 export const runtime = "nodejs";
@@ -136,17 +128,11 @@ const describeTarget = async (scope: Scope) => {
 };
 
 export async function GET(request: Request) {
-  if (!isAdminInviteLinksRequestAuthenticated(request)) {
-    return jsonErrorNoStore("unauthorized", { status: 401 });
-  }
-
-  const rateLimit = await consumeRequestRateLimit({
+  const refused = await refuseAdminRead(request, {
     keyPrefix: "admin:access-invitations:read",
     limit: 60,
-    request,
-    windowMs: 60_000,
   });
-  if (rateLimit.limited) return jsonRateLimited(rateLimit.retryAfterSeconds);
+  if (refused) return refused;
 
   const url = new URL(request.url);
   const scope = readScope(url.searchParams.get("scope"));
@@ -178,32 +164,15 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  if (!isAdminInviteLinksRequestAuthenticated(request)) {
-    return jsonErrorNoStore("unauthorized", { status: 401 });
-  }
-
-  const requestErrorResponse = getBrowserJsonRequestErrorResponse(
-    request,
-    MAX_BODY_BYTES,
-  );
-  if (requestErrorResponse) return requestErrorResponse;
-
-  const rateLimit = await consumeRequestRateLimit({
+  const write = await readAdminWrite<InvitationBody>(request, {
     keyPrefix: "admin:access-invitations",
     limit: 30,
-    onBackendUnavailable: "deny",
-    request,
-    windowMs: 60_000,
+    maxBodyBytes: MAX_BODY_BYTES,
   });
-  const rateLimitError = rateLimitErrorResponse(rateLimit);
-  if (rateLimitError) return rateLimitError;
+  if (write.response) return write.response;
+  const { body } = write;
 
   try {
-    const { body, errorResponse } = await parseJsonBody<InvitationBody>(
-      request,
-      MAX_BODY_BYTES,
-    );
-    if (errorResponse) return errorResponse;
     if (!body) return jsonErrorNoStore("invalid_request_body", { status: 400 });
 
     if (body.action === "issue") {

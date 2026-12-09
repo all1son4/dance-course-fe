@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { buildPurchaseAlertText } from "@/app/api/stripe/webhook/_lib/purchase-alert";
 import { SELLABLE_PRODUCTS_LIST } from "@/constants/sellable-products";
 import {
   INITIAL_AGREEMENTS,
@@ -11,6 +10,7 @@ import {
   createEmptyPaymentRecord,
   type PaymentRecordSnapshot,
 } from "@/lib/payment-record";
+import { buildPurchaseAlertText } from "@/lib/stripe-events/purchase-alert";
 import { PaymentStore } from "@/stores/payment-store";
 
 const createReadyStore = () => {

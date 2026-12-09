@@ -17,7 +17,7 @@ import {
   isLifetimeChannelOfferId,
   isOnlineGroupAccessOfferId,
 } from "@/lib/telegram/offer-access";
-import { DAY_MS } from "@/lib/time";
+import { DAY_MS, WEEK_MS } from "@/lib/time";
 
 import { daysLeft } from "./count";
 
@@ -45,8 +45,6 @@ export const HUB_PURCHASE_HREF = buildCheckoutHref({
  */
 export type MyAccessSales = { hubRenewal: boolean; hubPurchase: boolean };
 const ALL_OPEN: MyAccessSales = { hubPurchase: true, hubRenewal: true };
-
-const WEEK_MS = 7 * DAY_MS;
 
 export type MyAccessPurchase = {
   id: string;

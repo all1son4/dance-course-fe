@@ -1,4 +1,5 @@
 import { SUPPORT_TELEGRAM_URL } from "@/constants/links";
+import { escapeHtml } from "@/lib/html";
 import { resolveSellableProductsLocale } from "@/lib/sellable-products-localization";
 
 /*
@@ -38,19 +39,6 @@ const COPY = {
   },
 } as const;
 
-export const escapeEmailHtml = (value: string) =>
-  value.replace(
-    /[&<>"']/gu,
-    (character) =>
-      ({
-        "&": "&amp;",
-        "<": "&lt;",
-        ">": "&gt;",
-        '"': "&quot;",
-        "'": "&#39;",
-      })[character]!,
-  );
-
 const SECONDARY_BUTTON_STYLE =
   "display:inline-block;padding:12px 20px;border-radius:999px;background:#ffffff;color:#121212;text-decoration:none;font-weight:700;font-size:14px;line-height:20px;border:1px solid rgba(18,18,18,0.16);";
 
@@ -72,8 +60,8 @@ export const buildMyAccessEmailBlock = ({
 
   return {
     html: `<div style="margin-top:22px;">
-      <p style="margin:0 0 10px;font-size:13px;line-height:1.5;color:#555;">${escapeEmailHtml(blockLine)}</p>
-      <a href="${escapeEmailHtml(url)}" style="${SECONDARY_BUTTON_STYLE}">${escapeEmailHtml(copy.button)}</a>
+      <p style="margin:0 0 10px;font-size:13px;line-height:1.5;color:#555;">${escapeHtml(blockLine)}</p>
+      <a href="${escapeHtml(url)}" style="${SECONDARY_BUTTON_STYLE}">${escapeHtml(copy.button)}</a>
     </div>`,
     text: `${blockLine}\n${copy.button}: ${url}`,
   };
@@ -101,12 +89,12 @@ export const buildMyAccessLinkEmail = ({
 <body style="margin:0;padding:32px 12px;background:#f3f2ef;font-family:Arial,Helvetica,sans-serif;color:#121212;">
   <div style="max-width:560px;margin:0 auto;background:#fff;border:1px solid #e8e4df;border-radius:24px;padding:32px;">
     <p style="margin:0 0 20px;color:#7c0002;font-size:11px;font-weight:700;letter-spacing:1.5px;">FRAME UP STRIP BY ANNA STROK</p>
-    <h1 style="margin:0 0 12px;font-size:26px;line-height:1.25;font-weight:600;">${escapeEmailHtml(copy.heading)}</h1>
-    <p style="margin:0 0 24px;font-size:16px;line-height:1.5;">${escapeEmailHtml(copy.intro)}</p>
-    <a href="${escapeEmailHtml(url)}" style="display:inline-block;padding:13px 22px;background:#7c0002;border-radius:999px;color:#fff;text-decoration:none;font-size:14px;font-weight:600;">${escapeEmailHtml(copy.button)}</a>
-    <p style="margin:20px 0 0;font-size:13px;line-height:1.6;color:#555;">${escapeEmailHtml(copy.ignore)}</p>
+    <h1 style="margin:0 0 12px;font-size:26px;line-height:1.25;font-weight:600;">${escapeHtml(copy.heading)}</h1>
+    <p style="margin:0 0 24px;font-size:16px;line-height:1.5;">${escapeHtml(copy.intro)}</p>
+    <a href="${escapeHtml(url)}" style="display:inline-block;padding:13px 22px;background:#7c0002;border-radius:999px;color:#fff;text-decoration:none;font-size:14px;font-weight:600;">${escapeHtml(copy.button)}</a>
+    <p style="margin:20px 0 0;font-size:13px;line-height:1.6;color:#555;">${escapeHtml(copy.ignore)}</p>
     <p style="margin:26px 0 0;padding-top:18px;border-top:1px solid #ece8e3;font-size:12px;line-height:1.5;">
-      <a href="${SUPPORT_TELEGRAM_URL}" style="color:#777;text-decoration:underline;">${escapeEmailHtml(copy.support)}</a>
+      <a href="${SUPPORT_TELEGRAM_URL}" style="color:#777;text-decoration:underline;">${escapeHtml(copy.support)}</a>
     </p>
   </div>
 </body></html>`;

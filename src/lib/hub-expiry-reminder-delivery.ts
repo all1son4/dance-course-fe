@@ -21,9 +21,7 @@ import { buildMyAccessUrl } from "@/lib/my-access/link";
 import { getOnlineGroupSale } from "@/lib/online-group-sale";
 import { logSafeError } from "@/lib/safe-error-log";
 import { getProductSaleState } from "@/lib/sales-availability";
-import { DAY_MS } from "@/lib/time";
-
-const WEEK_MS = 7 * DAY_MS;
+import { WEEK_MS } from "@/lib/time";
 
 const planReminders = async (now: Date, telegramUserId?: string) => {
   const database = getDatabase();
