@@ -8,19 +8,12 @@ import {
   processOutboxJobByDeduplicationKey,
   replayOutboxJob,
 } from "@/db/transactional-outbox";
-import { isAdminInviteLinksRequestAuthenticated } from "@/lib/admin-invite-links-auth";
+import { readAdminWrite } from "@/lib/admin/route-guard";
 import {
   BUSINESS_OPERATION_OUTBOX_KINDS,
   processBusinessOperationOutboxJob,
 } from "@/lib/business-operation-outbox";
-import {
-  getBrowserJsonRequestErrorResponse,
-  jsonErrorNoStore,
-  jsonNoStore,
-  parseJsonBody,
-  rateLimitErrorResponse,
-} from "@/lib/http-security";
-import { consumeRequestRateLimit } from "@/lib/rate-limit";
+import { jsonErrorNoStore, jsonNoStore } from "@/lib/http-security";
 import { logSafeError } from "@/lib/safe-error-log";
 import { getStripeServer } from "@/lib/stripe-checkout";
 import { runStripeBackgroundJobs } from "@/lib/stripe-events/background-jobs";
@@ -71,39 +64,15 @@ const drainReplayedOutboxJob = async ({
 };
 
 export async function POST(request: Request) {
-  if (!isAdminInviteLinksRequestAuthenticated(request)) {
-    return jsonErrorNoStore("unauthorized", { status: 401 });
-  }
-
-  const requestErrorResponse = getBrowserJsonRequestErrorResponse(
-    request,
-    MAX_BODY_BYTES,
-  );
-
-  if (requestErrorResponse) {
-    return requestErrorResponse;
-  }
-
-  const rateLimit = await consumeRequestRateLimit({
+  const write = await readAdminWrite<ReplayBody>(request, {
     keyPrefix: "admin:operations-replay",
     limit: 10,
-    onBackendUnavailable: "deny",
-    request,
-    windowMs: 60_000,
+    maxBodyBytes: MAX_BODY_BYTES,
   });
-
-  const rateLimitError = rateLimitErrorResponse(rateLimit);
-  if (rateLimitError) return rateLimitError;
+  if (write.response) return write.response;
+  const { body } = write;
 
   try {
-    const { body, errorResponse: bodyErrorResponse } = await parseJsonBody<ReplayBody>(
-      request,
-      MAX_BODY_BYTES,
-    );
-
-    if (bodyErrorResponse) {
-      return bodyErrorResponse;
-    }
     const queue = body?.queue === "inbox" || body?.queue === "outbox" ? body.queue : "";
     const key = typeof body?.key === "string" ? body.key.trim() : "";
 
