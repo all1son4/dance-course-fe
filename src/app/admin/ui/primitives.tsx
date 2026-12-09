@@ -262,14 +262,29 @@ const PanelRoot = styled.section<{ $flush: boolean }>`
   }
 `;
 
-const PanelHead = styled.header<{ $flush: boolean }>`
+const PanelHead = styled.header<{ $flush: boolean; $pinActions: boolean }>`
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: ${({ $pinActions }) => ($pinActions ? "nowrap" : "wrap")};
   align-items: flex-start;
   justify-content: space-between;
   gap: 10px 16px;
   margin-bottom: 14px;
   padding: ${({ $flush }) => ($flush ? "18px 20px 0" : "0")};
+
+  /* Pinned actions stay in the top-right corner; the text wraps beside them. */
+  ${({ $pinActions }) =>
+    $pinActions
+      ? `
+    > :first-child {
+      flex: 1 1 0;
+      min-width: 0;
+    }
+
+    > :last-child {
+      flex-shrink: 0;
+    }
+  `
+      : ""}
 
   @media (max-width: 640px) {
     padding: ${({ $flush }) => ($flush ? "16px 16px 0" : "0")};
@@ -314,6 +329,7 @@ export const Panel = ({
   description,
   flush = false,
   id,
+  pinActions = false,
   title,
   titleAction,
 }: {
@@ -322,6 +338,8 @@ export const Panel = ({
   description?: ReactNode;
   flush?: boolean;
   id?: string;
+  /** Keep the actions in the top-right corner at any width instead of wrapping below. */
+  pinActions?: boolean;
   title?: ReactNode;
   /** Sits right after the title, outside the heading itself. */
   titleAction?: ReactNode;
@@ -332,7 +350,7 @@ export const Panel = ({
     aria-label={typeof title === "string" ? title : undefined}
   >
     {(title || actions) && (
-      <PanelHead $flush={flush}>
+      <PanelHead $flush={flush} $pinActions={pinActions}>
         <div>
           {title && titleAction ? (
             <PanelTitleRow>
