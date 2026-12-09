@@ -542,6 +542,11 @@ test("uses one monotonic projector for inbox purchases, access, and outbox jobs"
       DELETE FROM stripe_events
       WHERE stripe_event_id IN (${successEventId}, ${staleEventId})
     `;
+    // An invoice keeps its purchase (RESTRICT): it goes first.
+    await client`
+      DELETE FROM invoices
+      WHERE purchase_id IN (SELECT id FROM purchases WHERE payment_intent_id = ${paymentIntentId})
+    `;
     await client`
       DELETE FROM purchases
       WHERE payment_intent_id = ${paymentIntentId}
@@ -661,6 +666,11 @@ test("allocates one invoice per purchase and unique monthly sequences concurrent
     assert.equal(invoiceIds.size, 1);
     assert.ok(samePurchaseAllocations.every((allocation) => !allocation.created));
   } finally {
+    // An invoice keeps its purchase (RESTRICT): it goes first.
+    await client`
+      DELETE FROM invoices
+      WHERE purchase_id IN (SELECT id FROM purchases WHERE payment_intent_id IN ${client(paymentIntentIds)})
+    `;
     await client`
       DELETE FROM purchases
       WHERE payment_intent_id IN ${client(paymentIntentIds)}
@@ -701,6 +711,11 @@ test("allocates invoice numbers by the Warsaw accounting month", async () => {
     assert.equal(allocation.invoice.sequenceMonth, 9);
     assert.match(allocation.invoice.invoiceNumber, /^FV\/2098\/09\/\d{3,}$/u);
   } finally {
+    // An invoice keeps its purchase (RESTRICT): it goes first.
+    await client`
+      DELETE FROM invoices
+      WHERE purchase_id IN (SELECT id FROM purchases WHERE payment_intent_id = ${paymentIntentId})
+    `;
     await client`
       DELETE FROM purchases
       WHERE payment_intent_id = ${paymentIntentId}
