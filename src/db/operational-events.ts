@@ -1,6 +1,7 @@
 import { and, desc, eq, gte, isNull, lt, sql } from "drizzle-orm";
 
 import type { ErrorArea } from "@/lib/error-log/error-code";
+import { toWarsawDay } from "@/lib/inspiration-hub/calendar";
 import { DAY_MS } from "@/lib/time";
 
 import { getDatabase } from "./client";
@@ -12,14 +13,6 @@ import { operationalEvents } from "./schema";
  */
 
 export const OPERATIONAL_EVENTS_RETENTION_DAYS = 90;
-
-const warsawDay = (at: Date) =>
-  new Intl.DateTimeFormat("en-CA", {
-    day: "2-digit",
-    month: "2-digit",
-    timeZone: "Europe/Warsaw",
-    year: "numeric",
-  }).format(at);
 
 export type OperationalEventInput = {
   area: ErrorArea;
@@ -45,7 +38,7 @@ export async function recordOperationalEvent({
     .values({
       area,
       code,
-      day: warsawDay(at),
+      day: toWarsawDay(at),
       event: event.slice(0, 200),
       firstSeenAt: at,
       lastReference: reference?.slice(0, 120) || null,

@@ -90,12 +90,14 @@ test("an ending still being typed waits until the person leaves the field", () =
   assert.equal(getEmailSuggestion("anna@mail."), null);
 });
 
-test("an email field accepts name@domain.tld and nothing with spaces or a bare host", () => {
+test("an email field accepts name@domain.tld and nothing with spaces, a bare host or a one-letter ending", () => {
   for (const valid of ["anna@gmail.com", "a.b+c@sub.example.pl", "имя@почта.рф"]) {
     assert.equal(EMAIL_PATTERN.test(valid), true, valid);
   }
   for (const invalid of [
     "anna@gmailcom",
+    "a@gmail.c",
+    "anna@gmail.",
     "anna gmail@x.com",
     "@x.com",
     "anna@",

@@ -2,6 +2,7 @@ import type { MetadataRoute } from "next";
 
 import { HERO_MEDIA, type HeroMediaAsset } from "@/constants/hero-media";
 import { PAGE_VIDEOS } from "@/constants/page-videos";
+import { escapeHtml } from "@/lib/html";
 import { normalizedSiteUrl } from "@/lib/seo";
 // One URL serves every language and a crawler gets the default one (en), so
 // the sitemap describes the English page.
@@ -46,10 +47,6 @@ const indexableRoutes: SitemapRoute[] = [
   { path: "/cookie-policy", lastModified: "2026-11-21" },
 ];
 
-// Next writes video fields into the XML as they are.
-const escapeXml = (value: string) =>
-  value.replace(/&/gu, "&amp;").replace(/</gu, "&lt;").replace(/>/gu, "&gt;");
-
 const absoluteUrl = (path: string) =>
   // The same form as the canonical and og:url: the home page has no slash.
   path === "/" ? normalizedSiteUrl : `${normalizedSiteUrl}${path}`;
@@ -69,8 +66,8 @@ export default function sitemap(): MetadataRoute.Sitemap {
         ? {
             videos: [
               {
-                title: escapeXml(videoText.name),
-                description: escapeXml(videoText.description),
+                title: escapeHtml(videoText.name),
+                description: escapeHtml(videoText.description),
                 thumbnail_loc: absoluteUrl(videoFile.poster),
                 content_loc: absoluteUrl(video.src),
               },

@@ -1,6 +1,6 @@
 import { unsubscribeEmailCampaignLead } from "@/lib/cohort-invite-broadcast";
-import { escapeEmailHtml } from "@/lib/email/my-access";
 import { verifyUnsubscribeToken } from "@/lib/email/unsubscribe-link";
+import { escapeHtml } from "@/lib/html";
 import { consumeRequestRateLimit } from "@/lib/rate-limit";
 import { logSafeError } from "@/lib/safe-error-log";
 
@@ -57,19 +57,19 @@ const page = (
 ) => {
   const copy = COPY[locale];
   const form = action
-    ? `<form method="post" action="${escapeEmailHtml(action)}" style="margin:24px 0 0;">
-        <button type="submit" style="padding:13px 22px;background:#7c0002;border:0;border-radius:999px;color:#fff;font:inherit;font-size:14px;font-weight:600;cursor:pointer;">${escapeEmailHtml(copy.button)}</button>
+    ? `<form method="post" action="${escapeHtml(action)}" style="margin:24px 0 0;">
+        <button type="submit" style="padding:13px 22px;background:#7c0002;border:0;border-radius:999px;color:#fff;font:inherit;font-size:14px;font-weight:600;cursor:pointer;">${escapeHtml(copy.button)}</button>
       </form>`
     : "";
 
   return new Response(
     `<!doctype html>
-<html lang="${locale}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${escapeEmailHtml(copy.title)} | Anna Strok</title></head>
+<html lang="${locale}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${escapeHtml(copy.title)} | Anna Strok</title></head>
 <body style="margin:0;padding:32px 16px;background:#f3f2ef;font-family:Arial,Helvetica,sans-serif;color:#121212;">
   <main style="max-width:480px;margin:0 auto;background:#fff;border:1px solid #e8e4df;border-radius:24px;padding:32px;">
     <p style="margin:0 0 20px;color:#7c0002;font-size:11px;font-weight:700;letter-spacing:1.5px;">FRAME UP STRIP BY ANNA STROK</p>
-    <h1 style="margin:0 0 12px;font-size:24px;line-height:1.25;font-weight:600;">${escapeEmailHtml(copy.title)}</h1>
-    <p style="margin:0;font-size:16px;line-height:1.5;">${escapeEmailHtml(message)}</p>
+    <h1 style="margin:0 0 12px;font-size:24px;line-height:1.25;font-weight:600;">${escapeHtml(copy.title)}</h1>
+    <p style="margin:0;font-size:16px;line-height:1.5;">${escapeHtml(message)}</p>
     ${form}
   </main>
 </body></html>`,
