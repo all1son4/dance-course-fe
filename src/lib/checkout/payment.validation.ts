@@ -1,6 +1,7 @@
 import * as yup from "yup";
 
 import { isSupportedCountryCode } from "@/constants/countries";
+import { EMAIL_PATTERN } from "@/lib/email-suggestion";
 
 import {
   INSTAGRAM_USERNAME_PATTERN,
@@ -151,8 +152,8 @@ export const getPaymentCustomerSchema = (
       .string()
       .transform((value) => (typeof value === "string" ? value.trim() : ""))
       .email(messages.emailInvalid)
-      // yup accepts "anna@gmailcom": the purchase email with the access link would bounce.
-      .matches(/@[^@\s]+\.[^@\s.]{2,}$/u, messages.emailInvalid)
+      // yup accepts "anna@gmailcom"; the site-wide shape does not.
+      .matches(EMAIL_PATTERN, messages.emailInvalid)
       .required(messages.emailRequired),
     instagram:
       contactField === "instagram"

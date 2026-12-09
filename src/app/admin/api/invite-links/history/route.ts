@@ -10,6 +10,7 @@ import {
 } from "@/lib/sellable-products-localization";
 import { ADMIN_TELEGRAM_OFFER_ACCESS_WORKFLOW } from "@/lib/telegram/admin-offer-access";
 import { DAY_MS } from "@/lib/time";
+import { isUuid } from "@/lib/uuid";
 
 export const runtime = "nodejs";
 const HISTORY_CACHE_TTL_MS = 30_000;
@@ -209,7 +210,7 @@ export async function POST(request: Request) {
 
   try {
     const purchaseId = typeof body?.purchaseId === "string" ? body.purchaseId.trim() : "";
-    if (!/^[0-9a-f-]{36}$/u.test(purchaseId) || typeof body?.archived !== "boolean") {
+    if (!isUuid(purchaseId) || typeof body?.archived !== "boolean") {
       return jsonErrorNoStore("invalid_request_body", { status: 400 });
     }
 

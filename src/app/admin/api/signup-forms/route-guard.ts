@@ -4,9 +4,9 @@ import type { SignupAdminResult } from "@/db/signup-forms-admin";
 import { readAdminWrite, refuseAdminAction } from "@/lib/admin/route-guard";
 import { jsonErrorNoStore, jsonNoStore } from "@/lib/http-security";
 import { logSafeError } from "@/lib/safe-error-log";
-import { isUuid } from "@/lib/signup-forms/admin-input";
 import { createSignupPreviewToken } from "@/lib/signup-forms/preview-token";
 import { SIGNUP_FORMS_CACHE_TAG } from "@/lib/signup-forms/public-links";
+import { isUuid } from "@/lib/uuid";
 
 /*
  * What every sign-up form admin route shares on top of the admin gate: one

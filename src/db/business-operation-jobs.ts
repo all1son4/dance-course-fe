@@ -1,6 +1,7 @@
 import { and, eq, inArray, ne, sql } from "drizzle-orm";
 
 import { getDatabase } from "./client";
+import { normalizeEmail } from "./record-values";
 import { emailCampaignLeads, monthlyReportRuns, purchaseSideEffects } from "./schema";
 
 export type MonthlyReportRun = typeof monthlyReportRuns.$inferSelect;
@@ -31,7 +32,6 @@ export type CreateEmailCampaignLeadInDatabaseInput = {
 
 export type EmailCampaignExclusionScope = "campaign" | "global";
 
-const normalizeEmail = (value: string) => value.trim().toLowerCase().slice(0, 254);
 const normalizeOptional = (value: string) => value.trim();
 
 const requireNonEmpty = (value: string, field: string) => {
