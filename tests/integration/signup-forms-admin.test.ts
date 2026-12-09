@@ -449,12 +449,12 @@ test("the answers table reads site payments, hand ticks, marks and hand-added ro
   const hand = await addSignupAnswerByHand(formId, buyer.roundId, {
     country: null,
     email: null,
-    fullName: "Ирина Л.",
+    fullName: "Тест Вручную",
     instagram: null,
     note: "записалась в директе",
     offerId: `off_${run}`,
     paid: false,
-    telegram: "@irina_l",
+    telegram: "@test_by_hand",
   });
   assert.equal(hand.ok, true);
   assert.deepEqual(
@@ -504,9 +504,9 @@ test("the answers table reads site payments, hand ticks, marks and hand-added ro
   assert.deepEqual(byName.get("Person offline")?.markIds, [contactedId]);
   assert.deepEqual(byName.get("Person buyer")?.markIds, []);
   assert.equal(byName.get("Person offline")?.note, "перевод на карту");
-  assert.equal(byName.get("Ирина Л.")?.source, "admin");
-  assert.equal(byName.get("Ирина Л.")?.offerLabel, "Standard");
-  assert.equal(byName.get("Ирина Л.")?.telegram, "@irina_l");
+  assert.equal(byName.get("Тест Вручную")?.source, "admin");
+  assert.equal(byName.get("Тест Вручную")?.offerLabel, "Standard");
+  assert.equal(byName.get("Тест Вручную")?.telegram, "@test_by_hand");
 
   // A mark that goes away takes its ticks with it; the next mark keeps its tone slot.
   assert.deepEqual(await removeSignupMark(formId, contactedId), { ok: true });
