@@ -179,7 +179,11 @@ const NIGHTLY_STEP_NAMES: Record<string, string> = {
   polish_reminder: "напоминание о кассе",
   signup_answers: "удаление старых ответов форм",
   spent_links: "стирание использованных ссылок",
+  stripe_reconciliation: "сверка оплат со Stripe",
 };
+
+/** Not a step that broke: the reconciliation found payments, said in its own sentence. */
+const MISSING_STRIPE_PAYMENTS = "stripe_missing_payments";
 
 /** A run that started this long ago and wrote no end did not finish. */
 const NIGHTLY_RUN_STALL_MS = 15 * 60_000;
@@ -217,13 +221,18 @@ export const nightlySignal = (
   }
 
   if (!latest.ok) {
-    const failed = latest.failedSteps.map((code) => NIGHTLY_STEP_NAMES[code] ?? code);
+    const failed = latest.failedSteps
+      .filter((code) => code !== MISSING_STRIPE_PAYMENTS)
+      .map((code) => NIGHTLY_STEP_NAMES[code] ?? code);
     return {
       id: "nightly",
       label,
       value: "Были сбои",
       detail: [
         `Прогон ${formatAgo(latest.startedAt, now)}.`,
+        latest.failedSteps.includes(MISSING_STRIPE_PAYMENTS)
+          ? "В Stripe есть оплаты, о которых сайт не узнал: покупатели могли остаться без доступа. Номера оплат в журнале ниже. Когда вебхук починят, нажми «Resend» у события оплаты в Stripe."
+          : "",
         failed.length > 0 ? `Не выполнилось: ${failed.join(", ")}.` : "",
         latest.revokeFailures > 0
           ? `Не получилось убрать из чатов людей с закончившимся доступом: ${latest.revokeFailures}.`

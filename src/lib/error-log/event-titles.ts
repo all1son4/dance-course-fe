@@ -8,6 +8,10 @@ const TITLES: Record<string, string> = {
     "Пост в чате потока отправлен, но не закреплён",
   "Daily maintenance: Stripe background recovery failed":
     "Ночная задача: не удалось дообработать оплаты Stripe",
+  "Daily maintenance: Stripe reconciliation failed":
+    "Ночная задача: не удалось сверить оплаты со Stripe",
+  "Daily maintenance: a Stripe payment never reached the site":
+    "Ночная задача: оплата в Stripe не дошла до сайта",
   "Daily maintenance: an invite link could not be erased":
     "Ночная задача: одну из ссылок не удалось стереть (остальные стёрты)",
   "Daily maintenance: business outbox recovery failed":
