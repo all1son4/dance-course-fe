@@ -6,6 +6,7 @@ import { inArray, sql } from "drizzle-orm";
 import { buildMyAccessCards } from "@/lib/my-access/cards";
 
 import { getDatabase, getDatabaseClient } from "./client";
+import { requireScopedDatabaseSelection } from "./env";
 import { loadDatabaseEnvConfig } from "./load-env";
 import { readMyAccessSnapshot } from "./my-access";
 import {
@@ -102,6 +103,7 @@ async function main() {
   ) {
     throw new Error("DATABASE_ENV must be development or production");
   }
+  requireScopedDatabaseSelection("pooled", "The roster backfill");
   const apply = process.argv.includes("--apply");
   const decisionsPath = outsideRepository(argument("decisions"), "decisions");
   const reportPath = outsideRepository(argument("report"), "report");

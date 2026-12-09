@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 
 import { getDatabaseClient } from "./client";
+import { requireScopedDatabaseSelection } from "./env";
 import { loadDatabaseEnvConfig } from "./load-env";
 import { replayStripeInboxEvent } from "./stripe-event-inbox";
 import { replayOutboxJob } from "./transactional-outbox";
@@ -12,6 +13,7 @@ const fail = (message: string): never => {
 };
 
 const main = async () => {
+  requireScopedDatabaseSelection("pooled", "The job replay");
   const queue = process.env.DB_REPLAY_QUEUE?.trim() ?? "";
   const key = process.env.DB_REPLAY_KEY?.trim() ?? "";
   const confirmation = process.env.DB_REPLAY_CONFIRM?.trim() ?? "";
