@@ -62,6 +62,10 @@ const RULES: Rule[] = [
   { test: /^resend: HTTP 5\d\d/u, text: "Сбой на стороне Resend. Повтор пройдёт сам." },
   { test: /^resend: timeout/u, text: "Resend не ответил вовремя. Повтор пройдёт сам." },
   {
+    test: /^resend_idempotent_payload_changed/u,
+    text: "Resend уже отправил письмо с этим ключом, но с другим содержимым: человек получил прежнюю версию. Повтор не отправлялся, чтобы не было двух писем.",
+  },
+  {
     test: /^missing_resend_api_key/u,
     text: "Не задан ключ Resend в настройках сервера.",
   },

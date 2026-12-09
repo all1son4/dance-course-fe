@@ -3,6 +3,7 @@ import { type NightlyRun, readLatestNightlyRuns } from "@/db/nightly-runs";
 import { readOperationalDatabaseStatus } from "@/db/operational-status";
 import {
   getTelegramWebhookInfo,
+  TELEGRAM_WEBHOOK_MAX_CONNECTIONS,
   TELEGRAM_WEBHOOK_UPDATES,
   type TelegramWebhookInfo,
 } from "@/lib/telegram/bot-api";
@@ -128,6 +129,16 @@ export const telegramWebhookSignal = (
       // Telegram's own error text is English and technical: only when and what to do.
       detail: `Последняя ошибка: ${formatAgo(lastErrorAt, now)}. Входы в чаты могут не обрабатываться. Если повторяется, напиши разработчику.`,
       tone: "danger",
+    };
+  }
+  if ((info.max_connections ?? 40) > TELEGRAM_WEBHOOK_MAX_CONNECTIONS) {
+    return {
+      id: "telegram",
+      label: "Telegram-бот",
+      value: "Не по порядку",
+      detail:
+        "Telegram присылает входы и выходы в чатах параллельно: поздний выход может перекрыть новый вход. Напиши разработчику: вебхук нужно переустановить.",
+      tone: "warning",
     };
   }
   return {

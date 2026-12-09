@@ -138,6 +138,16 @@ const upsertCustomer = async (
   const { customer } = command;
   let customerId: string | null = null;
 
+  // Two events of one new buyer (the webhook and the success page, say) must not
+  // each insert a customer: the lookup below and the insert run one at a time per
+  // email (migration 0038 folded the one pair this left in prod).
+  const lockKey = customer.normalizedEmail ?? customer.stripeCustomerId;
+  if (lockKey) {
+    await transaction.execute(
+      sql`select pg_advisory_xact_lock(hashtextextended(${`customer:${lockKey}`}, 0))`,
+    );
+  }
+
   if (customer.stripeCustomerId) {
     const [existing] = await transaction
       .select({ id: customers.id })
