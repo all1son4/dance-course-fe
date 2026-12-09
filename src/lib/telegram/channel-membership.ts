@@ -14,7 +14,11 @@ import {
   upsertTelegramUserBindingRecord,
 } from "./access-persistence";
 import { hashAccessToken } from "./access-records";
-import { kickUnexpectedMember, shouldIgnoreKickFailure } from "./bot-api";
+import {
+  kickUnexpectedMember,
+  revokeTelegramChatInviteLink,
+  shouldIgnoreKickFailure,
+} from "./bot-api";
 import {
   getPaymentAccessExpiresAtIso,
   isIsoExpired,
@@ -374,10 +378,12 @@ const revokeExpiredTelegramMembership = async ({
 const activateTelegramMembership = async ({
   accessContext,
   identity,
+  inviteLink,
   tokenRecord,
 }: {
   accessContext: TelegramJoinAccessContext;
   identity: TelegramMembershipIdentity;
+  inviteLink: string;
   tokenRecord: TelegramAccessTokenRecord;
 }): Promise<SyncTelegramChannelMembershipResult> => {
   const accessExpiresAt = accessContext.hasTimedAccess
@@ -447,6 +453,17 @@ const activateTelegramMembership = async ({
       paymentRecord: accessContext.paymentRecordWithWindow,
     }),
   ]);
+
+  if (claimResult.status === "claimed") {
+    // The member limit is «at once», not «ever»: after the buyer leaves, the same
+    // link would let someone else in. Closed now, like the Online Group's.
+    await revokeTelegramChatInviteLink({
+      chatId: identity.normalizedChatId,
+      inviteLink,
+    }).catch((error: unknown) =>
+      logSafeError("Failed to revoke a used Telegram channel invite", error),
+    );
+  }
 
   return {
     handled: true,
@@ -552,6 +569,7 @@ const syncTelegramMemberJoined = async ({
   return activateTelegramMembership({
     accessContext,
     identity,
+    inviteLink: normalizedInviteLink,
     tokenRecord,
   });
 };
