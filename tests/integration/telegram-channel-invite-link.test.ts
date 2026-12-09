@@ -7,7 +7,12 @@ import postgres from "postgres";
 import { SELLABLE_PRODUCTS } from "@/constants/sellable-products";
 import { getDatabaseClient } from "@/db/client";
 import { findPaymentRecordByIntentIdFromDatabase } from "@/db/payment-records";
+import {
+  type ChannelInviteRecordResult,
+  recordChannelInviteUnlessLive,
+} from "@/db/telegram-access-token-records";
 import { ensureTelegramAccessLinkForPayment } from "@/lib/telegram/access";
+import type { TelegramAccessTokenRecord } from "@/lib/telegram/access-records";
 
 import { createTestTelegramUserIdPair } from "../helpers/telegram-user-id";
 import { getRequiredTestDatabaseUrl } from "../helpers/test-database";
@@ -372,4 +377,112 @@ test("an ended access window answers access_window_expired and records it", asyn
   assert.equal(entitlement?.status, "expired");
   assert.equal(entitlement?.telegramChatId, CHOREO_CHAT);
   assert.ok(entitlement?.revokedAt);
+});
+
+test("after the join, asking again answers already_activated: no link is kept in memory", async (t) => {
+  stubTelegram(t);
+  const payment = await insertPayment({ offerId: CHOREO_OFFER, productId: CHOREO.id });
+
+  const first = await ensureTelegramAccessLinkForPayment(payment.paymentRecord);
+  assert.equal(first.status, "ready");
+
+  // The webhook claims the link, on whichever instance Telegram reached.
+  await client`
+    UPDATE telegram_access_tokens
+    SET status = 'used', used_at = now(), telegram_user_id = ${OWNER}, token_value = NULL
+    WHERE purchase_id = ${payment.purchaseId}
+  `;
+
+  const again = await ensureTelegramAccessLinkForPayment(payment.paymentRecord);
+
+  assert.equal(again.status, "not_available");
+  assert.equal(again.status === "not_available" && again.reason, "already_activated");
+});
+
+test("two instances asking at once keep one live link: the later closes its own", async (t) => {
+  const payment = await insertPayment({ offerId: CHOREO_OFFER, productId: CHOREO.id });
+  const calls: TelegramCall[] = [];
+  let competitor: { link: string; tokenId: string } | null = null;
+  t.mock.method(globalThis, "fetch", async (url: string | URL, init?: RequestInit) => {
+    const method = String(url).split("/").pop() ?? "";
+    const body = JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown>;
+    calls.push({ body, method });
+    if (method === "createChatInviteLink") {
+      // While Telegram answers us, another instance records its own link.
+      competitor = await insertToken({
+        chatId: CHOREO_CHAT,
+        expiresAt: new Date(Date.now() + DAY_MS),
+        purchaseId: payment.purchaseId,
+        status: "issued",
+      });
+      return Response.json({ ok: true, result: { invite_link: "https://t.me/+ours" } });
+    }
+    return Response.json({ ok: true, result: true });
+  });
+
+  const result = await ensureTelegramAccessLinkForPayment(payment.paymentRecord);
+
+  assert.ok(competitor);
+  const winner = competitor as { link: string; tokenId: string };
+  assert.equal(result.status, "ready");
+  assert.equal(result.accessUrl, winner.link);
+  assert.equal(result.tokenId, winner.tokenId);
+  assert.deepEqual(
+    calls.map((call) => [call.method, call.body.invite_link ?? null]),
+    [
+      ["createChatInviteLink", null],
+      ["revokeChatInviteLink", "https://t.me/+ours"],
+    ],
+  );
+  const tokens = await readTokens(payment.purchaseId);
+  assert.deepEqual(
+    tokens.map((token) => [token.tokenId, token.status]),
+    [[winner.tokenId, "issued"]],
+  );
+});
+
+test("the database lets one of two simultaneous writers record a live link", async () => {
+  const payment = await insertPayment({ offerId: CHOREO_OFFER, productId: CHOREO.id });
+  const candidate = (name: string): TelegramAccessTokenRecord => ({
+    access_expires_at: "",
+    chat_id: CHOREO_CHAT,
+    created_at: new Date().toISOString(),
+    customer_email: payment.paymentRecord.customer_email,
+    expires_at: new Date(Date.now() + DAY_MS).toISOString(),
+    last_error: "",
+    link_kind: "channel_invite",
+    offer_id: CHOREO_OFFER,
+    payment_intent_id: payment.paymentIntentId,
+    product_id: CHOREO.id,
+    status: "issued",
+    telegram_user_id: "",
+    telegram_username: "",
+    token_hash: createHash("sha256").update(name).digest("hex"),
+    token_id: `tgi_race_${name}_${RUN}`,
+    token_value: `https://t.me/+${name}`,
+    used_at: "",
+  });
+
+  // Both writers arrive while the purchase's lock is held, as on two instances.
+  let writers: Promise<ChannelInviteRecordResult[]> | undefined;
+  await client.begin(async (transaction) => {
+    await transaction`select pg_advisory_xact_lock(hashtextextended(${`telegram-channel-invite:${payment.purchaseId}`}, 0))`;
+    writers = Promise.all([
+      recordChannelInviteUnlessLive(candidate("first")),
+      recordChannelInviteUnlessLive(candidate("second")),
+    ]);
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    // Nobody writes while the lock is held: the check and the insert wait for it.
+    assert.equal((await readTokens(payment.purchaseId)).length, 0);
+  });
+  const results = await writers!;
+
+  assert.deepEqual(results.map((result) => result.status).sort(), [
+    "already_live",
+    "recorded",
+  ]);
+  const tokens = await readTokens(payment.purchaseId);
+  assert.equal(tokens.length, 1);
+  const lost = results.find((result) => result.status === "already_live");
+  assert.equal(lost?.status === "already_live" && lost.tokenValue, tokens[0]!.tokenValue);
 });
