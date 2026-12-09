@@ -592,7 +592,6 @@ const ensureTargetAccess = async ({
       await upsertBinding({
         accessExpiresAt,
         chatId,
-        inviteLink: "",
         purchase,
         telegramUserId: accessTelegramUserId,
         telegramUsername: accessTelegramUsername,

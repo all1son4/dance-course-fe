@@ -36,6 +36,7 @@ import {
   ResultState,
   ResultText,
   SignupForm,
+  TrapField,
 } from "./CourseSignupDialog.styles";
 import type {
   CourseSignupDialogProps,
@@ -76,6 +77,7 @@ export default function CourseSignupDialog({
   const t = useTranslations("FirstTouchPage.signupDialog");
   const formId = useId();
   const formRef = useRef<HTMLFormElement | null>(null);
+  const trapRef = useRef<HTMLInputElement>(null);
   const [isOpen, setIsOpen] = useState(false);
   const [values, setValues] = useState<CourseSignupFormValues>(INITIAL_SIGNUP_VALUES);
   const [submitState, setSubmitState] = useState<SubmitState>("idle");
@@ -301,12 +303,13 @@ export default function CourseSignupDialog({
         headers: {
           "Content-Type": JSON_CONTENT_TYPE,
         },
-        body: JSON.stringify(
-          buildCourseSignupRequestBody({
+        body: JSON.stringify({
+          ...buildCourseSignupRequestBody({
             locale,
             values: settledValues,
           }),
-        ),
+          website: trapRef.current?.value ?? "",
+        }),
       });
 
       if (!response.ok) {
@@ -321,19 +324,6 @@ export default function CourseSignupDialog({
           method: "POST",
           status: response.status,
         });
-
-        if (data.errorCode === "duplicate_email") {
-          void trackAnalyticsEvent("signup_failed", {
-            course_id: SIGNUP_COURSE_ID,
-            reason: "duplicate_email",
-          });
-          setErrors((currentErrors) => ({
-            ...currentErrors,
-            email: t("fields.email.duplicateError"),
-          }));
-          setSubmitState("idle");
-          return;
-        }
 
         const failureReason = getSubmitFailureReason(data.errorCode, response.status);
         void trackAnalyticsEvent("signup_failed", {
@@ -506,6 +496,19 @@ export default function CourseSignupDialog({
           onChange={handleConsentChange}
           placeholder={t("fields.consent.label")}
         />
+        {/* A name and label no autofill or password manager fills on its own. */}
+        <TrapField aria-hidden="true">
+          <label htmlFor={`${formId}-extra-field`}>Leave this empty</label>
+          <input
+            id={`${formId}-extra-field`}
+            ref={trapRef}
+            name="signup-extra-field"
+            tabIndex={-1}
+            autoComplete="off"
+            data-1p-ignore
+            data-lpignore="true"
+          />
+        </TrapField>
       </SignupForm>
     );
   };
