@@ -36,6 +36,7 @@ const fakeSteps = (overrides: Partial<DailyMaintenanceSteps> = {}) => {
     enqueueDuePolishTerminalReminder: done("polish_reminder", null),
     enqueueStartedHubPeriodInvites: done("hub_start_invites", null as never),
     eraseSpentTelegramAccessTokenValues: done("spent_links", null as never),
+    findStripePaymentsMissingFromSite: done("stripe_reconciliation", [] as string[]),
     finishNightlyRun: async (...args) => {
       finished.push(args);
     },
@@ -84,6 +85,33 @@ test("a failing step does not stop the others and is recorded by its code", asyn
   assert.ok(ran.includes("og_revocation"));
   assert.ok(ran.includes("cohort_reminders") && ran.includes("payment_jobs"));
   assert.deepEqual(finished[0]?.[1].failedSteps, ["access_revocation", "hub_reminders"]);
+});
+
+test("a Stripe payment the site never heard of makes the night fail", async () => {
+  const { finished, ran, steps } = fakeSteps({
+    findStripePaymentsMissingFromSite: async () => ["pi_missing_1", "pi_missing_2"],
+  });
+
+  const { body, status } = await runDailyMaintenance(NOW, steps);
+
+  assert.equal(status, 500);
+  assert.equal(body.missingStripePayments, 2);
+  assert.ok(ran.includes("old_runs"));
+  assert.deepEqual(finished[0]?.[1].failedSteps, ["stripe_missing_payments"]);
+});
+
+test("a reconciliation that cannot reach Stripe is a failed step, not a finding", async () => {
+  const { finished, steps } = fakeSteps({
+    findStripePaymentsMissingFromSite: async () => {
+      throw new Error("stripe down");
+    },
+  });
+
+  const { body } = await runDailyMaintenance(NOW, steps);
+
+  assert.equal(body.stripeReconciliationError, "stripe_reconciliation_failed");
+  assert.equal(body.missingStripePayments, null);
+  assert.deepEqual(finished[0]?.[1].failedSteps, ["stripe_reconciliation"]);
 });
 
 test("members that could not be removed make the night fail", async () => {

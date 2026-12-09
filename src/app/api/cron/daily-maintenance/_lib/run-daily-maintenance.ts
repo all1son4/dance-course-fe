@@ -21,6 +21,7 @@ import {
 } from "@/lib/monthly-sales-report";
 import { enqueueDueCohortGraceReminders } from "@/lib/online-group/cohort-admin";
 import { logSafeError } from "@/lib/safe-error-log";
+import { findStripePaymentsMissingFromSite } from "@/lib/stripe-reconciliation";
 import { revokeExpiredTelegramChannelAccess } from "@/lib/telegram/channel-access-expiry";
 import { revokeExpiredOnlineGroupHubAccess } from "@/lib/telegram/online-group-hub-expiry";
 
@@ -37,6 +38,7 @@ export const dailyMaintenanceSteps = {
   enqueueDuePolishTerminalReminder,
   enqueueStartedHubPeriodInvites,
   eraseSpentTelegramAccessTokenValues,
+  findStripePaymentsMissingFromSite,
   finishNightlyRun,
   generateAndDeliverMonthlySalesReport,
   revokeExpiredOnlineGroupHubAccess,
@@ -226,6 +228,27 @@ export async function runDailyMaintenance(
     failedSteps.push("payment_jobs");
   }
 
+  // В5: a succeeded payment the site never heard of (webhook or its secret broken)
+  // turns the night red, one journal line per payment; nothing is bought for it here.
+  let stripeReconciliationError: string | null = null;
+  let missingStripePayments: number | null = null;
+  try {
+    const missing = await steps.findStripePaymentsMissingFromSite(now);
+    missingStripePayments = missing.length;
+    for (const paymentIntentId of missing) {
+      logSafeError(
+        "Daily maintenance: a Stripe payment never reached the site",
+        new Error("stripe_payment_missing_from_site"),
+        { reference: paymentIntentId },
+      );
+    }
+    if (missing.length > 0) failedSteps.push("stripe_missing_payments");
+  } catch (error) {
+    logSafeError("Daily maintenance: Stripe reconciliation failed", error);
+    stripeReconciliationError = "stripe_reconciliation_failed";
+    failedSteps.push("stripe_reconciliation");
+  }
+
   // After payment recovery, so a sale whose event was still retrying is in the report.
   const scheduledMonthlySalesReportPeriod = getScheduledMonthlySalesReportPeriod(now);
 
@@ -295,6 +318,8 @@ export async function runDailyMaintenance(
       monthlySalesReportResult,
       paymentJobsError,
       paymentJobsResult,
+      missingStripePayments,
+      stripeReconciliationError,
       spentInviteLinksError,
       spentInviteLinksResult,
       oldEventsError,
