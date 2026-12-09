@@ -1,6 +1,3 @@
-import { listAdminInviteLinkHistoryRecordsFromDatabase } from "./admin-invite-link-history";
-import { listEmailCampaignLeadRecordsFromDatabase } from "./email-campaign-lead-records";
-import { findMonthlySalesReportRunByKeyFromDatabase } from "./monthly-report-run-records";
 import {
   findLatestPaymentRecordByCheckoutSessionIdFromDatabase,
   findPaymentRecordByIntentIdFromDatabase,
@@ -28,13 +25,6 @@ import {
 // the DB phase. Runtime provider access stays outside this boundary. Payment and
 // Telegram reads return the flat record shapes their callers were written against.
 export const domainRepositories = Object.freeze({
-  adminInviteLinkHistory: Object.freeze({
-    list: listAdminInviteLinkHistoryRecordsFromDatabase,
-  }),
-  businessOperationReads: Object.freeze({
-    findMonthlyReportRun: findMonthlySalesReportRunByKeyFromDatabase,
-    listCampaignLeads: listEmailCampaignLeadRecordsFromDatabase,
-  }),
   paymentReads: Object.freeze({
     findByCheckoutSessionId: findLatestPaymentRecordByCheckoutSessionIdFromDatabase,
     findByPaymentIntentId: findPaymentRecordByIntentIdFromDatabase,

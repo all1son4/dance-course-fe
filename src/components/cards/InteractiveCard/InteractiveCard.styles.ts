@@ -45,7 +45,7 @@ export const CardContainer = styled.div<{
   }
 `;
 
-export const TitleBlock = styled.div<{ $hasOccasion?: boolean; $hasPhoto?: boolean }>`
+export const TitleBlock = styled.div<{ $hasPhoto?: boolean }>`
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -55,16 +55,13 @@ export const TitleBlock = styled.div<{ $hasOccasion?: boolean; $hasPhoto?: boole
   box-sizing: border-box;
   width: 100%;
   padding: 40px;
-  padding-right: ${({ $hasOccasion }) => ($hasOccasion ? "100px" : undefined)};
 
   @media (max-width: 880px) {
     padding: 30px 20px;
-    padding-right: ${({ $hasOccasion }) => ($hasOccasion ? "100px" : undefined)};
   }
 
   @media (max-width: 550px) {
     padding: 20px;
-    padding-right: ${({ $hasOccasion }) => ($hasOccasion ? "76px" : undefined)};
   }
 
   ${({ $hasPhoto }) =>

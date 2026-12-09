@@ -41,8 +41,6 @@ const indexableRoutes: SitemapRoute[] = [
     video: { pageKey: "firstTouch", src: "/videos/introduction_first_touch_en.mp4" },
   },
   { path: "/online/choreo", lastModified: "2026-11-21", hero: HERO_MEDIA.choreo },
-  // Retired with BIRTHDAY_CAMPAIGN_ENABLED; the page answers 404 meanwhile.
-  // "/online/birthday-drop",
   { path: "/offline", lastModified: "2026-11-21", hero: HERO_MEDIA.offline },
   { path: "/privacy-policy", lastModified: "2026-11-21" },
   { path: "/cookie-policy", lastModified: "2026-11-21" },

@@ -4,8 +4,8 @@ import test, { after, type TestContext } from "node:test";
 
 import postgres from "postgres";
 
+import { listAdminInviteLinkHistoryRecordsFromDatabase } from "@/db/admin-invite-link-history";
 import { getDatabaseClient } from "@/db/client";
-import { listAdminInviteLinkHistoryRecords } from "@/lib/admin-invite-link-history-read-runtime";
 import { createAdminOfferGrant } from "@/lib/admin-offer-grants";
 
 import { getRequiredTestDatabaseUrl } from "../helpers/test-database";
@@ -231,7 +231,7 @@ test("[BEH-ADMIN-01] creates and reads one atomic admin grant without export eve
         AND effect.kind = 'successful_customer_export'
       WHERE purchase.payment_intent_id = ${paymentIntentId}
     `;
-    const history = await listAdminInviteLinkHistoryRecords({
+    const history = await listAdminInviteLinkHistoryRecordsFromDatabase({
       accessWorkflow: "admin-offer-link",
     });
     const historyRecord = history.find((record) => record.accessUrl === accessUrl);

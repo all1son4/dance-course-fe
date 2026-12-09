@@ -129,7 +129,6 @@
         "highlight": "by Anna Strok"
       },
       "3": "Choreography tutorials",
-      "4": "The Birthday Drop",
       "hub": {
         "prefix": "Lesson library",
         "highlight": "Inspiration HUB"
@@ -318,10 +317,6 @@
             "highlight": "Beginner group",
             "text": "learn from scratch"
           },
-          "2": {
-            "highlight": "Advanced group",
-            "text": "for intermediate level"
-          },
           "3": {
             "highlight": "Impro Room",
             "text": "improvisation practice"
@@ -368,8 +363,7 @@
         },
         "startLabel": "Start",
         "startValue": "Anytime",
-        "salesLabel": "Availability",
-        "salesValue": "Sales are open"
+        "salesLabel": "Availability"
       },
       "birthdayDrop": {
         "title": "The Birthday Drop",
@@ -427,21 +421,8 @@
         "price": "250 PLN",
         "priceSuffix": "/ for 4 lessons"
       },
-      "advanced": {
-        "title": "Advanced group",
-        "description": "For dancers who want more detail, more dynamics and a deeper understanding of the style, and who want to improve their musicality while working on technique, performance and learning more advanced choreographies.",
-        "schedule": {
-          "1": "Monday 19:00–20:30",
-          "2": "Wednesday 19:00–20:30"
-        },
-        "price": "500 PLN",
-        "priceSuffix": "/ month"
-      },
       "impro": {
         "title": "Impro Room",
-        "occasions": {
-          "halloween": "Halloween edition"
-        },
         "description": "These meetings are for anyone who wants to learn to improvise, practise more and stop being afraid of improvisation.",
         "note": "Important: Impro Room is not a class where I teach you how to improvise correctly. I come up with exercises, create space for practice and learn together with you.",
         "details": "We get together in the studio and work with different exercises and concepts, try new approaches, jam and simply improvise a lot.",
@@ -491,7 +472,6 @@
       "retryButton": "Try again",
       "submitButton": "Send request",
       "successMessage": "Your request has been saved. We'll email you the payment link closer to the start date.",
-      "errorMessage": "Could not save the request. Try again or contact us directly.",
       "failure": {
         "title": "Something went wrong",
         "reasons": {
@@ -753,8 +733,6 @@
       },
       "startLabel": "Start",
       "startValue": "Anytime",
-      "salesLabel": "Availability",
-      "salesValue": "Sales are open",
       "button": "Choose choreography"
     },
     "about": {
@@ -786,10 +764,6 @@
         "text": "<p>You can pay by <strong>Visa / Mastercard</strong>, via <strong>BLIK</strong>, or with <strong>Google/Apple Pay</strong> from any country, including Belarus.</p><p>Available currencies: <strong>PLN</strong> and <strong>EUR</strong>. If your card is in another currency, your bank will automatically convert the amount.</p>"
       }
     },
-    "pricing": {
-      "withoutMentor": "Without mentor 65 PLN / 15 €",
-      "withMentor": "With mentor 100 PLN / 25 €"
-    },
     "catalogue": {
       "title": "What are we dancing?"
     }
@@ -797,7 +771,6 @@
   "PaymentPage": {
     "title": "Checkout",
     "description": "Review your order and complete your purchase.",
-    "personalDataTitle": "Customer details",
     "salesClosed": {
       "title": "Currently unavailable",
       "description": "Find current courses and tutorials in the catalogue.",
@@ -920,7 +893,6 @@
     "successVerification": {
       "preparing": "Almost there: confirming your payment and preparing your access. This can take a few more seconds…"
     },
-    "paymentLockedHint": "Fill in the details and accept the agreements, and the payment form will open here.",
     "offerUnavailable": {
       "title": "This plan is unavailable.",
       "selectButton": "Choose a plan"
@@ -1469,8 +1441,6 @@
     },
     "next": {
       "eyebrow": "Next",
-      "title": "New cycle starts {date}",
-      "titleStarted": "A new cycle has been running since {date}",
       "renewal": "For members of the previous cycle: a renewal at a special price, with no break between cycles.",
       "join": "Online Group: {weeks, plural, one {# week} other {# weeks}} in Telegram.",
       "renewButton": "Renew",
@@ -1693,8 +1663,6 @@
       "gift": "+8 weeks as a gift"
     },
     "cards": {
-      "choreoLabel": "Black Friday −33%",
-      "hubLabel": "Black Friday ×2",
       "hubPlate": "<n>16</n> weeks for the price of 8",
       "hubFactLabel": "Black Friday access"
     },
@@ -1710,9 +1678,6 @@
       "hubSummary": "Inspiration Hub for 16 weeks at the price of 8 — a Black Friday offer.",
       "savings": "Black Friday: you save {amount}",
       "hubGift": "Black Friday: +8 weeks as a gift"
-    },
-    "myAccess": {
-      "chip": "Black Friday"
     }
   },
   "SignupFormPage": {

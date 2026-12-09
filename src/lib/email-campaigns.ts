@@ -16,11 +16,11 @@ import {
   excludeEmailCampaignLeadInDatabase,
   getCampaignEmailDeliveryDeduplicationKey,
 } from "@/db/business-operation-jobs";
+import { listEmailCampaignLeadRecordsFromDatabase } from "@/db/email-campaign-lead-records";
 import {
   enqueueCampaignEmailDelivery,
   processBusinessOperationOutboxJob,
 } from "@/lib/business-operation-outbox";
-import { listEmailCampaignLeadReadRecords } from "@/lib/business-operation-read-runtime";
 import { escapeEmailHtml } from "@/lib/email/my-access";
 import type { EmailCampaignLeadRecord } from "@/lib/email-campaign-record";
 import { EMAIL_PATTERN } from "@/lib/email-suggestion";
@@ -421,7 +421,7 @@ export const createEmailCampaignLead = async (
 export const getEmailCampaignAdminSnapshot = async (
   campaignKey: string,
 ): Promise<EmailCampaignAdminSnapshot> => {
-  const rows = await listEmailCampaignLeadReadRecords();
+  const rows = await listEmailCampaignLeadRecordsFromDatabase();
 
   return buildEmailCampaignAdminSnapshot({ campaignKey, rows });
 };
@@ -461,7 +461,7 @@ export const excludeEmailCampaignLead = async ({
 
 const deliverFirstTouchSalesStartCampaignInternal =
   async (): Promise<EmailCampaignDeliveryResult> => {
-    const rows = await listEmailCampaignLeadReadRecords();
+    const rows = await listEmailCampaignLeadRecordsFromDatabase();
     const globallyBlockedEmails = getGloballyBlockedEmails(rows);
     const deliverableRows = rows.filter(
       (row) =>

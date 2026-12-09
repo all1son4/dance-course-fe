@@ -49,9 +49,6 @@ export default function OnlinePromoCard({ bgColor, icon }: OnlinePromoCardProps)
           <li>
             <>{t("items.3")}</>
           </li>
-          {/* <li>
-            <HighlightText>{t("items.4")}</HighlightText>
-          </li> */}
         </CourseList>
       }
       buttonText={commonT("details")}

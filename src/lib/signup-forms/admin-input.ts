@@ -18,8 +18,6 @@ import {
   validateSignupTelegram,
 } from "./submission";
 
-export { slugFromTitle } from "./slug";
-
 /*
  * What the admin may send about a form, checked before anything reaches the
  * database: the same rules the table constraints hold, said as error codes the
