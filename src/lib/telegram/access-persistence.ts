@@ -149,6 +149,5 @@ export {
   findTelegramAccessTokenRecordByTokenHash,
   findTelegramUserBindingByPaymentIntentId,
   findTelegramUserBindingsByCustomerEmail,
-  findTelegramUserBindingsByTelegramUserId,
   findTelegramUserBindingsByTelegramUserIdAndChatId,
 } from "./access-read-runtime";

@@ -87,17 +87,6 @@ export const findTelegramUserBindingByPaymentIntentIdFromDatabase = async (
   return record ?? null;
 };
 
-export const findTelegramUserBindingsByTelegramUserIdFromDatabase = async (
-  telegramUserId: string,
-) => {
-  const rows = await getDatabase()
-    .select()
-    .from(telegramUserBindings)
-    .where(eq(telegramUserBindings.telegramUserId, telegramUserId.trim()));
-
-  return hydrateTelegramUserBindingRecords(rows);
-};
-
 export const findTelegramUserBindingsByCustomerEmailFromDatabase = async (
   customerEmail: string,
 ) => {

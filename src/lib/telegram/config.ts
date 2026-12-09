@@ -1,22 +1,7 @@
 import { logSafeError } from "@/lib/safe-error-log";
-import {
-  formatPurchaseLine,
-  getBuyerPurchaseLine,
-  getLocalizedOfferMetadataByOfferId,
-  resolveSellableProductsLocale,
-  shouldShowOfferToBuyerByOfferId,
-} from "@/lib/sellable-products-localization";
-
-import { getOfferMetadataById } from "./offer-access";
 
 export type TelegramLessonLanguage = "ru" | "en";
 
-export type TelegramLessonSource = {
-  lessonTitle: string;
-  offerId: string;
-  sourceChatId: string;
-  sourceMessageId: number;
-};
 export type TelegramChannelTarget = {
   materialsUrl?: string;
   chatId: string;
@@ -24,13 +9,6 @@ export type TelegramChannelTarget = {
   offerId: string;
 };
 
-type ParsedTelegramLessonSource = {
-  lessonTitle?: string;
-  lessonLanguage: TelegramLessonLanguage | null;
-  offerId: string;
-  sourceChatId: string;
-  sourceMessageId: number;
-};
 type ParsedTelegramChannelTarget = {
   materialsUrl?: string;
   chatId: string;
@@ -40,7 +18,6 @@ type ParsedTelegramChannelTarget = {
 
 const getEnvValue = (name: string) => process.env[name]?.trim() ?? "";
 
-let lessonSourcesCache: Map<string, ParsedTelegramLessonSource> | null = null;
 let channelTargetsCache: Map<string, ParsedTelegramChannelTarget> | null = null;
 const getOfferLanguageKey = (
   offerId: string,
@@ -61,33 +38,6 @@ const resolveTelegramLessonLanguage = (
   }
 
   return null;
-};
-
-const getLessonTitleFallback = (offerId: string, locale: string | null | undefined) => {
-  const resolvedLocale = resolveSellableProductsLocale(locale);
-  const offerMetadata =
-    getLocalizedOfferMetadataByOfferId(offerId, resolvedLocale) ??
-    getOfferMetadataById(offerId);
-
-  if (!offerMetadata) {
-    if (resolvedLocale === "en") {
-      return "Dance lesson";
-    }
-
-    if (resolvedLocale === "pl") {
-      return "Lekcja tańca";
-    }
-
-    return "Урок танца";
-  }
-
-  return (
-    getBuyerPurchaseLine({
-      locale: resolvedLocale,
-      offerId,
-      showOfferLabel: shouldShowOfferToBuyerByOfferId(offerId),
-    }) ?? formatPurchaseLine(offerMetadata.productTitle, offerMetadata.offerLabel)
-  );
 };
 
 /**
@@ -150,61 +100,6 @@ const parseOfferLanguageMap = <
   }
 };
 
-const parseLessonSource = (
-  value: unknown,
-  fallbackOfferId: string,
-  fallbackLessonLanguage: TelegramLessonLanguage | null,
-) => {
-  if (!value || typeof value !== "object") {
-    return null;
-  }
-
-  const candidate = value as {
-    lessonTitle?: unknown;
-    lessonLanguage?: unknown;
-    offerId?: unknown;
-    sourceChatId?: unknown;
-    sourceMessageId?: unknown;
-  };
-  const offerId =
-    typeof candidate.offerId === "string" && candidate.offerId.trim()
-      ? candidate.offerId.trim()
-      : fallbackOfferId;
-  const sourceChatId =
-    typeof candidate.sourceChatId === "string" ? candidate.sourceChatId.trim() : "";
-  const sourceMessageId = Number.parseInt(String(candidate.sourceMessageId ?? ""), 10);
-  const lessonTitle =
-    typeof candidate.lessonTitle === "string" && candidate.lessonTitle.trim()
-      ? candidate.lessonTitle.trim()
-      : undefined;
-  const lessonLanguage =
-    resolveTelegramLessonLanguage(
-      typeof candidate.lessonLanguage === "string" ? candidate.lessonLanguage : null,
-    ) ?? fallbackLessonLanguage;
-
-  if (
-    !offerId ||
-    !sourceChatId ||
-    !Number.isFinite(sourceMessageId) ||
-    sourceMessageId <= 0
-  ) {
-    return null;
-  }
-
-  return {
-    lessonTitle,
-    lessonLanguage,
-    offerId,
-    sourceChatId,
-    sourceMessageId,
-  } satisfies ParsedTelegramLessonSource;
-};
-
-const parseLessonSources = () =>
-  (lessonSourcesCache ??= parseOfferLanguageMap(
-    "TELEGRAM_LESSON_SOURCES_JSON",
-    parseLessonSource,
-  ));
 const parseChannelTarget = (
   value: unknown,
   fallbackOfferId: string,
@@ -284,41 +179,6 @@ export const isTelegramAlertsConfigured = () =>
   Boolean(getTelegramAlertsBotToken() && getTelegramAlertsChatId());
 
 export const isTelegramBotConfigured = () => Boolean(getTelegramBotToken());
-
-export const getTelegramLessonSourceByOfferId = ({
-  lessonLanguage,
-  locale,
-  offerId,
-}: {
-  lessonLanguage?: string | null;
-  locale?: string | null;
-  offerId: string;
-}) => {
-  const resolvedLessonLanguage = resolveTelegramLessonLanguage(lessonLanguage);
-  const parsedLessonSources = parseLessonSources();
-  const lessonSourceByLanguage = resolvedLessonLanguage
-    ? parsedLessonSources.get(getOfferLanguageKey(offerId, resolvedLessonLanguage))
-    : null;
-  const lessonSourceByDefault = parsedLessonSources.get(
-    getOfferLanguageKey(offerId, null),
-  );
-  const lessonSource =
-    lessonSourceByLanguage ??
-    (resolvedLessonLanguage === "en" ? null : lessonSourceByDefault);
-
-  if (!lessonSource) {
-    return null;
-  }
-
-  return {
-    lessonTitle:
-      lessonSource.lessonTitle ||
-      getLessonTitleFallback(offerId, lessonSource.lessonLanguage ?? locale),
-    offerId: lessonSource.offerId,
-    sourceChatId: lessonSource.sourceChatId,
-    sourceMessageId: lessonSource.sourceMessageId,
-  } satisfies TelegramLessonSource;
-};
 
 export const getTelegramChannelTargetByOfferId = ({
   lessonLanguage,

@@ -18,7 +18,6 @@ import {
   findTelegramUserBindingByPaymentIntentIdFromDatabase,
   findTelegramUserBindingsByCustomerEmailFromDatabase,
   findTelegramUserBindingsByTelegramUserIdAndChatIdFromDatabase,
-  findTelegramUserBindingsByTelegramUserIdFromDatabase,
 } from "./telegram-user-binding-records";
 
 // This is the database-facing composition root for the domains introduced during
@@ -40,7 +39,6 @@ export const domainRepositories = Object.freeze({
     findActiveBindings: findActiveTelegramUserBindingsFromDatabase,
     findBindingByPaymentIntentId: findTelegramUserBindingByPaymentIntentIdFromDatabase,
     findBindingsByCustomerEmail: findTelegramUserBindingsByCustomerEmailFromDatabase,
-    findBindingsByTelegramUserId: findTelegramUserBindingsByTelegramUserIdFromDatabase,
     findBindingsByTelegramUserIdAndChatId:
       findTelegramUserBindingsByTelegramUserIdAndChatIdFromDatabase,
     findLatestTokenByPaymentIntentId:
