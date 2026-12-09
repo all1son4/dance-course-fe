@@ -8,6 +8,8 @@ import {
 } from "@/lib/telegram/bot-api";
 import { HOUR_MS } from "@/lib/time";
 
+import { ADMIN_PASSWORD_MIN_LENGTH, isAdminPasswordShort } from "./session";
+
 /**
  * The live signals of the shop, read-only: are payments arriving, is anything
  * stuck between Stripe and the buyer, is the Telegram bot receiving updates.
@@ -370,6 +372,16 @@ export async function getSystemPulse(
           tone: "warning",
         },
   ];
+
+  if (isAdminPasswordShort()) {
+    signals.push({
+      id: "admin-password",
+      label: "Пароль админки",
+      value: "Короткий",
+      detail: `Меньше ${ADMIN_PASSWORD_MIN_LENGTH} символов. Поменяй ADMIN_PASSWORD в Vercel на более длинный: по украденной cookie короткий пароль можно подобрать.`,
+      tone: "warning",
+    });
+  }
 
   return { generatedAt: now.toISOString(), signals };
 }
