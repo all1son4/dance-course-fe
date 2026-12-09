@@ -6,7 +6,7 @@ import postgres from "postgres";
 
 import { recordMonthlyReportRunInDatabase } from "@/db/business-operation-jobs";
 import { getDatabaseClient } from "@/db/client";
-import { findMonthlyReportRunRecord } from "@/lib/business-operation-read-runtime";
+import { findMonthlySalesReportRunByKeyFromDatabase } from "@/db/monthly-report-run-records";
 import { generateMonthlySalesReportCsvForMonth } from "@/lib/monthly-sales-report";
 import type { MonthlySalesReportRunRecord } from "@/lib/monthly-sales-report-record";
 
@@ -26,8 +26,8 @@ test("monthly report projection preserves all ten fields, zero rows and delivery
   const reportKey = `monthly-report-contract:${randomUUID()}`;
   const csvSha256 = createHash("sha256").update("fixture CSV").digest("hex");
   try {
-    assert.equal(await findMonthlyReportRunRecord(reportKey), null);
-    assert.equal(await findMonthlyReportRunRecord("  "), null);
+    assert.equal(await findMonthlySalesReportRunByKeyFromDatabase(reportKey), null);
+    assert.equal(await findMonthlySalesReportRunByKeyFromDatabase("  "), null);
 
     for (const status of ["skipped", "failed", "sent"] as const) {
       const expected: MonthlySalesReportRunRecord = {
@@ -56,7 +56,10 @@ test("monthly report projection preserves all ten fields, zero rows and delivery
         rowCount: Number(expected.row_count),
         csvSha256: expected.csv_sha256,
       });
-      assert.deepEqual(await findMonthlyReportRunRecord(` ${reportKey} `), expected);
+      assert.deepEqual(
+        await findMonthlySalesReportRunByKeyFromDatabase(` ${reportKey} `),
+        expected,
+      );
     }
   } finally {
     await client`DELETE FROM monthly_report_runs WHERE report_key = ${reportKey}`;

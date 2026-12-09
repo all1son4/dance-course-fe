@@ -11,16 +11,14 @@ import {
 } from "@/db/business-operation-jobs";
 import { getDatabaseClient } from "@/db/client";
 import { findEmailCampaignLeadByCampaignAndEmailFromDatabase } from "@/db/email-campaign-lead-records";
+import { listEmailCampaignLeadRecordsFromDatabase } from "@/db/email-campaign-lead-records";
 import { allocateInvoiceForPaymentIntent } from "@/db/invoice-repository";
+import { findMonthlySalesReportRunByKeyFromDatabase } from "@/db/monthly-report-run-records";
 import {
   findPaymentRecordByIntentIdFromDatabase,
   listPaymentRecordsFromDatabase,
 } from "@/db/payment-records";
 import { claimOutboxJobByDeduplicationKey } from "@/db/transactional-outbox";
-import {
-  findMonthlyReportRunRecord,
-  listEmailCampaignLeadReadRecords,
-} from "@/lib/business-operation-read-runtime";
 
 import { installJsonFetchFixture } from "../fixtures/providers";
 import { getRequiredTestDatabaseUrl } from "../helpers/test-database";
@@ -212,7 +210,7 @@ test("campaign jobs retry with one Resend idempotency key and persist final stat
       campaignKey,
       email,
     });
-    const readLeads = await listEmailCampaignLeadReadRecords();
+    const readLeads = await listEmailCampaignLeadRecordsFromDatabase();
 
     assert.equal(second.status, "sent");
     assert.equal(calls.length, 2);
@@ -352,7 +350,7 @@ test("monthly report jobs persist delivery and never resend a completed job", as
       FROM monthly_report_runs
       WHERE report_key = ${reportKey}
     `;
-    const readRun = await findMonthlyReportRunRecord(reportKey);
+    const readRun = await findMonthlySalesReportRunByKeyFromDatabase(reportKey);
 
     assert.equal(first.status, "sent");
     assert.equal(second.status, "empty");

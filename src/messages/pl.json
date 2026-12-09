@@ -129,7 +129,6 @@
         "highlight": "by Anna Strok"
       },
       "3": "Tutoriale choreografii",
-      "4": "The Birthday Drop",
       "hub": {
         "prefix": "Biblioteka lekcji",
         "highlight": "Inspiration HUB"
@@ -318,10 +317,6 @@
             "highlight": "Grupa dla początkujących",
             "text": "nauka od zera"
           },
-          "2": {
-            "highlight": "Grupa kontynuująca",
-            "text": "dla poziomu średniego"
-          },
           "3": {
             "highlight": "Impro Room",
             "text": "praktyka improwizacji"
@@ -368,8 +363,7 @@
         },
         "startLabel": "Start",
         "startValue": "W dowolnym momencie",
-        "salesLabel": "Dostępność",
-        "salesValue": "Sprzedaż otwarta"
+        "salesLabel": "Dostępność"
       },
       "birthdayDrop": {
         "title": "The Birthday Drop",
@@ -427,21 +421,8 @@
         "price": "250 PLN",
         "priceSuffix": "/ za 4 zajęcia"
       },
-      "advanced": {
-        "title": "Grupa kontynuująca",
-        "description": "Dla osób, które dążą do detalu, dynamiki i głębszego rozumienia stylu, chcą rozwijać muzykalność oraz pracować nad techniką, ekspresją i zapamiętywaniem choreografii na bardziej zaawansowanym poziomie.",
-        "schedule": {
-          "1": "Poniedziałek 19:00–20:30",
-          "2": "Środa 19:00–20:30"
-        },
-        "price": "500 PLN",
-        "priceSuffix": "/ miesięcznie"
-      },
       "impro": {
         "title": "Impro Room",
-        "occasions": {
-          "halloween": "Edycja Halloween"
-        },
         "description": "Te spotkania są dla osób, które chcą uczyć się improwizować, więcej ćwiczyć i przestać bać się improwizacji.",
         "note": "Ważne: Impro Room to nie zajęcia, na których uczę Cię, „jak poprawnie improwizować”. Wymyślam zadania, tworzę przestrzeń do praktyki i uczę się razem z Tobą.",
         "details": "Spotykamy się razem na sali i pracujemy z różnymi zadaniami i koncepcjami, próbujemy nowych podejść, jamujemy i po prostu dużo improwizujemy.",
@@ -491,7 +472,6 @@
       "retryButton": "Spróbuj ponownie",
       "submitButton": "Wyślij zgłoszenie",
       "successMessage": "Zgłoszenie zostało zapisane. Wyślemy e-mail z linkiem do płatności, gdy start kursu będzie bliżej.",
-      "errorMessage": "Nie udało się zapisać zgłoszenia. Spróbuj ponownie albo napisz do nas bezpośrednio.",
       "failure": {
         "title": "Coś poszło nie tak",
         "reasons": {
@@ -753,8 +733,6 @@
       },
       "startLabel": "Start",
       "startValue": "W dowolnym momencie",
-      "salesLabel": "Dostępność",
-      "salesValue": "Sprzedaż otwarta",
       "button": "Wybierz choreografię"
     },
     "about": {
@@ -786,10 +764,6 @@
         "text": "<p>Możesz zapłacić kartą <strong>Visa / Mastercard</strong>, przez <strong>BLIK</strong> lub za pomocą <strong>Google/Apple Pay</strong> z dowolnego kraju, w tym z Białorusi.</p><p>Dostępne waluty: <strong>PLN</strong> i <strong>EUR</strong>. Jeśli Twoja karta jest w innej walucie, bank automatycznie przeliczy płatność.</p>"
       }
     },
-    "pricing": {
-      "withoutMentor": "Bez mentora 65 PLN / 15 €",
-      "withMentor": "Z mentorem 100 PLN / 25 €"
-    },
     "catalogue": {
       "title": "Co tańczymy?"
     }
@@ -797,7 +771,6 @@
   "PaymentPage": {
     "title": "Płatność",
     "description": "Sprawdź zamówienie i przejdź do płatności.",
-    "personalDataTitle": "Dane kupującego",
     "salesClosed": {
       "title": "Sprzedaż niedostępna",
       "description": "Aktualne kursy i tutoriale znajdziesz w katalogu.",
@@ -920,7 +893,6 @@
     "successVerification": {
       "preparing": "Prawie gotowe: potwierdzamy płatność i przygotowujemy dostęp. Może to potrwać jeszcze kilka sekund…"
     },
-    "paymentLockedHint": "Uzupełnij dane i zaznacz zgody, a tutaj otworzy się formularz płatności.",
     "offerUnavailable": {
       "title": "Ten pakiet jest niedostępny.",
       "selectButton": "Wybierz pakiet"
@@ -1469,8 +1441,6 @@
     },
     "next": {
       "eyebrow": "Dalej",
-      "title": "Nowy cykl startuje {date}",
-      "titleStarted": "Nowy cykl trwa od {date}",
       "renewal": "Dla osób z poprzedniego cyklu jest przedłużenie w specjalnej cenie, bez przerwy między cyklami.",
       "join": "Grupa online: {weeks, plural, one {# tydzień} few {# tygodnie} many {# tygodni} other {# tygodnia}} na Telegramie.",
       "renewButton": "Przedłuż",
@@ -1693,8 +1663,6 @@
       "gift": "+8 tygodni w prezencie"
     },
     "cards": {
-      "choreoLabel": "Black Friday −33%",
-      "hubLabel": "Black Friday ×2",
       "hubPlate": "<n>16</n> tygodni w cenie 8",
       "hubFactLabel": "Dostęp w Black Friday"
     },
@@ -1710,9 +1678,6 @@
       "hubSummary": "Inspiration Hub na 16 tygodni w cenie 8 — oferta Black Friday.",
       "savings": "Black Friday: oszczędzasz {amount}",
       "hubGift": "Black Friday: +8 tygodni w prezencie"
-    },
-    "myAccess": {
-      "chip": "Black Friday"
     }
   },
   "SignupFormPage": {

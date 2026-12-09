@@ -37,8 +37,6 @@ test("application entry points cannot load Google code or archive headers transi
     resolve(root, "src/lib/monthly-sales-report-record.ts"),
     resolve(root, "src/lib/email-campaigns.ts"),
     resolve(root, "src/lib/email-campaign-record.ts"),
-    resolve(root, "src/lib/business-operation-read-runtime.ts"),
-    resolve(root, "src/lib/admin-invite-link-history-read-runtime.ts"),
     resolve(root, "src/lib/admin-invite-link-history-record.ts"),
   ]);
   const pending = [...filesUnder(join(root, "src/app")), ...independentFiles];
@@ -169,10 +167,8 @@ test("application entry points cannot load Google code or archive headers transi
     "src/lib/telegram/access-persistence.ts",
     "src/lib/monthly-sales-report.ts",
     "src/lib/monthly-sales-report-record.ts",
-    "src/lib/business-operation-read-runtime.ts",
     "src/lib/email-campaigns.ts",
     "src/lib/email-campaign-record.ts",
-    "src/lib/admin-invite-link-history-read-runtime.ts",
     "src/db/admin-invite-link-history.ts",
   ]) {
     assert.ok(

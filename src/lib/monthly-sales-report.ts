@@ -4,6 +4,7 @@ import { and, asc, eq, sql } from "drizzle-orm";
 
 import { recordMonthlyReportRunInDatabase } from "@/db/business-operation-jobs";
 import { getDatabase } from "@/db/client";
+import { findMonthlySalesReportRunByKeyFromDatabase } from "@/db/monthly-report-run-records";
 import { invoices, purchases } from "@/db/schema";
 import { getCanonicalSucceededStripeEvents } from "@/db/stripe-sales";
 import {
@@ -19,7 +20,6 @@ import {
   enqueueMonthlyReportDelivery,
   processBusinessOperationOutboxJob,
 } from "@/lib/business-operation-outbox";
-import { findMonthlyReportRunRecord } from "@/lib/business-operation-read-runtime";
 import { formatEmailDate } from "@/lib/email/dates";
 import { getAdminPurchaseLine } from "@/lib/sellable-products-localization";
 
@@ -59,7 +59,7 @@ export type MonthlySalesReportRunResult = {
 };
 export type MonthlySalesReportDeliveryResponse = Omit<MonthlySalesReportRunResult, "csv">;
 type ExistingMonthlySalesReportRun = NonNullable<
-  Awaited<ReturnType<typeof findMonthlyReportRunRecord>>
+  Awaited<ReturnType<typeof findMonthlySalesReportRunByKeyFromDatabase>>
 >;
 
 const capitalizeFirstLetter = (value: string) =>
@@ -477,7 +477,7 @@ const generateAndDeliverMonthlySalesReportInternal = async ({
   referenceDate: Date;
   reportRecipient: string;
 }) => {
-  const existingRun = await findMonthlyReportRunRecord(period.key);
+  const existingRun = await findMonthlySalesReportRunByKeyFromDatabase(period.key);
 
   if (!force && existingRun?.delivery_status === "sent") {
     return buildAlreadyDeliveredMonthlySalesReportResult({
@@ -558,7 +558,7 @@ const generateAndDeliverMonthlySalesReportInternal = async ({
   }
 
   if (delivery.status === "empty") {
-    const completedRun = await findMonthlyReportRunRecord(period.key);
+    const completedRun = await findMonthlySalesReportRunByKeyFromDatabase(period.key);
 
     if (completedRun?.delivery_status !== "sent") {
       throw new Error("monthly_sales_report_delivery_in_progress");

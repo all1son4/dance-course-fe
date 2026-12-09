@@ -7,7 +7,7 @@ import postgres from "postgres";
 import { claimEmailCampaignLeadForDelivery } from "@/db/business-operation-jobs";
 import { getDatabaseClient } from "@/db/client";
 import { findEmailCampaignLeadByCampaignAndEmailFromDatabase } from "@/db/email-campaign-lead-records";
-import { listEmailCampaignLeadReadRecords } from "@/lib/business-operation-read-runtime";
+import { listEmailCampaignLeadRecordsFromDatabase } from "@/db/email-campaign-lead-records";
 import type { EmailCampaignLeadRecord } from "@/lib/email-campaign-record";
 import {
   createEmailCampaignLead,
@@ -99,7 +99,7 @@ test("campaign signup returns the same eleven-field record for concurrent and la
       null,
     );
     assert.deepEqual(
-      (await listEmailCampaignLeadReadRecords()).filter(
+      (await listEmailCampaignLeadRecordsFromDatabase()).filter(
         (lead) => lead.campaign_key === campaignKey,
       ),
       [expected],
@@ -141,7 +141,7 @@ test("campaign database projections preserve every status and the existing audie
         expected,
       );
       assert.deepEqual(
-        (await listEmailCampaignLeadReadRecords()).filter(
+        (await listEmailCampaignLeadRecordsFromDatabase()).filter(
           (row) => row.campaign_key === campaignKey,
         ),
         [expected],

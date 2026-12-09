@@ -473,13 +473,6 @@ export const CountdownBox = styled.div`
   width: 100%;
 `;
 
-export const SmallCaption = styled.span`
-  font-size: var(--text-caption);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: rgba(255, 255, 255, 0.62);
-`;
-
 export const Offers = styled.div`
   display: flex;
   flex-direction: column;
@@ -663,40 +656,6 @@ export const CampaignBadge = styled.span`
   }
 
   ${blackFridayStampIn}
-`;
-
-/** The campaign price or term on a dark plate, so it reads as the offer. */
-export const CampaignPlate = styled.div`
-  ${blackFridayPill}
-  box-sizing: border-box;
-  width: 100%;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 14px 18px;
-  border-radius: var(--radius-control);
-`;
-
-export const CampaignPlateLabel = styled.span`
-  ${blackFridayLabel}
-  color: rgba(255, 255, 255, 0.72);
-`;
-
-export const CampaignPlateValue = styled.span`
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 2px 10px;
-  font-size: var(--text-lead);
-  line-height: 1.25;
-  font-weight: 400;
-  font-variant-numeric: tabular-nums;
-
-  & s {
-    font-size: var(--text-small);
-    color: rgba(255, 255, 255, 0.56);
-    white-space: nowrap;
-  }
 `;
 
 /* ---------- Motion pieces (BlackFridayMotion) ---------- */
