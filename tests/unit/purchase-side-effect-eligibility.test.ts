@@ -3,7 +3,7 @@ import test from "node:test";
 
 import type Stripe from "stripe";
 
-import { shouldRunPurchaseSuccessSideEffects } from "@/app/api/stripe/webhook/_lib/side-effects/eligibility";
+import { shouldRunPurchaseSuccessSideEffects } from "@/lib/stripe-events/side-effects/eligibility";
 
 import { createStripeEvent, createStripePaymentIntent } from "../fixtures/providers";
 

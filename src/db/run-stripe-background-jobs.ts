@@ -18,8 +18,7 @@ const main = async () => {
     throw new Error(`DB_JOBS_RUN_CONFIRM must equal ${database.deploymentEnvironment}.`);
   }
 
-  const { runStripeBackgroundJobs } =
-    await import("@/app/api/stripe/webhook/_lib/background-jobs");
+  const { runStripeBackgroundJobs } = await import("@/lib/stripe-events/background-jobs");
   const result = await runStripeBackgroundJobs({
     inboxLimit: parseLimit(process.env.DB_JOBS_INBOX_LIMIT, 25),
     outboxLimit: parseLimit(process.env.DB_JOBS_OUTBOX_LIMIT, 50),

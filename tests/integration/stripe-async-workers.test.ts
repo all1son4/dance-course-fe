@@ -5,11 +5,11 @@ import test, { after } from "node:test";
 import postgres from "postgres";
 import type Stripe from "stripe";
 
-import { processNextStripeWebhookInboxJob } from "@/app/api/stripe/webhook/_lib/inbox-worker";
-import { deliverStripeOutboxJob } from "@/app/api/stripe/webhook/_lib/outbox-delivery";
 import { getDatabaseClient } from "@/db/client";
 import { recordVerifiedStripeEvent } from "@/db/stripe-event-inbox";
 import { processOutboxJobByDeduplicationKey } from "@/db/transactional-outbox";
+import { processNextStripeWebhookInboxJob } from "@/lib/stripe-events/inbox-worker";
+import { deliverStripeOutboxJob } from "@/lib/stripe-events/outbox-delivery";
 
 import { getRequiredTestDatabaseUrl } from "../helpers/test-database";
 

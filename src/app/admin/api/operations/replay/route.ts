@@ -1,8 +1,3 @@
-import { runStripeBackgroundJobs } from "@/app/api/stripe/webhook/_lib/background-jobs";
-import {
-  deliverStripeOutboxJob,
-  STRIPE_OUTBOX_KINDS,
-} from "@/app/api/stripe/webhook/_lib/outbox-delivery";
 import {
   findOutboxJobKindByDeduplicationKey,
   findOutboxJobStatusByDeduplicationKey,
@@ -28,6 +23,11 @@ import {
 import { consumeRequestRateLimit } from "@/lib/rate-limit";
 import { logSafeError } from "@/lib/safe-error-log";
 import { getStripeServer } from "@/lib/stripe-checkout";
+import { runStripeBackgroundJobs } from "@/lib/stripe-events/background-jobs";
+import {
+  deliverStripeOutboxJob,
+  STRIPE_OUTBOX_KINDS,
+} from "@/lib/stripe-events/outbox-delivery";
 
 export const runtime = "nodejs";
 

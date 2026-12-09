@@ -3,9 +3,9 @@ import { useState } from "react";
 import styled from "styled-components";
 
 import { ACCOUNTING_TIME_ZONE, getAccountingMonthValue } from "@/lib/accounting-month";
+import { PURCHASES_LIST_LIMIT } from "@/lib/admin/purchases-list";
 import { formatMinorDelta } from "@/lib/minor-amount";
 
-import { PURCHASES_LIST_LIMIT } from "../lib/admin.constants";
 import type {
   AdminProductBreakdownEntry,
   AdminPurchaseEntry,

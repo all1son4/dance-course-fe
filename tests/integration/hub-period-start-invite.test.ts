@@ -19,7 +19,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 
 // Loaded after the environment above: the mail client reads its key on import.
 let modules: {
-  buildPurchaseSuccessEmail: typeof import("@/app/api/stripe/webhook/_lib/purchase-success-email").buildPurchaseSuccessEmail;
+  buildPurchaseSuccessEmail: typeof import("@/lib/stripe-events/purchase-success-email").buildPurchaseSuccessEmail;
   ensureHubPurchaseAccessInDatabase: typeof import("@/db/purchase-access-source").ensureHubPurchaseAccessInDatabase;
   findPaymentRecordByIntentIdFromDatabase: typeof import("@/db/payment-records").findPaymentRecordByIntentIdFromDatabase;
   listStartedHubPeriodsWithoutInvite: typeof import("@/db/hub-period-start").listStartedHubPeriodsWithoutInvite;
@@ -34,7 +34,7 @@ let modules: {
 before(async () => {
   const [email, access, payments, start, online, delivery, dbClient, catalog] =
     await Promise.all([
-      import("@/app/api/stripe/webhook/_lib/purchase-success-email"),
+      import("@/lib/stripe-events/purchase-success-email"),
       import("@/db/purchase-access-source"),
       import("@/db/payment-records"),
       import("@/db/hub-period-start"),
