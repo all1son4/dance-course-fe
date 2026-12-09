@@ -1,26 +1,10 @@
 import assert from "node:assert/strict";
-import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import test, { after, before, type TestContext } from "node:test";
 
 import postgres from "postgres";
 
 import { getDatabaseClient } from "@/db/client";
-import { findPaymentRecordByIntentIdFromDatabase } from "@/db/payment-records";
-import {
-  findTelegramUserBindingByPaymentIntentIdFromDatabase,
-  upsertTelegramUserBindingRecordToDatabase,
-} from "@/db/telegram-user-binding-records";
-import { upsertTelegramAccessTokenRecord } from "@/lib/telegram/access-persistence";
-import {
-  findActiveTelegramUserBindings,
-  findLatestTelegramAccessTokenRecordByPaymentIntentId,
-  findPaymentRecordByIntentId,
-  findTelegramAccessTokenRecordByTokenHash,
-  findTelegramUserBindingByPaymentIntentId,
-  findTelegramUserBindingsByCustomerEmail,
-  findTelegramUserBindingsByTelegramUserId,
-  findTelegramUserBindingsByTelegramUserIdAndChatId,
-} from "@/lib/telegram/access-read-runtime";
 
 import { getRequiredTestDatabaseUrl } from "../helpers/test-database";
 
@@ -34,11 +18,9 @@ const client = postgres(databaseUrl, {
   prepare: false,
 });
 const applicationClient = getDatabaseClient();
-let activateTelegramStartToken: typeof import("@/lib/telegram/bot-start-access").activateTelegramStartToken;
 let syncTelegramChannelMembership: typeof import("@/lib/telegram/channel-membership").syncTelegramChannelMembership;
 
 before(async () => {
-  ({ activateTelegramStartToken } = await import("@/lib/telegram/bot-start-access"));
   ({ syncTelegramChannelMembership } = await import("@/lib/telegram/channel-membership"));
 });
 
@@ -64,208 +46,6 @@ const configureDatabaseOnlyTelegramAccess = (context: TestContext) => {
     restoreEnvironmentVariable("TELEGRAM_BOT_USERNAME", previousBotUsername);
   });
 };
-
-test("activates a /start access token and binds the buyer once", async (t) => {
-  const suffix = randomUUID().replaceAll("-", "");
-  const paymentIntentId = `pi_write04_${suffix}`;
-
-  configureDatabaseOnlyTelegramAccess(t);
-
-  try {
-    const [purchase] = await client<{ id: string }[]>`
-      INSERT INTO purchases (
-        payment_intent_id,
-        customer_email_snapshot,
-        product_external_id,
-        offer_external_id,
-        amount_minor,
-        currency,
-        stripe_status,
-        outcome
-      ) VALUES (
-        ${paymentIntentId},
-        'write04@example.test',
-        'prd_2QfH8nW5cK3y',
-        'off_5DxR2mL8qJ4v',
-        6000,
-        'pln',
-        'succeeded',
-        'succeeded'
-      )
-      RETURNING id
-    `;
-
-    assert.ok(purchase);
-
-    await client`
-      INSERT INTO access_entitlements (
-        purchase_id,
-        access_key,
-        delivery_channel,
-        access_workflow,
-        status,
-        external_target_type
-      ) VALUES (
-        ${purchase.id},
-        'primary',
-        'telegram',
-        'telegram-bot',
-        'pending',
-        'telegram_bot'
-      )
-    `;
-
-    const paymentRecord = await findPaymentRecordByIntentIdFromDatabase(paymentIntentId);
-
-    assert.ok(paymentRecord);
-
-    // A start token as the retired bot flow issued it: /start still activates those.
-    const tokenValue = randomBytes(24).toString("base64url");
-    const issuedAt = new Date();
-
-    await upsertTelegramAccessTokenRecord({
-      access_expires_at: "",
-      chat_id: "",
-      created_at: issuedAt.toISOString(),
-      customer_email: paymentRecord.customer_email,
-      expires_at: new Date(issuedAt.getTime() + 30 * 24 * 60 * 60 * 1000).toISOString(),
-      last_error: "",
-      link_kind: "start_token",
-      offer_id: paymentRecord.offer_id,
-      payment_intent_id: paymentRecord.payment_intent_id,
-      product_id: paymentRecord.product_id,
-      status: "issued",
-      telegram_user_id: "",
-      telegram_username: "",
-      token_hash: createHash("sha256").update(tokenValue).digest("hex"),
-      token_id: `tga_${randomBytes(8).toString("hex")}`,
-      token_value: tokenValue,
-      used_at: "",
-    });
-
-    const activation = await activateTelegramStartToken({
-      telegramUserId: "write04-user",
-      telegramUsername: "write04_username",
-      tokenValue,
-    });
-    const retry = await activateTelegramStartToken({
-      telegramUserId: "write04-user",
-      telegramUsername: "write04_username",
-      tokenValue,
-    });
-    const binding =
-      await findTelegramUserBindingByPaymentIntentIdFromDatabase(paymentIntentId);
-
-    assert.ok(binding);
-
-    const tokenHash = createHash("sha256").update(tokenValue).digest("hex");
-    const [
-      runtimePayment,
-      latestToken,
-      tokenByHash,
-      runtimeBinding,
-      bindingsByEmail,
-      bindingsByUser,
-      bindingsByUserAndChat,
-      activeBindings,
-    ] = await Promise.all([
-      findPaymentRecordByIntentId(paymentIntentId),
-      findLatestTelegramAccessTokenRecordByPaymentIntentId(paymentIntentId),
-      findTelegramAccessTokenRecordByTokenHash(tokenHash),
-      findTelegramUserBindingByPaymentIntentId(paymentIntentId),
-      findTelegramUserBindingsByCustomerEmail("WRITE04@example.test"),
-      findTelegramUserBindingsByTelegramUserId("write04-user"),
-      findTelegramUserBindingsByTelegramUserIdAndChatId({
-        chatId: "",
-        telegramUserId: "write04-user",
-      }),
-      findActiveTelegramUserBindings(),
-    ]);
-
-    assert.equal(runtimePayment?.payment_intent_id, paymentIntentId);
-    assert.ok(latestToken);
-    assert.ok(latestToken.token_id.startsWith("tga_"));
-    assert.equal(tokenByHash?.token_id, latestToken.token_id);
-    assert.equal(runtimeBinding?.payment_intent_id, paymentIntentId);
-    assert.ok(
-      bindingsByEmail.some((record) => record.payment_intent_id === paymentIntentId),
-    );
-    assert.ok(
-      bindingsByUser.some((record) => record.payment_intent_id === paymentIntentId),
-    );
-    assert.ok(
-      bindingsByUserAndChat.some(
-        (record) => record.payment_intent_id === paymentIntentId,
-      ),
-    );
-    assert.ok(
-      activeBindings.some((record) => record.payment_intent_id === paymentIntentId),
-    );
-
-    await Promise.all(
-      Array.from({ length: 8 }, () => upsertTelegramUserBindingRecordToDatabase(binding)),
-    );
-    const [stored] = await client<
-      {
-        amountMinor: number;
-        bindingCount: number;
-        bindingStatus: string;
-        currentTokenId: string | null;
-        entitlementStatus: string;
-        outcome: string;
-        tokenStatus: string;
-        tokenUserId: string | null;
-      }[]
-    >`
-      SELECT
-        purchase.amount_minor AS "amountMinor",
-        count(binding.id)::int AS "bindingCount",
-        max(binding.status) AS "bindingStatus",
-        entitlement.current_token_id AS "currentTokenId",
-        entitlement.status AS "entitlementStatus",
-        purchase.outcome,
-        token.status AS "tokenStatus",
-        token.telegram_user_id AS "tokenUserId"
-      FROM purchases purchase
-      JOIN access_entitlements entitlement
-        ON entitlement.purchase_id = purchase.id
-        AND entitlement.access_key = 'primary'
-      JOIN telegram_access_tokens token
-        ON token.purchase_id = purchase.id
-      LEFT JOIN telegram_user_bindings binding
-        ON binding.purchase_id = purchase.id
-      WHERE purchase.payment_intent_id = ${paymentIntentId}
-      GROUP BY
-        purchase.amount_minor,
-        entitlement.current_token_id,
-        entitlement.status,
-        purchase.outcome,
-        token.status,
-        token.telegram_user_id
-    `;
-
-    assert.equal(activation.status, "activated");
-    assert.equal(retry.status, "already_activated");
-    assert.ok(stored);
-    const { currentTokenId, ...storedWithoutTokenId } = stored;
-
-    assert.ok(currentTokenId?.startsWith("tga_"));
-    assert.deepEqual(storedWithoutTokenId, {
-      amountMinor: 6_000,
-      bindingCount: 1,
-      bindingStatus: "active",
-      entitlementStatus: "activated",
-      outcome: "succeeded",
-      tokenStatus: "used",
-      tokenUserId: "write04-user",
-    });
-  } finally {
-    await client`
-      DELETE FROM purchases
-      WHERE payment_intent_id = ${paymentIntentId}
-    `;
-  }
-});
 
 test("[BEH-TG-01] preserves timed join and leave semantics", async (t) => {
   const suffix = randomUUID().replaceAll("-", "");

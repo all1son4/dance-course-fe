@@ -21,7 +21,6 @@ import {
   findTelegramAccessTokenRecordByTokenHash,
   findTelegramUserBindingByPaymentIntentId,
   findTelegramUserBindingsByCustomerEmail,
-  findTelegramUserBindingsByTelegramUserId,
   findTelegramUserBindingsByTelegramUserIdAndChatId,
   type TelegramAccessReadDependencies,
   type TelegramAccessReadSource,
@@ -56,7 +55,6 @@ const createSource = (
   findActiveBindings: async () => [],
   findBindingByPaymentIntentId: async () => null,
   findBindingsByCustomerEmail: async () => [],
-  findBindingsByTelegramUserId: async () => [],
   findBindingsByTelegramUserIdAndChatId: async () => [],
   findLatestTokenByPaymentIntentId: async () => null,
   findPaymentByIntentId: async () => null,
@@ -88,10 +86,6 @@ test("routes every Telegram access read to PostgreSQL with unchanged lookup keys
       calls.push(`binding-email:${customerEmail}`);
       return [bindingRecord];
     },
-    findBindingsByTelegramUserId: async (telegramUserId) => {
-      calls.push(`binding-user:${telegramUserId}`);
-      return [bindingRecord];
-    },
     findBindingsByTelegramUserIdAndChatId: async (input) => {
       calls.push(`binding-user-chat:${input.telegramUserId}:${input.chatId}`);
       return [bindingRecord];
@@ -117,7 +111,6 @@ test("routes every Telegram access read to PostgreSQL with unchanged lookup keys
     findTelegramAccessTokenRecordByTokenHash("token_hash_test", options),
     findTelegramUserBindingByPaymentIntentId("pi_test", options),
     findTelegramUserBindingsByCustomerEmail("Customer@Example.com", options),
-    findTelegramUserBindingsByTelegramUserId("user_test", options),
     findTelegramUserBindingsByTelegramUserIdAndChatId(
       { chatId: "-1001", telegramUserId: "user_test" },
       options,
@@ -133,7 +126,6 @@ test("routes every Telegram access read to PostgreSQL with unchanged lookup keys
     [bindingRecord],
     [bindingRecord],
     [bindingRecord],
-    [bindingRecord],
   ]);
   assert.deepEqual(calls, [
     "payment:pi_test",
@@ -141,7 +133,6 @@ test("routes every Telegram access read to PostgreSQL with unchanged lookup keys
     "token-hash:token_hash_test",
     "binding-payment:pi_test",
     "binding-email:Customer@Example.com",
-    "binding-user:user_test",
     "binding-user-chat:user_test:-1001",
     "active",
   ]);
@@ -154,10 +145,6 @@ test("keeps missing PostgreSQL records missing without fallback", async () => {
   assert.equal(
     await findTelegramAccessTokenRecordByTokenHash("token_missing", options),
     null,
-  );
-  assert.deepEqual(
-    await findTelegramUserBindingsByTelegramUserId("user_missing", options),
-    [],
   );
 });
 

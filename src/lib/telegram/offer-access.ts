@@ -1,12 +1,5 @@
 import { SELLABLE_PRODUCTS_LIST } from "@/constants/sellable-products";
 
-const WITHOUT_MENTOR_OFFER_IDS = new Set(
-  SELLABLE_PRODUCTS_LIST.flatMap((product) =>
-    product.offers
-      .filter((offer) => offer.code === "without-mentor")
-      .map((offer) => offer.id),
-  ),
-);
 const WITH_MENTOR_OFFER_IDS = new Set(
   SELLABLE_PRODUCTS_LIST.flatMap((product) =>
     product.offers
@@ -84,9 +77,6 @@ const OFFER_METADATA_BY_ID = new Map(
     ]),
   ),
 );
-
-export const isWithoutMentorOfferId = (offerId: string) =>
-  WITHOUT_MENTOR_OFFER_IDS.has(offerId);
 
 export const isWithMentorOfferId = (offerId: string) =>
   WITH_MENTOR_OFFER_IDS.has(offerId);
