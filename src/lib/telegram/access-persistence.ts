@@ -142,11 +142,13 @@ export const persistTelegramPaymentAccess = async ({
   };
 };
 
+export { findPaymentRecordByIntentIdFromDatabase as findPaymentRecordByIntentId } from "@/db/payment-records";
 export {
-  findActiveTelegramUserBindings,
-  findLatestTelegramAccessTokenRecordByPaymentIntentId,
-  findPaymentRecordByIntentId,
-  findTelegramAccessTokenRecordByTokenHash,
-  findTelegramUserBindingByPaymentIntentId,
-  findTelegramUserBindingsByTelegramUserIdAndChatId,
-} from "./access-read-runtime";
+  findLatestTelegramAccessTokenRecordByPaymentIntentIdFromDatabase as findLatestTelegramAccessTokenRecordByPaymentIntentId,
+  findTelegramAccessTokenRecordByTokenHashFromDatabase as findTelegramAccessTokenRecordByTokenHash,
+} from "@/db/telegram-access-token-records";
+export {
+  findActiveTelegramUserBindingsFromDatabase as findActiveTelegramUserBindings,
+  findTelegramUserBindingByPaymentIntentIdFromDatabase as findTelegramUserBindingByPaymentIntentId,
+  findTelegramUserBindingsByTelegramUserIdAndChatIdFromDatabase as findTelegramUserBindingsByTelegramUserIdAndChatId,
+} from "@/db/telegram-user-binding-records";
