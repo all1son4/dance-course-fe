@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 
 import { getDatabase } from "@/db/client";
+import { getDatabaseEnvSelection } from "@/db/env";
 import { readOperationalDatabaseStatus } from "@/db/operational-status";
 import { countOutstandingPolishTerminalSales } from "@/db/polish-terminal-sales";
 import { purchases } from "@/db/schema";
@@ -57,8 +58,13 @@ const getAdminEnvironment = () =>
 /** The same money format as «Покупки» (lib/minor-amount). */
 const formatPln = (minor: number) => formatMinorAmount(minor, "pln");
 
-/** Production counts live Stripe sales only; elsewhere test-mode sales are the data. */
-const isProductionDatabase = () => process.env.VERCEL_ENV === "production";
+/**
+ * The production database counts live Stripe sales only; elsewhere test-mode sales
+ * are the data. Decided by the database this runs against (DATABASE_ENV first), so a
+ * local admin on the production database counts the same sales as the site.
+ */
+const isProductionDatabase = () =>
+  getDatabaseEnvSelection().deploymentEnvironment === "production";
 
 /**
  * «Заработано за месяц»: what Stripe left after its fee (the conversion of EUR sales
