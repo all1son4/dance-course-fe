@@ -1,5 +1,5 @@
 import { setAdminJournalArchived } from "@/db/access-invitations";
-import { listAdminInviteLinkHistoryRecords } from "@/lib/admin-invite-link-history-read-runtime";
+import { listAdminInviteLinkHistoryRecordsFromDatabase } from "@/db/admin-invite-link-history";
 import { isAdminInviteLinksRequestAuthenticated } from "@/lib/admin-invite-links-auth";
 import {
   getBrowserJsonRequestErrorResponse,
@@ -89,7 +89,7 @@ const hasUsableStaleHistoryCache = (entry: HistoryCacheEntry) =>
   entry.cachedAt + STALE_HISTORY_CACHE_TTL_MS > Date.now();
 
 const fetchHistoryItems = async () => {
-  const historySourceRows = await listAdminInviteLinkHistoryRecords({
+  const historySourceRows = await listAdminInviteLinkHistoryRecordsFromDatabase({
     accessWorkflow: ADMIN_TELEGRAM_OFFER_ACCESS_WORKFLOW,
   });
 

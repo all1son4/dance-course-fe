@@ -90,10 +90,7 @@ export default function InteractiveCard({
         $occasion={occasion?.theme}
       >
         {OccasionBackgroundArtwork ? <OccasionBackgroundArtwork /> : null}
-        <TitleBlock
-          $hasOccasion={Boolean(artwork?.insetsTitle)}
-          $hasPhoto={Boolean(headerPhoto)}
-        >
+        <TitleBlock $hasPhoto={Boolean(headerPhoto)}>
           {headerPhoto ? (
             <Image
               {...imageFadeProps}

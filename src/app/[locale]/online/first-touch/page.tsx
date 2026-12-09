@@ -128,11 +128,6 @@ export default function FirstTouch() {
             note: coursePrice,
           }}
         />
-        {/* <Button
-              buttonText={t("hero.enrollButton")}
-              href={FIRST_TOUCH_REGISTRATION_FORM_VIEW_URL}
-              target="_blank"
-            /> */}
         {/* Sits on the flat text column, not on the photo: static frost looks
               identical and skips a backdrop-filter root. */}
         <Button
@@ -150,13 +145,6 @@ export default function FirstTouch() {
       <CourseProgramTextBox>
         <CourseProgramTitle>{t("program.title")}</CourseProgramTitle>
         <RoadmapContainer />
-        {/* <CourseProgramButtonBox>
-              <Button
-                buttonText={t("hero.enrollButton")}
-                href={FIRST_TOUCH_REGISTRATION_FORM_VIEW_URL}
-                target="_blank"
-              />
-            </CourseProgramButtonBox> */}
       </CourseProgramTextBox>
       <CourseProgramImage
         {...imageFadeProps}

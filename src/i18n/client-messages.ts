@@ -1,17 +1,20 @@
 import type { AbstractIntlMessages } from "next-intl";
 
+import { BIRTHDAY_CAMPAIGN_ENABLED } from "@/lib/birthday-popup/config";
+
 /**
  * Namespaces needed by client components that live in the locale layout on
- * every page (header, footer, cookie banner, birthday popup, shared UI).
+ * every page (header, footer, cookie banner, shared UI; the birthday popup only
+ * while its campaign is on).
  * Server components read translations on the server and need nothing here.
  */
-export const GLOBAL_CLIENT_NAMESPACES = [
+export const GLOBAL_CLIENT_NAMESPACES: readonly string[] = [
   "Common",
   "Header",
   "Footer",
   "CookieConsent",
-  "BirthdayPopup",
-] as const;
+  ...(BIRTHDAY_CAMPAIGN_ENABLED ? ["BirthdayPopup"] : []),
+];
 
 /**
  * Picks whole namespaces or dotted sub-trees (e.g. "FirstTouchPage.signupDialog")

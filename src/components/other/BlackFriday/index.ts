@@ -1,9 +1,4 @@
-export {
-  CampaignBadge,
-  CampaignPlate,
-  CampaignPlateLabel,
-  CampaignPlateValue,
-} from "./BlackFriday.styles";
+export { CampaignBadge } from "./BlackFriday.styles";
 export { default as BlackFridayCountdown } from "./BlackFridayCountdown";
 export {
   CampaignStamp,
