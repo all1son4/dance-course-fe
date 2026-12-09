@@ -4,9 +4,8 @@ import { getDatabaseEnvSelection } from "@/db/env";
 import { isPayloadTooLarge, jsonNoStore, readBoundedTextBody } from "@/lib/http-security";
 import { getSafeErrorCategory, logSafeError } from "@/lib/safe-error-log";
 import { getStripeServer } from "@/lib/stripe-checkout";
-
-import { scheduleStripeBackgroundJobs } from "./_lib/background-jobs";
-import { persistVerifiedStripeWebhookEvent } from "./_lib/inbox-ingress";
+import { scheduleStripeBackgroundJobs } from "@/lib/stripe-events/background-jobs";
+import { persistVerifiedStripeWebhookEvent } from "@/lib/stripe-events/inbox-ingress";
 
 const STRIPE_WEBHOOK_SECRET = process.env.STRIPE_WEBHOOK_SECRET ?? "";
 const MAX_WEBHOOK_BODY_BYTES = 1_000_000;

@@ -5,7 +5,6 @@ import test, { after } from "node:test";
 import postgres from "postgres";
 import type Stripe from "stripe";
 
-import { processNextStripeWebhookInboxJob } from "@/app/api/stripe/webhook/_lib/inbox-worker";
 import { getAdminPurchasesOverview } from "@/db/admin-sales";
 import {
   findBuyerContactsByTelegramUserIds,
@@ -14,6 +13,7 @@ import {
 } from "@/db/buyer-contacts";
 import { getDatabase, getDatabaseClient } from "@/db/client";
 import { recordVerifiedStripeEvent } from "@/db/stripe-event-inbox";
+import { processNextStripeWebhookInboxJob } from "@/lib/stripe-events/inbox-worker";
 
 import { getRequiredTestDatabaseUrl } from "../helpers/test-database";
 

@@ -1,9 +1,9 @@
 import type Stripe from "stripe";
 
-import { createStripePaymentProjectionCommand } from "@/app/api/stripe/webhook/_lib/database-sync";
 import { getDatabase } from "@/db/client";
 import { projectPaymentStateInTransaction } from "@/db/payment-projection";
 import type { PaymentRecordSnapshot } from "@/lib/payment-record";
+import { createStripePaymentProjectionCommand } from "@/lib/stripe-events/database-sync";
 
 /** Writes a payment record through the projection the Stripe inbox worker runs. */
 export const projectPayment = (paymentRecord: PaymentRecordSnapshot) =>

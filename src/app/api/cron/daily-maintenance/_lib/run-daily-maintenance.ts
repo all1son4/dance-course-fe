@@ -1,4 +1,3 @@
-import { runStripeBackgroundJobs } from "@/app/api/stripe/webhook/_lib/background-jobs";
 import { pruneExpiredPersonalData } from "@/db/data-retention";
 import {
   deleteOldNightlyRuns,
@@ -22,6 +21,7 @@ import {
 } from "@/lib/monthly-sales-report";
 import { enqueueDueCohortGraceReminders } from "@/lib/online-group/cohort-admin";
 import { logSafeError } from "@/lib/safe-error-log";
+import { runStripeBackgroundJobs } from "@/lib/stripe-events/background-jobs";
 import { findStripePaymentsMissingFromSite } from "@/lib/stripe-reconciliation";
 import { revokeExpiredTelegramChannelAccess } from "@/lib/telegram/channel-access-expiry";
 import { revokeExpiredOnlineGroupHubAccess } from "@/lib/telegram/online-group-hub-expiry";
