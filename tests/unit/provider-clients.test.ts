@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
+import {
+  type OperationalEventSinkInput,
+  setOperationalEventSink,
+} from "@/lib/safe-error-log";
 import { sendTelegramMessage } from "@/lib/telegram/bot-api";
 
 import { installJsonFetchFixture } from "../fixtures/providers";
@@ -113,6 +117,40 @@ test("Resend fixture records normalized email and idempotency data", async (t) =
     text: "Hello",
     to: ["customer@example.com"],
   });
+});
+
+test("a reused idempotency key with a changed email counts as sent and leaves a warning", async (t) => {
+  const previousApiKey = process.env.RESEND_API_KEY;
+  process.env.RESEND_API_KEY = "re_fixture";
+  t.after(() => restoreEnvironmentVariable("RESEND_API_KEY", previousApiKey));
+
+  const events: OperationalEventSinkInput[] = [];
+  setOperationalEventSink((event) => events.push(event));
+  t.after(() => setOperationalEventSink(null));
+  t.mock.method(console, "error", () => {});
+
+  installJsonFetchFixture(t, [
+    {
+      body: { message: "invalid_idempotent_request", name: "invalid_idempotent_request" },
+      status: 409,
+    },
+  ]);
+  const { sendResendEmail } = await import("@/lib/email/resend");
+
+  assert.deepEqual(
+    await sendResendEmail({
+      html: "<p>Hello again</p>",
+      idempotencyKey: "purchase-success:pi_fixture",
+      subject: "Payment confirmed",
+      text: "Hello again",
+      to: "customer@example.com",
+    }),
+    { emailId: "" },
+  );
+  assert.deepEqual(
+    events.map(({ area, code, severity }) => ({ area, code, severity })),
+    [{ area: "email", code: "resend_idempotent_payload_changed", severity: "warning" }],
+  );
 });
 
 test("payments come from the billing address, everything else from hello", async (t) => {

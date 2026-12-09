@@ -4,6 +4,8 @@
  */
 
 const TITLES: Record<string, string> = {
+  "An email went out in its earlier version":
+    "Письмо ушло в прежней версии (повтор отличался от первой отправки)",
   "Cohort chat post was sent but not pinned":
     "Пост в чате потока отправлен, но не закреплён",
   "The First Touch waitlist's bot trap was filled":
