@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHmac } from "node:crypto";
 import test from "node:test";
 
 import {
@@ -6,6 +7,7 @@ import {
   ADMIN_SESSION_TTL_SECONDS,
   createAdminSessionCookieValue,
   isAdminPasswordConfigured,
+  isAdminPasswordShort,
   isAdminPasswordValid,
   isAdminRequestAuthenticated,
   isAdminSessionCookieValid,
@@ -94,4 +96,23 @@ test("expired cookies and shared-password rotation invalidate the current sessio
     process.env.ADMIN_PASSWORD = "rotated-test-only-password";
     assert.equal(isAdminSessionCookieValid(cookieValue), false);
   });
+});
+
+test("a stolen cookie is no shortcut to the password: the key is not the password", () => {
+  withAdminPassword(TEST_PASSWORD, () => {
+    const [expiresAtRaw, signature] = createAdminSessionCookieValue().split(".");
+    // What the cookie used to be: an HMAC keyed by the password, testable offline.
+    const passwordKeyed = createHmac("sha256", TEST_PASSWORD)
+      .update(String(expiresAtRaw))
+      .digest("base64url");
+
+    assert.notEqual(signature, passwordKeyed);
+    assert.equal(isAdminSessionCookieValid(`${expiresAtRaw}.${passwordKeyed}`), false);
+  });
+});
+
+test("a password shorter than 16 characters is flagged, an absent one is not", () => {
+  withAdminPassword("short-pass", () => assert.equal(isAdminPasswordShort(), true));
+  withAdminPassword(TEST_PASSWORD, () => assert.equal(isAdminPasswordShort(), false));
+  withAdminPassword(undefined, () => assert.equal(isAdminPasswordShort(), false));
 });

@@ -1,4 +1,4 @@
-import { and, desc, eq, gt, isNotNull, isNull, lte, ne, or } from "drizzle-orm";
+import { and, desc, eq, gt, isNotNull, isNull, lte, ne, or, sql } from "drizzle-orm";
 
 import { logSafeError } from "@/lib/safe-error-log";
 import type { TelegramAccessTokenRecord } from "@/lib/telegram/access-records";
@@ -316,9 +316,11 @@ export const claimTelegramAccessTokenRecordInDatabase = async ({
   };
 };
 
-export const upsertTelegramAccessTokenRecordToDatabase = async (
-  record: TelegramAccessTokenRecord,
-) => {
+type TokenPurchase = NonNullable<
+  Awaited<ReturnType<typeof getPurchaseByPaymentIntentId>>
+>;
+
+const readTokenPurchase = async (record: TelegramAccessTokenRecord) => {
   const purchase = await getPurchaseByPaymentIntentId(record.payment_intent_id);
 
   if (!purchase) {
@@ -328,7 +330,21 @@ export const upsertTelegramAccessTokenRecordToDatabase = async (
   }
 
   const entitlement = await getEntitlementByPurchaseId(purchase.id, record.chat_id);
-  const now = new Date();
+
+  return { entitlementId: entitlement?.id ?? null, purchase };
+};
+
+const toTokenRowValues = ({
+  entitlementId,
+  now,
+  purchase,
+  record,
+}: {
+  entitlementId: string | null;
+  now: Date;
+  purchase: TokenPurchase;
+  record: TelegramAccessTokenRecord;
+}) => {
   const createdAt = parseRequiredDate(record.created_at, now);
   const status = normalizeTelegramTokenStatus(record.status);
   const values = {
@@ -337,7 +353,7 @@ export const upsertTelegramAccessTokenRecordToDatabase = async (
     customerEmailSnapshot:
       normalizeEmail(record.customer_email) ||
       nullIfEmpty(purchase.customerEmailSnapshot),
-    entitlementId: entitlement?.id ?? null,
+    entitlementId,
     expiresAt: parseRequiredDate(record.expires_at, createdAt),
     lastError: nullIfEmpty(record.last_error),
     linkKind: normalizeTokenLinkKind(record.link_kind),
@@ -354,6 +370,20 @@ export const upsertTelegramAccessTokenRecordToDatabase = async (
     updatedAt: now,
     usedAt: parseDate(record.used_at),
   };
+
+  return { createdAt, values };
+};
+
+export const upsertTelegramAccessTokenRecordToDatabase = async (
+  record: TelegramAccessTokenRecord,
+) => {
+  const { entitlementId, purchase } = await readTokenPurchase(record);
+  const { createdAt, values } = toTokenRowValues({
+    entitlementId,
+    now: new Date(),
+    purchase,
+    record,
+  });
   const ownerCanBeUpdated = or(
     isNull(telegramAccessTokens.telegramUserId),
     eq(telegramAccessTokens.telegramUserId, ""),
@@ -379,6 +409,72 @@ export const upsertTelegramAccessTokenRecordToDatabase = async (
   return (
     (await findTelegramAccessTokenRecordByTokenIdFromDatabase(record.token_id)) ?? record
   );
+};
+
+export type ChannelInviteRecordResult =
+  | { status: "recorded" }
+  | { expiresAt: string; status: "already_live"; tokenId: string; tokenValue: string };
+
+/**
+ * Writes a channel invite just created at Telegram, unless another server process
+ * wrote a live one for the same purchase and chat first: the success page, the
+ * purchase email and «Мой доступ» can ask at the same moment on different
+ * instances. One advisory lock per purchase; the check and the insert run on that
+ * one transaction, so no other connection is waited on while it is held. The
+ * caller revokes its own link when it lost.
+ */
+export const recordChannelInviteUnlessLive = async (
+  record: TelegramAccessTokenRecord,
+): Promise<ChannelInviteRecordResult> => {
+  const { entitlementId, purchase } = await readTokenPurchase(record);
+  const now = new Date();
+  const { createdAt, values } = toTokenRowValues({
+    entitlementId,
+    now,
+    purchase,
+    record,
+  });
+
+  return getDatabase().transaction(async (transaction) => {
+    await transaction.execute(
+      sql`select pg_advisory_xact_lock(hashtextextended(${`telegram-channel-invite:${purchase.id}`}, 0))`,
+    );
+
+    const [live] = await transaction
+      .select({
+        expiresAt: telegramAccessTokens.expiresAt,
+        tokenId: telegramAccessTokens.tokenId,
+        tokenValue: telegramAccessTokens.tokenValue,
+      })
+      .from(telegramAccessTokens)
+      .where(
+        and(
+          eq(telegramAccessTokens.purchaseId, purchase.id),
+          eq(telegramAccessTokens.chatId, values.chatId ?? ""),
+          eq(telegramAccessTokens.linkKind, "channel_invite"),
+          eq(telegramAccessTokens.status, "issued"),
+          gt(telegramAccessTokens.expiresAt, now),
+          isNotNull(telegramAccessTokens.tokenValue),
+        ),
+      )
+      .orderBy(desc(telegramAccessTokens.createdAt))
+      .limit(1);
+
+    if (live?.tokenValue) {
+      return {
+        expiresAt: live.expiresAt.toISOString(),
+        status: "already_live",
+        tokenId: live.tokenId,
+        tokenValue: live.tokenValue,
+      };
+    }
+
+    await transaction
+      .insert(telegramAccessTokens)
+      .values({ ...values, createdAt, tokenId: trim(record.token_id) });
+
+    return { status: "recorded" };
+  });
 };
 
 const isSpentTokenValue = (now: Date) =>
