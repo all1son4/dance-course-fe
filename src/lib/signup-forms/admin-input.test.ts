@@ -7,8 +7,8 @@ import {
   parseSignupFormSettings,
   parseSignupManualAnswer,
   parseSignupQuestionDraft,
-  slugFromTitle,
 } from "./admin-input";
+import { slugFromTitle } from "./slug";
 
 const PRODUCT_ID = "0b6f3a52-8f0e-4a39-9b9e-3a6f2c1d4e5f";
 
