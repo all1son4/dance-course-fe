@@ -1,4 +1,5 @@
 import { runStripeBackgroundJobs } from "@/app/api/stripe/webhook/_lib/background-jobs";
+import { pruneExpiredPersonalData } from "@/db/data-retention";
 import {
   deleteOldNightlyRuns,
   finishNightlyRun,
@@ -41,6 +42,7 @@ export const dailyMaintenanceSteps = {
   findStripePaymentsMissingFromSite,
   finishNightlyRun,
   generateAndDeliverMonthlySalesReport,
+  pruneExpiredPersonalData,
   revokeExpiredOnlineGroupHubAccess,
   revokeExpiredTelegramChannelAccess,
   runBusinessOperationOutboxJobs,
@@ -290,6 +292,18 @@ export async function runDailyMaintenance(
     failedSteps.push("old_records");
   }
 
+  // Personal data past its retention (waitlist, raw copies, checks, used links).
+  let personalDataError: string | null = null;
+  let personalDataResult: Awaited<ReturnType<typeof pruneExpiredPersonalData>> | null =
+    null;
+  try {
+    personalDataResult = await steps.pruneExpiredPersonalData(now);
+  } catch (error) {
+    logSafeError("Daily maintenance: failed to delete expired personal data", error);
+    personalDataError = "personal_data_retention_failed";
+    failedSteps.push("personal_data");
+  }
+
   if (runId) {
     try {
       await steps.finishNightlyRun(runId, { failedSteps, revokeFailures });
@@ -319,6 +333,8 @@ export async function runDailyMaintenance(
       paymentJobsError,
       paymentJobsResult,
       missingStripePayments,
+      personalDataError,
+      personalDataResult,
       stripeReconciliationError,
       spentInviteLinksError,
       spentInviteLinksResult,

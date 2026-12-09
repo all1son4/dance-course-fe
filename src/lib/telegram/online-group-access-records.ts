@@ -173,7 +173,6 @@ export const upsertBinding = async ({
   accessExpiresAt,
   chatId,
   database = getDatabase(),
-  inviteLink,
   purchase,
   telegramUserId,
   telegramUsername,
@@ -181,7 +180,6 @@ export const upsertBinding = async ({
   accessExpiresAt: string;
   chatId: string;
   database?: DatabaseExecutor;
-  inviteLink: string;
   purchase: OnlineGroupPurchase;
   telegramUserId: string;
   telegramUsername: string;
@@ -202,7 +200,8 @@ export const upsertBinding = async ({
     chatId,
     customerEmailSnapshot: purchase.customerEmailSnapshot,
     entitlementId: entitlement?.id ?? null,
-    inviteLink: inviteLink || null,
+    // The used invite is not kept: the token row holds it until the nightly erase.
+    inviteLink: null,
     lastSeenAt: now,
     offerId: purchase.offerId,
     productId: purchase.productId,
