@@ -16,7 +16,6 @@ import {
 import {
   findActiveTelegramUserBindingsFromDatabase,
   findTelegramUserBindingByPaymentIntentIdFromDatabase,
-  findTelegramUserBindingsByCustomerEmailFromDatabase,
   findTelegramUserBindingsByTelegramUserIdAndChatIdFromDatabase,
 } from "./telegram-user-binding-records";
 
@@ -38,7 +37,6 @@ export const domainRepositories = Object.freeze({
   telegramAccessReads: Object.freeze({
     findActiveBindings: findActiveTelegramUserBindingsFromDatabase,
     findBindingByPaymentIntentId: findTelegramUserBindingByPaymentIntentIdFromDatabase,
-    findBindingsByCustomerEmail: findTelegramUserBindingsByCustomerEmailFromDatabase,
     findBindingsByTelegramUserIdAndChatId:
       findTelegramUserBindingsByTelegramUserIdAndChatIdFromDatabase,
     findLatestTokenByPaymentIntentId:
