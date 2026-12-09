@@ -1,13 +1,13 @@
 import { loadEnvConfig } from "@next/env";
 
 import {
-  buildPurchaseAlertReplyMarkup,
-  buildPurchaseAlertText,
-} from "@/app/api/stripe/webhook/_lib/purchase-alert";
-import {
   createEmptyPaymentRecord,
   type PaymentRecordSnapshot,
 } from "@/lib/payment-record";
+import {
+  buildPurchaseAlertReplyMarkup,
+  buildPurchaseAlertText,
+} from "@/lib/stripe-events/purchase-alert";
 
 import { sendTelegramMessage } from "./bot-api";
 import { getTelegramAlertsBotToken, getTelegramAlertsChatId } from "./config";

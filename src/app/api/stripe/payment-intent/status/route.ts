@@ -12,8 +12,7 @@ import {
   getManagedPaymentIntentSnapshot,
   getStripeServer,
 } from "@/lib/stripe-checkout";
-
-import { scheduleStripeBackgroundJobs } from "../../webhook/_lib/background-jobs";
+import { scheduleStripeBackgroundJobs } from "@/lib/stripe-events/background-jobs";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;

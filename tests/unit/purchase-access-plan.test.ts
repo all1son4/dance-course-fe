@@ -1,12 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { buildPurchaseAlertText } from "@/app/api/stripe/webhook/_lib/purchase-alert";
-import {
-  getPurchaseAccessPlan,
-  isRejectedPurchaseAccessError,
-  needsPurchaseAccessJob,
-} from "@/app/api/stripe/webhook/_lib/side-effects/purchase-access";
 import {
   INSPIRATION_HUB_ACCESS_OFFER_ID,
   INSPIRATION_HUB_RENEWAL_OFFER_ID,
@@ -14,6 +8,12 @@ import {
   SELLABLE_PRODUCTS,
 } from "@/constants/sellable-products";
 import { createEmptyPaymentRecord } from "@/lib/payment-record";
+import { buildPurchaseAlertText } from "@/lib/stripe-events/purchase-alert";
+import {
+  getPurchaseAccessPlan,
+  isRejectedPurchaseAccessError,
+  needsPurchaseAccessJob,
+} from "@/lib/stripe-events/side-effects/purchase-access";
 
 const [STANDARD_OFFER] = SELLABLE_PRODUCTS["online-group-anna-strok"].offers;
 const FIRST_TOUCH_OFFER_ID = SELLABLE_PRODUCTS["first-touch"].offers[0].id;

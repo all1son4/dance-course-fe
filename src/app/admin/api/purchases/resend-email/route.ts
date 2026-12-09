@@ -1,4 +1,3 @@
-import { deliverPurchaseSuccessEmailFromOutbox } from "@/app/api/stripe/webhook/_lib/side-effects/purchase-email";
 import { findVerifiedSucceededStripeEvent } from "@/db/admin-operations";
 import { findPaymentRecordByIntentIdFromDatabase } from "@/db/payment-records";
 import { isAdminInviteLinksRequestAuthenticated } from "@/lib/admin-invite-links-auth";
@@ -12,6 +11,7 @@ import {
 import { consumeRequestRateLimit } from "@/lib/rate-limit";
 import { logSafeError } from "@/lib/safe-error-log";
 import { getStripeServer } from "@/lib/stripe-checkout";
+import { deliverPurchaseSuccessEmailFromOutbox } from "@/lib/stripe-events/side-effects/purchase-email";
 
 export const runtime = "nodejs";
 

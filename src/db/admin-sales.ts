@@ -1,12 +1,12 @@
 import { and, desc, eq, ilike, isNull, or, sql, type SQLWrapper } from "drizzle-orm";
 
-import { PURCHASES_LIST_LIMIT } from "@/app/admin/lib/admin.constants";
 import {
   ACCOUNTING_TIME_ZONE,
   getAccountingMonthRange,
   getAccountingMonthValue,
   getPreviousAccountingMonthValue,
 } from "@/lib/accounting-month";
+import { PURCHASES_LIST_LIMIT } from "@/lib/admin/purchases-list";
 import { toAdminSearchTokens } from "@/lib/admin/search-tokens";
 import { formatMinorAmount } from "@/lib/minor-amount";
 import { getAdminPurchaseLine } from "@/lib/sellable-products-localization";

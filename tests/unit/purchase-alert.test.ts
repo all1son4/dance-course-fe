@@ -1,15 +1,15 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import {
-  buildPurchaseAlertReplyMarkup,
-  buildPurchaseAlertText,
-} from "@/app/api/stripe/webhook/_lib/purchase-alert";
 import { SELLABLE_PRODUCTS_LIST } from "@/constants/sellable-products";
 import {
   createEmptyPaymentRecord,
   type PaymentRecordSnapshot,
 } from "@/lib/payment-record";
+import {
+  buildPurchaseAlertReplyMarkup,
+  buildPurchaseAlertText,
+} from "@/lib/stripe-events/purchase-alert";
 import type { OnlineGroupAccessState } from "@/lib/telegram/online-group-access-records";
 
 // Every access workflow the webhook can persist: the catalogue's own (read from it,
