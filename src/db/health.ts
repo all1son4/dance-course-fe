@@ -1,7 +1,9 @@
 import postgres from "postgres";
 
+import migrationJournal from "../../drizzle/meta/_journal.json";
 import { getDatabaseEnvSelection, getRequiredDatabaseUrlFromEnv } from "./env";
 import { loadDatabaseEnvConfig } from "./load-env";
+import { compareAppliedMigrations } from "./migration-policy";
 
 loadDatabaseEnvConfig();
 
@@ -105,14 +107,23 @@ const checkSchema = async () => {
       from drizzle.__drizzle_migrations
     `;
 
+    const migrations = drizzleMigrations ?? {
+      latest_created_at: null,
+      migration_count: 0,
+    };
+    const migrationCheck = compareAppliedMigrations(
+      migrations.migration_count,
+      migrationJournal.entries,
+    );
+
     return {
       existingTableCount: existingTables.size,
       missingTables,
-      migrations: drizzleMigrations ?? {
-        latest_created_at: null,
-        migration_count: 0,
-      },
-      status: missingTables.length === 0 ? ("ok" as const) : ("failed" as const),
+      migrations: { ...migrations, ...migrationCheck },
+      status:
+        missingTables.length === 0 && migrationCheck.pendingTags.length === 0
+          ? ("ok" as const)
+          : ("failed" as const),
     };
   } catch (error) {
     return {
