@@ -7,11 +7,16 @@
  *
  * Reads TELEGRAM_BOT_TOKEN and TELEGRAM_WEBHOOK_SECRET from the environment (or the
  * .env files @next/env loads) and never prints either. Setting keeps the pending
- * updates. The list of updates is the one the admin pulse checks.
+ * updates. The list of updates and the single connection are what the admin pulse
+ * checks.
  */
 import { loadEnvConfig } from "@next/env";
 
-import { TELEGRAM_WEBHOOK_UPDATES } from "../src/lib/telegram/bot-api";
+import {
+  TELEGRAM_WEBHOOK_MAX_CONNECTIONS,
+  TELEGRAM_WEBHOOK_UPDATES,
+  type TelegramWebhookInfo,
+} from "../src/lib/telegram/bot-api";
 
 loadEnvConfig(process.cwd(), process.env.NODE_ENV !== "production");
 
@@ -40,13 +45,7 @@ const call = async <T>(method: string, payload: Record<string, unknown> = {}) =>
 
 const show = async () => {
   const bot = await call<{ username: string }>("getMe");
-  const info = await call<{
-    allowed_updates?: string[];
-    last_error_date?: number;
-    last_error_message?: string;
-    pending_update_count: number;
-    url: string;
-  }>("getWebhookInfo");
+  const info = await call<TelegramWebhookInfo>("getWebhookInfo");
   const missing = TELEGRAM_WEBHOOK_UPDATES.filter(
     (update) => !info.allowed_updates?.includes(update),
   );
@@ -55,6 +54,7 @@ const show = async () => {
   print(`URL: ${info.url || "(none)"}`);
   print(`Updates: ${info.allowed_updates?.join(", ") ?? "(Telegram's default list)"}`);
   print(`Missing: ${missing.length > 0 ? missing.join(", ") : "nothing"}`);
+  print(`Connections: ${info.max_connections ?? "40 (Telegram's default)"}`);
   print(`Pending: ${info.pending_update_count}`);
   if (info.last_error_date) {
     print(
@@ -74,6 +74,7 @@ const main = async () => {
     await call("setWebhook", {
       allowed_updates: TELEGRAM_WEBHOOK_UPDATES,
       drop_pending_updates: false,
+      max_connections: TELEGRAM_WEBHOOK_MAX_CONNECTIONS,
       secret_token: secret,
       url: new URL("/api/telegram/webhook", siteUrl).toString(),
     });

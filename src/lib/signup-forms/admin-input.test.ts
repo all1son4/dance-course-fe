@@ -201,12 +201,12 @@ test("a row added by hand needs only a name; contacts are normalised like checko
   assert.equal(result.value.paid, true);
   assert.equal(result.value.telegram, null);
 
-  assert.deepEqual(parseSignupManualAnswer({ fullName: "Ирина" }), {
+  assert.deepEqual(parseSignupManualAnswer({ fullName: "Тест" }), {
     ok: true,
     value: {
       country: null,
       email: null,
-      fullName: "Ирина",
+      fullName: "Тест",
       instagram: null,
       note: "",
       offerId: null,

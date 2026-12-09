@@ -33,7 +33,12 @@ export const getDatabaseClient = () => {
       // The driver default is 30 seconds: longer than any wake needs, and a visitor
       // would look at a blank page that long when the database is really down.
       connect_timeout: RUNTIME_DATABASE_CONNECT_TIMEOUT_SECONDS,
+      // A connection left idle while the instance sleeps can be dead on waking, and
+      // a write on it fails once. Idle ones close after 20 s; every one is renewed
+      // after 30 minutes.
+      idle_timeout: 20,
       max: 5,
+      max_lifetime: 30 * 60,
       prepare: false,
     });
     watchDatabaseConnections(globalForDb.danceCoursePostgresClient);
