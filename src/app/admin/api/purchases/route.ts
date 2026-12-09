@@ -1,16 +1,9 @@
 import { getAdminPurchasesOverview, listAdminSalesMonths } from "@/db/admin-sales";
 import { setPolishSaleTerminalRecorded } from "@/db/polish-terminal-sales";
 import { getAccountingMonthValue } from "@/lib/accounting-month";
-import { isAdminInviteLinksRequestAuthenticated } from "@/lib/admin-invite-links-auth";
-import {
-  getBrowserJsonRequestErrorResponse,
-  jsonErrorNoStore,
-  jsonNoStore,
-  parseJsonBody,
-  rateLimitErrorResponse,
-} from "@/lib/http-security";
+import { readAdminWrite, refuseAdminRead } from "@/lib/admin/route-guard";
+import { jsonErrorNoStore, jsonNoStore } from "@/lib/http-security";
 import { formatReportMonthLabel, parseReportMonth } from "@/lib/monthly-sales-report";
-import { consumeRequestRateLimit } from "@/lib/rate-limit";
 import { logSafeError } from "@/lib/safe-error-log";
 
 export const runtime = "nodejs";
@@ -24,9 +17,8 @@ type SetTerminalRecordedBody = {
 };
 
 export async function GET(request: Request) {
-  if (!isAdminInviteLinksRequestAuthenticated(request)) {
-    return jsonErrorNoStore("unauthorized", { status: 401 });
-  }
+  const refused = await refuseAdminRead(request);
+  if (refused) return refused;
 
   try {
     const url = new URL(request.url);
@@ -72,37 +64,15 @@ export async function GET(request: Request) {
 }
 
 export async function PATCH(request: Request) {
-  if (!isAdminInviteLinksRequestAuthenticated(request)) {
-    return jsonErrorNoStore("unauthorized", { status: 401 });
-  }
-
-  const requestErrorResponse = getBrowserJsonRequestErrorResponse(
-    request,
-    MAX_BODY_BYTES,
-  );
-
-  if (requestErrorResponse) {
-    return requestErrorResponse;
-  }
-
-  const rateLimit = await consumeRequestRateLimit({
+  const write = await readAdminWrite<SetTerminalRecordedBody>(request, {
     keyPrefix: "admin:polish-terminal-sales",
     limit: 60,
-    onBackendUnavailable: "deny",
-    request,
-    windowMs: 60_000,
+    maxBodyBytes: MAX_BODY_BYTES,
   });
-
-  const rateLimitError = rateLimitErrorResponse(rateLimit);
-  if (rateLimitError) return rateLimitError;
+  if (write.response) return write.response;
+  const { body } = write;
 
   try {
-    const { body, errorResponse: bodyErrorResponse } =
-      await parseJsonBody<SetTerminalRecordedBody>(request, MAX_BODY_BYTES);
-
-    if (bodyErrorResponse) {
-      return bodyErrorResponse;
-    }
     const paymentIntentId =
       typeof body?.paymentIntentId === "string" ? body.paymentIntentId.trim() : "";
 

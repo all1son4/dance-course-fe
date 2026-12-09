@@ -1,20 +1,16 @@
 import { SELLABLE_PRODUCTS } from "@/constants/sellable-products";
-import { isAdminInviteLinksRequestAuthenticated } from "@/lib/admin-invite-links-auth";
+import {
+  readAdminWrite,
+  refuseAdminAction,
+  refuseAdminRead,
+} from "@/lib/admin/route-guard";
 import {
   deliverFirstTouchSalesStartCampaign,
   excludeEmailCampaignLead,
   FIRST_TOUCH_SALES_START_CAMPAIGN_KEY,
   getEmailCampaignAdminSnapshot,
 } from "@/lib/email-campaigns";
-import {
-  getBrowserJsonRequestErrorResponse,
-  isTrustedBrowserOrigin,
-  jsonErrorNoStore,
-  jsonNoStore,
-  parseJsonBody,
-  rateLimitErrorResponse,
-} from "@/lib/http-security";
-import { consumeRequestRateLimit } from "@/lib/rate-limit";
+import { jsonErrorNoStore, jsonNoStore } from "@/lib/http-security";
 import { logSafeError } from "@/lib/safe-error-log";
 import { getProductSaleState } from "@/lib/sales-availability";
 
@@ -24,42 +20,12 @@ export const runtime = "nodejs";
 
 const MAX_BODY_BYTES = 4 * 1024;
 
-const getRateLimitResponse = async ({
-  keyPrefix,
-  limit,
-  onBackendUnavailable,
-  request,
-}: {
-  keyPrefix: string;
-  limit: number;
-  onBackendUnavailable?: "local" | "deny";
-  request: Request;
-}) => {
-  const rateLimit = await consumeRequestRateLimit({
-    keyPrefix,
-    limit,
-    onBackendUnavailable,
-    request,
-    windowMs: 60_000,
-  });
-
-  return rateLimitErrorResponse(rateLimit);
-};
-
 export async function GET(request: Request) {
-  if (!isAdminInviteLinksRequestAuthenticated(request)) {
-    return jsonErrorNoStore("unauthorized", { status: 401 });
-  }
-
-  const rateLimitResponse = await getRateLimitResponse({
+  const refused = await refuseAdminRead(request, {
     keyPrefix: "admin:first-touch-broadcast:read",
     limit: 60,
-    request,
   });
-
-  if (rateLimitResponse) {
-    return rateLimitResponse;
-  }
+  if (refused) return refused;
 
   try {
     const snapshot = await getEmailCampaignAdminSnapshot(
@@ -77,24 +43,11 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  if (!isAdminInviteLinksRequestAuthenticated(request)) {
-    return jsonErrorNoStore("unauthorized", { status: 401 });
-  }
-
-  if (!isTrustedBrowserOrigin(request)) {
-    return jsonErrorNoStore("invalid_origin", { status: 403 });
-  }
-
-  const rateLimitResponse = await getRateLimitResponse({
+  const refused = await refuseAdminAction(request, {
     keyPrefix: "admin:first-touch-broadcast:send",
     limit: 10,
-    onBackendUnavailable: "deny",
-    request,
   });
-
-  if (rateLimitResponse) {
-    return rateLimitResponse;
-  }
+  if (refused) return refused;
 
   try {
     // The campaign email carries a checkout link. Sending it for a product whose
@@ -127,38 +80,13 @@ export async function POST(request: Request) {
 }
 
 export async function PATCH(request: Request) {
-  if (!isAdminInviteLinksRequestAuthenticated(request)) {
-    return jsonErrorNoStore("unauthorized", { status: 401 });
-  }
-
-  const requestErrorResponse = getBrowserJsonRequestErrorResponse(
-    request,
-    MAX_BODY_BYTES,
-  );
-
-  if (requestErrorResponse) {
-    return requestErrorResponse;
-  }
-
-  const rateLimitResponse = await getRateLimitResponse({
+  const write = await readAdminWrite<{ leadId?: string; scope?: string }>(request, {
     keyPrefix: "admin:first-touch-broadcast:exclude",
     limit: 40,
-    onBackendUnavailable: "deny",
-    request,
+    maxBodyBytes: MAX_BODY_BYTES,
   });
-
-  if (rateLimitResponse) {
-    return rateLimitResponse;
-  }
-
-  const { body, errorResponse: bodyErrorResponse } = await parseJsonBody<{
-    leadId?: string;
-    scope?: string;
-  }>(request, MAX_BODY_BYTES);
-
-  if (bodyErrorResponse) {
-    return bodyErrorResponse;
-  }
+  if (write.response) return write.response;
+  const { body } = write;
   const leadId = body?.leadId?.trim() ?? "";
   const scope =
     body?.scope === "global" ? "global" : body?.scope === "campaign" ? "campaign" : null;

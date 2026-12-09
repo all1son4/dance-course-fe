@@ -4,9 +4,9 @@ import test from "node:test";
 import { POST as sendMonthlySalesReport } from "@/app/admin/api/reports/monthly-sales/route";
 import { POST } from "@/app/admin/auth/route";
 import {
-  ADMIN_INVITE_LINKS_SESSION_COOKIE_NAME,
-  createAdminInviteLinksSessionCookieValue,
-} from "@/lib/admin-invite-links-auth";
+  ADMIN_SESSION_COOKIE_NAME,
+  createAdminSessionCookieValue,
+} from "@/lib/admin/session";
 
 test("admin login returns 503 when enforced distributed limiter is missing", async () => {
   const keys = [
@@ -59,13 +59,13 @@ test("admin report send is also blocked before side effects when Upstash is miss
     delete process.env.UPSTASH_REDIS_REST_URL;
     delete process.env.UPSTASH_REDIS_REST_TOKEN;
 
-    const cookieValue = createAdminInviteLinksSessionCookieValue();
+    const cookieValue = createAdminSessionCookieValue();
     const response = await sendMonthlySalesReport(
       new Request("https://example.test/admin/api/reports/monthly-sales", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          Cookie: `${ADMIN_INVITE_LINKS_SESSION_COOKIE_NAME}=${cookieValue}`,
+          Cookie: `${ADMIN_SESSION_COOKIE_NAME}=${cookieValue}`,
           Origin: "https://example.test",
         },
         body: JSON.stringify({ reportMonth: "2026-08" }),

@@ -3,11 +3,11 @@ import { parseSignupQuestionDraft } from "@/lib/signup-forms/admin-input";
 
 import {
   allUuids,
-  checkAdminDelete,
   failureResponse,
   invalidInputResponse,
   notFoundResponse,
-  readAdminWrite,
+  readFormWrite,
+  refuseFormDelete,
   resultResponse,
 } from "../../../route-guard";
 
@@ -17,7 +17,7 @@ type Context = { params: Promise<{ formId: string; questionId: string }> };
 
 /** Saves the dialog; an answered question comes back with a new id. */
 export async function PATCH(request: Request, { params }: Context) {
-  const write = await readAdminWrite(request);
+  const write = await readFormWrite(request);
   if (write.response) return write.response;
   const { formId, questionId } = await params;
   if (!allUuids(formId, questionId)) return notFoundResponse();
@@ -35,7 +35,7 @@ export async function PATCH(request: Request, { params }: Context) {
 
 /** «Удалить вопрос»: an answered one is only retired, its answers stay readable. */
 export async function DELETE(request: Request, { params }: Context) {
-  const refused = await checkAdminDelete(request);
+  const refused = await refuseFormDelete(request);
   if (refused) return refused;
   const { formId, questionId } = await params;
   if (!allUuids(formId, questionId)) return notFoundResponse();

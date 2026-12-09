@@ -7,7 +7,7 @@ import {
   saveSignupForm,
   startNextSignupRound,
 } from "@/db/signup-forms-admin";
-import { isAdminInviteLinksRequestAuthenticated } from "@/lib/admin-invite-links-auth";
+import { refuseAdminRead } from "@/lib/admin/route-guard";
 import { jsonNoStore } from "@/lib/http-security";
 import {
   parseSignupFormSettings,
@@ -17,13 +17,12 @@ import {
 
 import {
   allUuids,
-  checkAdminDelete,
   failureResponse,
   invalidInputResponse,
   notFoundResponse,
-  readAdminWrite,
+  readFormWrite,
+  refuseFormDelete,
   resultResponse,
-  unauthorizedResponse,
 } from "../route-guard";
 
 export const runtime = "nodejs";
@@ -32,7 +31,8 @@ type Context = { params: Promise<{ formId: string }> };
 
 /** One form for the editor; its preview link is made fresh on click (`preview/`). */
 export async function GET(request: Request, { params }: Context) {
-  if (!isAdminInviteLinksRequestAuthenticated(request)) return unauthorizedResponse();
+  const refused = await refuseAdminRead(request);
+  if (refused) return refused;
   const { formId } = await params;
   if (!allUuids(formId)) return notFoundResponse();
   try {
@@ -49,7 +49,7 @@ export async function GET(request: Request, { params }: Context) {
 
 /** The editor's «Сохранить». */
 export async function PATCH(request: Request, { params }: Context) {
-  const write = await readAdminWrite(request);
+  const write = await readFormWrite(request);
   if (write.response) return write.response;
   const { formId } = await params;
   if (!allUuids(formId)) return notFoundResponse();
@@ -67,7 +67,7 @@ export async function PATCH(request: Request, { params }: Context) {
  * `close`, or `next-round` with the new round's `label`.
  */
 export async function POST(request: Request, { params }: Context) {
-  const write = await readAdminWrite(request);
+  const write = await readFormWrite(request);
   if (write.response) return write.response;
   const { formId } = await params;
   if (!allUuids(formId)) return notFoundResponse();
@@ -96,7 +96,7 @@ export async function POST(request: Request, { params }: Context) {
 
 /** Only a form nobody has answered. */
 export async function DELETE(request: Request, { params }: Context) {
-  const refused = await checkAdminDelete(request);
+  const refused = await refuseFormDelete(request);
   if (refused) return refused;
   const { formId } = await params;
   if (!allUuids(formId)) return notFoundResponse();

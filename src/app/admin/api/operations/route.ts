@@ -5,7 +5,7 @@ import {
 } from "@/db/admin-operations";
 import { listOperationalEventGroups } from "@/db/operational-events";
 import { readOperationalDatabaseStatus } from "@/db/operational-status";
-import { isAdminInviteLinksRequestAuthenticated } from "@/lib/admin-invite-links-auth";
+import { refuseAdminRead } from "@/lib/admin/route-guard";
 import { titleOfEvent } from "@/lib/error-log/event-titles";
 import { explainErrorCode } from "@/lib/error-log/explanations";
 import { jsonErrorNoStore, jsonNoStore } from "@/lib/http-security";
@@ -18,9 +18,8 @@ export const runtime = "nodejs";
 const EVENTS_WINDOW_MS = 30 * DAY_MS;
 
 export async function GET(request: Request) {
-  if (!isAdminInviteLinksRequestAuthenticated(request)) {
-    return jsonErrorNoStore("unauthorized", { status: 401 });
-  }
+  const refused = await refuseAdminRead(request);
+  if (refused) return refused;
 
   try {
     const [status, inboxDeadLetters, outboxDeadLetters, problemEntitlements, events] =

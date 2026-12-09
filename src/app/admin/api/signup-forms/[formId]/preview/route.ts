@@ -1,5 +1,5 @@
 import { readSignupFormHead } from "@/db/signup-forms-admin";
-import { isAdminInviteLinksRequestAuthenticated } from "@/lib/admin-invite-links-auth";
+import { isAdminRequestAuthenticated } from "@/lib/admin/session";
 
 import {
   allUuids,
@@ -27,7 +27,7 @@ const redirectTo = (path: string, request: Request) =>
  * goes to the admin's sign-in.
  */
 export async function GET(request: Request, { params }: Context) {
-  if (!isAdminInviteLinksRequestAuthenticated(request)) {
+  if (!isAdminRequestAuthenticated(request)) {
     return redirectTo("/admin", request);
   }
   const { formId } = await params;

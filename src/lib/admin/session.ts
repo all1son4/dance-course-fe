@@ -4,8 +4,8 @@ import type { NextRequest } from "next/server";
 
 import { areEqualInTimingSafeWay } from "@/lib/http-security";
 
-export const ADMIN_INVITE_LINKS_SESSION_COOKIE_NAME = "admin_invite_links_session";
-export const ADMIN_INVITE_LINKS_SESSION_TTL_SECONDS = 30 * 24 * 60 * 60;
+export const ADMIN_SESSION_COOKIE_NAME = "admin_invite_links_session";
+export const ADMIN_SESSION_TTL_SECONDS = 30 * 24 * 60 * 60;
 
 const getConfiguredPassword = () => process.env.ADMIN_PASSWORD?.trim() ?? "";
 
@@ -61,10 +61,9 @@ const getCookieValueFromRequest = ({
   return getCookieValueFromHeader({ cookieHeader, cookieName });
 };
 
-export const isAdminInviteLinksPasswordConfigured = () =>
-  Boolean(getConfiguredPassword());
+export const isAdminPasswordConfigured = () => Boolean(getConfiguredPassword());
 
-export const isAdminInviteLinksPasswordValid = (candidatePassword: string) => {
+export const isAdminPasswordValid = (candidatePassword: string) => {
   const configuredPassword = getConfiguredPassword();
   const normalizedCandidate = candidatePassword.trim();
 
@@ -75,14 +74,14 @@ export const isAdminInviteLinksPasswordValid = (candidatePassword: string) => {
   return areEqualInTimingSafeWay(normalizedCandidate, configuredPassword);
 };
 
-export const createAdminInviteLinksSessionCookieValue = () => {
+export const createAdminSessionCookieValue = () => {
   const configuredPassword = getConfiguredPassword();
 
   if (!configuredPassword) {
     return "";
   }
 
-  const expiresAtUnix = getNowUnixSeconds() + ADMIN_INVITE_LINKS_SESSION_TTL_SECONDS;
+  const expiresAtUnix = getNowUnixSeconds() + ADMIN_SESSION_TTL_SECONDS;
   const signature = signSessionExpiry({
     expiresAtUnix,
     password: configuredPassword,
@@ -91,7 +90,7 @@ export const createAdminInviteLinksSessionCookieValue = () => {
   return `${expiresAtUnix}.${signature}`;
 };
 
-export const isAdminInviteLinksSessionCookieValid = (cookieValue: string) => {
+export const isAdminSessionCookieValid = (cookieValue: string) => {
   const configuredPassword = getConfiguredPassword();
   const normalizedCookieValue = cookieValue.trim();
 
@@ -118,13 +117,11 @@ export const isAdminInviteLinksSessionCookieValid = (cookieValue: string) => {
   return areEqualInTimingSafeWay(signature, expectedSignature);
 };
 
-export const isAdminInviteLinksRequestAuthenticated = (
-  request: Request | NextRequest,
-) => {
+export const isAdminRequestAuthenticated = (request: Request | NextRequest) => {
   const cookieValue = getCookieValueFromRequest({
-    cookieName: ADMIN_INVITE_LINKS_SESSION_COOKIE_NAME,
+    cookieName: ADMIN_SESSION_COOKIE_NAME,
     request,
   });
 
-  return isAdminInviteLinksSessionCookieValid(cookieValue);
+  return isAdminSessionCookieValid(cookieValue);
 };
