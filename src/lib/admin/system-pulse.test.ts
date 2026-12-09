@@ -93,6 +93,7 @@ test("before the first marked run the signal waits, not alarms", () => {
 
 const webhook = (overrides: Partial<TelegramWebhookInfo> = {}): TelegramWebhookInfo => ({
   allowed_updates: ["message", "chat_member"],
+  max_connections: 1,
   pending_update_count: 0,
   url: "https://example.test/api/telegram/webhook",
   ...overrides,
@@ -110,6 +111,17 @@ test("a webhook on Telegram's default list cannot see joins and is red", () => {
     const signal = telegramWebhookSignal(info, NOW);
     assert.equal(signal.tone, "danger");
     assert.equal(signal.value, "Не видит входы в чаты");
+  }
+});
+
+test("a webhook on several connections is yellow: updates can arrive out of order", () => {
+  for (const info of [
+    webhook({ max_connections: undefined }),
+    webhook({ max_connections: 40 }),
+  ]) {
+    const signal = telegramWebhookSignal(info, NOW);
+    assert.equal(signal.tone, "warning");
+    assert.equal(signal.value, "Не по порядку");
   }
 });
 

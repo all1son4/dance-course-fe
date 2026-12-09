@@ -32,6 +32,7 @@ import {
   enqueueOutboxJob,
   processOutboxJobByDeduplicationKey,
 } from "@/db/transactional-outbox";
+import { addWarsawCalendarDays } from "@/lib/inspiration-hub/calendar";
 import {
   createEmptyPaymentRecord,
   type PaymentRecordSnapshot,
@@ -40,6 +41,7 @@ import { deliverStripeOutboxJob } from "@/lib/stripe-events/outbox-delivery";
 import { isRejectedPurchaseAccessError } from "@/lib/stripe-events/side-effects/purchase-access";
 import { ensureOnlineGroupAccessForPayment } from "@/lib/telegram/online-group-access";
 import { syncOnlineGroupMembership } from "@/lib/telegram/online-group-membership";
+import { DAY_MS } from "@/lib/time";
 
 import { projectPayment } from "../helpers/project-payment";
 import { createTestTelegramUserIdPair } from "../helpers/telegram-user-id";
@@ -60,10 +62,12 @@ after(async () => {
 
 const [OWNER, OTHER] = createTestTelegramUserIdPair();
 const ROLLBACK = new Error("rollback_purchase_access_fixture");
-// Paid on 16 November 2026 at 10:00 Warsaw time; 56 days end on 11 January.
-const PAID_AT = new Date("2026-11-16T09:00:00.000Z");
-const PERIOD_END = new Date("2027-01-11T09:00:00.000Z");
-const RENEWED_AT = new Date("2026-12-16T09:00:00.000Z");
+// Paid yesterday, so the Hub period is running whenever the suite runs (the delivery
+// compares it with the real clock); 56 Warsaw calendar days later it ends, and the
+// renewal comes a month after the payment.
+const PAID_AT = new Date(Math.floor((Date.now() - DAY_MS) / 1000) * 1000);
+const PERIOD_END = addWarsawCalendarDays(PAID_AT, 56);
+const RENEWED_AT = new Date(PAID_AT.getTime() + 30 * DAY_MS);
 const ONLINE_GROUP = SELLABLE_PRODUCTS["online-group-anna-strok"];
 const [STANDARD_OFFER, PLUS_OFFER] = ONLINE_GROUP.offers;
 
@@ -130,7 +134,7 @@ async function insertCohort(tx: DatabaseTransaction): Promise<string> {
     .values({
       title: "Cohort 3",
       mainChatId: await insertChat(tx),
-      startsAt: new Date("2026-11-23T17:00:00.000Z"),
+      startsAt: new Date(PAID_AT.getTime() + 7 * DAY_MS),
       salesEnabled: true,
     })
     .returning({ id: onlineGroupCohorts.id });
