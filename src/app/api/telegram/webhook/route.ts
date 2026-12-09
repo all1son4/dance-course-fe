@@ -8,34 +8,14 @@ import {
 } from "@/lib/http-security";
 import { logSafeError } from "@/lib/safe-error-log";
 import {
-  getBuyerPurchaseLine,
-  shouldShowOfferToBuyerByOfferId,
-} from "@/lib/sellable-products-localization";
-import {
-  copyTelegramMessage,
   getTelegramChatMember,
   sendTelegramMessage,
   type TelegramChatMember,
 } from "@/lib/telegram/bot-api";
-import {
-  activateTelegramStartToken,
-  getActivatedPaymentsByTelegramUserId,
-} from "@/lib/telegram/bot-start-access";
 import { syncTelegramChannelMembership } from "@/lib/telegram/channel-membership";
 import { isActiveTelegramMember } from "@/lib/telegram/chat-membership";
-import {
-  getTelegramLessonSourceByOfferId,
-  getTelegramWebhookSecret,
-  isTelegramBotConfigured,
-} from "@/lib/telegram/config";
+import { getTelegramWebhookSecret, isTelegramBotConfigured } from "@/lib/telegram/config";
 import { syncOnlineGroupMembership } from "@/lib/telegram/online-group-membership";
-
-import {
-  BOT_COPY,
-  type BotLocale,
-  resolveBotLocale,
-  resolvePurchaseBotLocale,
-} from "./_lib/bot-copy";
 
 export const runtime = "nodejs";
 
@@ -49,7 +29,6 @@ type TelegramIncomingMessage = {
   };
   from?: {
     id?: number;
-    language_code?: string;
     username?: string;
   };
   text?: string;
@@ -72,18 +51,11 @@ type TelegramUpdate = {
   message?: TelegramIncomingMessage;
 };
 
-type TelegramWebhookFallback = {
-  chatId: number | null;
-  locale: BotLocale;
-};
-
 type TelegramMessageContext = {
   chatId: number;
   chatType: string;
-  commandPayload: string;
   message: TelegramIncomingMessage;
   normalizedCommand: string;
-  preferredLocale: BotLocale;
   telegramUserId: string;
   telegramUsername: string;
 };
@@ -95,199 +67,15 @@ type TelegramMessageEnvelope = Pick<
 
 type TelegramMembershipStatus = "joined" | "left";
 
-const BOT_COMMANDS = {
-  help: "/help",
-  myLessons: "/my_lessons",
-  registerChat: "/register_chat",
-  start: "/start",
+/** The bot answers one command, /register_chat, and only in a group; private messages get no reply. */
+const REGISTER_CHAT_COMMAND = "/register_chat";
+
+// Chat registration is the admins' command: its replies are always Russian.
+const ADMIN_CHAT_COPY = {
+  groupRegistered: "Чат зарегистрирован для продлений.",
+  groupRegistrationForbidden:
+    "Зарегистрировать чат может только его владелец или администратор.",
 } as const;
-
-const getBotCopy = (locale: BotLocale) => BOT_COPY[locale];
-
-const buildHelpText = (locale: BotLocale) => {
-  const copy = getBotCopy(locale);
-
-  return [copy.helpTitle, copy.startCommand, copy.myLessonsCommand].join("\n");
-};
-
-const sendPurchasedLessons = async ({
-  chatId,
-  preferredLocale,
-  telegramUserId,
-}: {
-  chatId: number;
-  preferredLocale: BotLocale;
-  telegramUserId: string;
-}) => {
-  const baseCopy = getBotCopy(preferredLocale);
-  const payments = await getActivatedPaymentsByTelegramUserId(telegramUserId);
-
-  if (payments.length === 0) {
-    await sendTelegramMessage({
-      chatId,
-      text: baseCopy.noPurchases,
-    });
-    return;
-  }
-
-  for (const payment of payments) {
-    const locale = resolvePurchaseBotLocale({
-      checkoutLocale: payment.checkout_locale,
-    });
-    const copy = getBotCopy(locale);
-    // The stored purchase line is Russian for the admin; the buyer gets her own language.
-    const purchaseLine =
-      getBuyerPurchaseLine({
-        locale,
-        offerId: payment.offer_id,
-        showOfferLabel: shouldShowOfferToBuyerByOfferId(payment.offer_id),
-      }) ||
-      payment.product_title ||
-      payment.purchase_item;
-    const lessonSource = getTelegramLessonSourceByOfferId({
-      lessonLanguage: payment.lesson_language,
-      locale,
-      offerId: payment.offer_id,
-    });
-
-    if (!lessonSource) {
-      await sendTelegramMessage({
-        chatId,
-        text: `${copy.sourceMissing}\n\n${purchaseLine}`,
-      });
-      continue;
-    }
-
-    await sendTelegramMessage({
-      chatId,
-      text: `${copy.lessonPrefix} ${lessonSource.lessonTitle}`,
-    });
-
-    try {
-      await copyTelegramMessage({
-        sourceChatId: lessonSource.sourceChatId,
-        sourceMessageId: lessonSource.sourceMessageId,
-        targetChatId: chatId,
-      });
-    } catch (error) {
-      // No Telegram user id in the log: the payment intent names the purchase.
-      logSafeError("Failed to copy Telegram lesson message", error, {
-        reference: payment.payment_intent_id,
-      });
-      await sendTelegramMessage({
-        chatId,
-        text: `${copy.lessonDeliveryFailed}\n\n${purchaseLine}`,
-      });
-    }
-  }
-};
-
-const handleStartCommand = async ({
-  chatId,
-  commandPayload,
-  preferredLocale,
-  telegramUserId,
-  telegramUsername,
-}: {
-  chatId: number;
-  commandPayload: string;
-  preferredLocale: BotLocale;
-  telegramUserId: string;
-  telegramUsername: string;
-}) => {
-  const preferredCopy = getBotCopy(preferredLocale);
-
-  if (!commandPayload) {
-    await sendTelegramMessage({
-      chatId,
-      text: [
-        preferredCopy.intro,
-        preferredCopy.startHint,
-        "",
-        buildHelpText(preferredLocale),
-      ].join("\n"),
-    });
-    return;
-  }
-
-  await sendTelegramMessage({
-    chatId,
-    text: preferredCopy.checkingAccess,
-  });
-
-  const activationResult = await activateTelegramStartToken({
-    telegramUserId,
-    telegramUsername,
-    tokenValue: commandPayload,
-  });
-
-  switch (activationResult.status) {
-    case "activated": {
-      const locale = resolvePurchaseBotLocale({
-        checkoutLocale: activationResult.paymentRecord.checkout_locale,
-      });
-      const copy = getBotCopy(locale);
-
-      await sendTelegramMessage({
-        chatId,
-        text: copy.accessConfirmed,
-      });
-      await sendPurchasedLessons({
-        chatId,
-        preferredLocale: locale,
-        telegramUserId,
-      });
-      return;
-    }
-    case "already_activated": {
-      const locale = resolvePurchaseBotLocale({
-        checkoutLocale: activationResult.paymentRecord.checkout_locale,
-      });
-      const copy = getBotCopy(locale);
-
-      await sendTelegramMessage({
-        chatId,
-        text: copy.alreadyActivated,
-      });
-      await sendPurchasedLessons({
-        chatId,
-        preferredLocale: locale,
-        telegramUserId,
-      });
-      return;
-    }
-    case "expired":
-      await sendTelegramMessage({
-        chatId,
-        text: preferredCopy.expired,
-      });
-      return;
-    case "token_claimed_by_another_user":
-      await sendTelegramMessage({
-        chatId,
-        text: preferredCopy.tokenClaimedByAnotherUser,
-      });
-      return;
-    case "token_already_used":
-      await sendTelegramMessage({
-        chatId,
-        text: preferredCopy.tokenAlreadyUsed,
-      });
-      return;
-    case "not_available":
-      await sendTelegramMessage({
-        chatId,
-        text: preferredCopy.notAvailable,
-      });
-      return;
-    case "invalid_token":
-    default:
-      await sendTelegramMessage({
-        chatId,
-        text: preferredCopy.invalidToken,
-      });
-  }
-};
 
 const getOkWebhookResponse = () =>
   jsonNoStore({
@@ -415,7 +203,7 @@ const handleTelegramGroupMessage = async ({
   telegramUserId,
   telegramUsername,
 }: TelegramMessageContext): Promise<Response> => {
-  if (normalizedCommand !== BOT_COMMANDS.registerChat) {
+  if (normalizedCommand !== REGISTER_CHAT_COMMAND) {
     return getOkWebhookResponse();
   }
 
@@ -430,8 +218,7 @@ const handleTelegramGroupMessage = async ({
   ) {
     await sendTelegramMessage({
       chatId,
-      // Chat registration is the admins' command: its replies are always Russian.
-      text: BOT_COPY.ru.groupRegistrationForbidden,
+      text: ADMIN_CHAT_COPY.groupRegistrationForbidden,
     });
 
     return getOkWebhookResponse();
@@ -447,54 +234,7 @@ const handleTelegramGroupMessage = async ({
 
   await sendTelegramMessage({
     chatId,
-    text: `${BOT_COPY.ru.groupRegistered}\n${savedChat.title}\nID: ${savedChat.chatId}`,
-  });
-
-  return getOkWebhookResponse();
-};
-
-const handleTelegramPrivateMessage = async ({
-  chatId,
-  commandPayload,
-  normalizedCommand,
-  preferredLocale,
-  telegramUserId,
-  telegramUsername,
-}: TelegramMessageContext): Promise<Response> => {
-  if (normalizedCommand === BOT_COMMANDS.start) {
-    await handleStartCommand({
-      chatId,
-      commandPayload,
-      preferredLocale,
-      telegramUserId,
-      telegramUsername,
-    });
-
-    return getOkWebhookResponse();
-  }
-
-  if (normalizedCommand === BOT_COMMANDS.myLessons) {
-    await sendPurchasedLessons({
-      chatId,
-      preferredLocale,
-      telegramUserId,
-    });
-
-    return getOkWebhookResponse();
-  }
-
-  if (normalizedCommand === BOT_COMMANDS.help) {
-    await sendTelegramMessage({
-      chatId,
-      text: buildHelpText(preferredLocale),
-    });
-
-    return getOkWebhookResponse();
-  }
-
-  await sendTelegramMessage({
-    chatId,
-    text: `${getBotCopy(preferredLocale).unknownCommand}\n\n${buildHelpText(preferredLocale)}`,
+    text: `${ADMIN_CHAT_COPY.groupRegistered}\n${savedChat.title}\nID: ${savedChat.chatId}`,
   });
 
   return getOkWebhookResponse();
@@ -520,69 +260,27 @@ const getTelegramMessageEnvelope = (
   };
 };
 
-const handleTelegramMessage = async ({
-  fallback,
-  update,
-}: {
-  fallback: TelegramWebhookFallback;
-  update: TelegramUpdate | null;
-}): Promise<Response> => {
+const handleTelegramMessage = async (
+  update: TelegramUpdate | null,
+): Promise<Response> => {
   const envelope = getTelegramMessageEnvelope(update);
 
-  if (!envelope) {
+  // Nobody is meant to write to the bot: a private message gets no reply.
+  if (!envelope || envelope.chatType === "private") {
     return getOkWebhookResponse();
   }
 
   const { chatId, chatType, message, telegramUserId } = envelope;
-  const telegramUsername = message.from?.username?.trim() ?? "";
-  const preferredLocale = resolveBotLocale(message.from?.language_code);
-
-  // Set fallback routing before parsing commands so downstream failures notify
-  // the same private or group chat as the original update.
-  fallback.chatId = chatId;
-  fallback.locale = preferredLocale;
-
   const text = message.text?.trim() ?? "";
-  const [command = "", commandPayload = ""] = text.split(/\s+/, 2);
-  const normalizedCommand = command.split("@")[0]?.trim() ?? "";
-  const context: TelegramMessageContext = {
+  const [command = ""] = text.split(/\s+/, 1);
+
+  return handleTelegramGroupMessage({
     chatId,
     chatType,
-    commandPayload,
     message,
-    normalizedCommand,
-    preferredLocale,
+    normalizedCommand: command.split("@")[0]?.trim() ?? "",
     telegramUserId,
-    telegramUsername,
-  };
-
-  return chatType === "private"
-    ? handleTelegramPrivateMessage(context)
-    : handleTelegramGroupMessage(context);
-};
-
-const handleTelegramWebhookError = async ({
-  error,
-  fallback,
-}: {
-  error: unknown;
-  fallback: TelegramWebhookFallback;
-}): Promise<Response> => {
-  logSafeError("Failed to process Telegram webhook", error);
-
-  if (fallback.chatId) {
-    try {
-      await sendTelegramMessage({
-        chatId: fallback.chatId,
-        text: getBotCopy(fallback.locale).temporaryIssue,
-      });
-    } catch (telegramError) {
-      logSafeError("Failed to send Telegram fallback error message", telegramError);
-    }
-  }
-
-  return jsonErrorNoStore("telegram_webhook_failed", {
-    status: 500,
+    telegramUsername: message.from?.username?.trim() ?? "",
   });
 };
 
@@ -592,11 +290,6 @@ export async function POST(request: Request) {
   if (validationError) {
     return validationError;
   }
-
-  const fallback: TelegramWebhookFallback = {
-    chatId: null,
-    locale: "ru",
-  };
 
   try {
     const { body: update, errorResponse: bodyErrorResponse } =
@@ -611,14 +304,11 @@ export async function POST(request: Request) {
       return await handleTelegramChatMemberUpdate(chatMemberUpdate);
     }
 
-    return await handleTelegramMessage({
-      fallback,
-      update,
-    });
+    return await handleTelegramMessage(update);
   } catch (error) {
-    return handleTelegramWebhookError({
-      error,
-      fallback,
-    });
+    // No message to the chat: the 500 makes Telegram deliver the update again.
+    logSafeError("Failed to process Telegram webhook", error);
+
+    return jsonErrorNoStore("telegram_webhook_failed", { status: 500 });
   }
 }

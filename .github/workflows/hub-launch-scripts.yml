@@ -15,8 +15,6 @@ on:
         type: choice
         options:
           - health
-          - transfer-dry-run
-          - transfer-write
           - expiry-preview
           - seed-catalog
           - verify-catalog
@@ -26,7 +24,7 @@ on:
         type: string
         default: ""
       confirmation:
-        description: Type run-<task> exactly, e.g. run-transfer-dry-run
+        description: Type run-<task> exactly, e.g. run-health
         required: true
         type: string
 
@@ -113,11 +111,8 @@ jobs:
             echo "::error::Add DATABASE_URL_UNPOOLED to the Production environment."
             exit 1
           fi
-          input="scripts/launch/hub-launch-transfer.prod.json"
           case "${TASK}" in
             health) npm run db:health ;;
-            transfer-dry-run) npm run db:hub:launch-transfer -- --input "${input}" ;;
-            transfer-write) npm run db:hub:launch-transfer -- --input "${input}" --write ;;
             expiry-preview)
               if [ -n "${AT}" ]; then
                 npm run db:hub:expiry-preview -- --at "${AT}"
