@@ -63,7 +63,11 @@ export const describeErrorCode = (error: unknown): ErrorCode => {
   if (resend) return { area: "email", code: `resend: HTTP ${resend[1]}` };
   if (message === "resend_request_timeout")
     return { area: "email", code: "resend: timeout" };
-  if (message === "missing_resend_api_key") return { area: "email", code: message };
+  if (
+    message === "missing_resend_api_key" ||
+    message === "resend_idempotent_payload_changed"
+  )
+    return { area: "email", code: message };
 
   const stripe = stripeCodeOf(error);
   if (stripe) return { area: "stripe", code: `stripe: ${stripe}` };

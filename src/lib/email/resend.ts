@@ -1,3 +1,4 @@
+import { logSafeError } from "@/lib/safe-error-log";
 const resendApiKey = process.env.RESEND_API_KEY?.trim() ?? "";
 /**
  * Two senders (owner, 2026-11-18): payments — the purchase email with its invoice
@@ -115,13 +116,20 @@ export const sendResendEmail = async ({
   if (!response.ok) {
     const responseText = await response.text();
 
-    // The key was already used for this email: an earlier attempt that timed out on
-    // our side was delivered. Sending again would only duplicate it.
+    // Resend: the key "has already been used on a request that had a different
+    // payload". That email went out (an earlier attempt that timed out on our side),
+    // so sending again would only duplicate it. The person has its earlier version,
+    // though, and «Система» shows that it happened.
     if (
       idempotencyKey?.trim() &&
       response.status === 409 &&
       responseText.includes("invalid_idempotent_request")
     ) {
+      logSafeError(
+        "An email went out in its earlier version",
+        new Error("resend_idempotent_payload_changed"),
+        { severity: "warning" },
+      );
       return { emailId: "" };
     }
 

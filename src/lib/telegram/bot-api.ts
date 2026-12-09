@@ -403,12 +403,20 @@ export const getTelegramChatMemberCount = async ({
  * (`chat_member`, which Telegram leaves out unless it is asked for by name).
  */
 export const TELEGRAM_WEBHOOK_UPDATES = ["message", "chat_member"] as const;
+/**
+ * One connection: Telegram then delivers updates one after another. With several
+ * (40 by default) a late «left» can land after a newer «joined» and mark someone
+ * who is in the chat as gone.
+ */
+export const TELEGRAM_WEBHOOK_MAX_CONNECTIONS = 1;
 
 export type TelegramWebhookInfo = {
   /** Absent when the webhook takes Telegram's default list, which has no chat_member. */
   allowed_updates?: string[];
   last_error_date?: number;
   last_error_message?: string;
+  /** Absent means Telegram's default of 40 connections at once. */
+  max_connections?: number;
   pending_update_count: number;
   url: string;
 };
