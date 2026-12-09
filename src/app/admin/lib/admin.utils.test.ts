@@ -18,6 +18,13 @@ test("a cohort start typed as Warsaw time is the same moment on every device", (
   assert.equal(parseWarsawDateTimeInput("not a date"), "");
 });
 
+// One rule with the Hub calendar: the autumn hour that happens twice is its first
+// occurrence, the spring hour that never happens moves forward by the gap.
+test("a Warsaw time typed in a clock-change hour means the same moment as in the Hub", () => {
+  assert.equal(parseWarsawDateTimeInput("2026-10-25T02:30"), "2026-10-25T00:30:00.000Z");
+  assert.equal(parseWarsawDateTimeInput("2026-03-29T02:30"), "2026-03-29T01:30:00.000Z");
+});
+
 test("a stored start is shown back in Warsaw time", () => {
   assert.equal(formatDateTimeInput("2026-11-23T17:00:00.000Z"), "2026-11-23T18:00");
   assert.equal(formatDateTimeInput("2026-08-10T06:00:00.000Z"), "2026-08-10T08:00");

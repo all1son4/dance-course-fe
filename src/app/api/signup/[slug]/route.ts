@@ -9,13 +9,13 @@ import {
 } from "@/lib/http-security";
 import { consumeRequestRateLimit } from "@/lib/rate-limit";
 import { logSafeError } from "@/lib/safe-error-log";
-import { isUuid } from "@/lib/signup-forms/admin-input";
 import { buildSignupFormRules, getSignupTariffs } from "@/lib/signup-forms/form-rules";
 import { resolveSignupLocale } from "@/lib/signup-forms/form-state";
 import {
   type SignupAnswerInput,
   validateSignupAnswer,
 } from "@/lib/signup-forms/submission";
+import { isUuid } from "@/lib/uuid";
 
 export const runtime = "nodejs";
 

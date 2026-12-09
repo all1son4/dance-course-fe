@@ -7,13 +7,14 @@ import {
 } from "@/db/signup-forms-admin";
 import { refuseAdminRead } from "@/lib/admin/route-guard";
 import { API_NO_STORE_HEADERS, jsonNoStore } from "@/lib/http-security";
-import { isUuid, parseSignupManualAnswer } from "@/lib/signup-forms/admin-input";
+import { parseSignupManualAnswer } from "@/lib/signup-forms/admin-input";
 import { buildCsv } from "@/lib/signup-forms/answers-csv";
 import {
   answersTableQuestions,
   answerText,
   questionTitle,
 } from "@/lib/signup-forms/answers-table";
+import { isUuid } from "@/lib/uuid";
 
 import {
   allUuids,
