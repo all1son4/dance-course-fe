@@ -17,6 +17,11 @@ export type TVideoPlayerProps = {
   /** Outer box height; "auto" leaves it to `aspectRatio`. */
   height?: string;
   aspectRatio?: string;
+  /**
+   * Corner rounding. A page that rounds the player with an outer box passes
+   * "inherit", so the player carries the same corners itself: browsers animate
+   * the player alone when it leaves full screen, outside the box's clipping.
+   */
   radius?: string;
   /**
    * Average colour of `poster`, painted behind it while it loads so the box

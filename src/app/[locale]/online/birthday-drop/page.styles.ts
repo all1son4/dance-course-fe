@@ -119,7 +119,7 @@ export const BirthdayVideoContent = styled.div`
   }
 
   @media (max-width: 767px) {
-    & button {
+    & button[data-video-play] {
       width: 70px;
       height: 70px;
     }
