@@ -28,8 +28,11 @@ import {
 } from "./VideoPlayer.styles";
 import type { TVideoPlayerProps } from "./VideoPlayer.types";
 
-/** How long the controls stay after the last pointer move, tap or use. */
-const CONTROLS_HIDE_DELAY_MS = 2000;
+/**
+ * How long the controls stay after the last pointer move, tap or use. A tap
+ * gets longer: a phone user first looks at the controls, then decides.
+ */
+const CONTROLS_HIDE_DELAY_MS = { mouse: 2000, touch: 3000 } as const;
 
 const INSTAGRAM_HOST = "instagram.com";
 const INSTAGRAM_SHORT_HOST = "instagr.am";
@@ -126,13 +129,16 @@ export default function VideoPlayer({
   const showControls = useCallback(() => {
     setAreControlsShown(true);
     if (hideTimerRef.current !== null) window.clearTimeout(hideTimerRef.current);
-    hideTimerRef.current = window.setTimeout(() => {
-      hideTimerRef.current = null;
-      // A keyboard user working the controls keeps them.
-      const focused = document.activeElement;
-      if (focused?.closest("[data-video-controls]")) return;
-      setAreControlsShown(false);
-    }, CONTROLS_HIDE_DELAY_MS);
+    hideTimerRef.current = window.setTimeout(
+      () => {
+        hideTimerRef.current = null;
+        // A keyboard user working the controls keeps them.
+        const focused = document.activeElement;
+        if (focused?.closest("[data-video-controls]")) return;
+        setAreControlsShown(false);
+      },
+      CONTROLS_HIDE_DELAY_MS[lastPointerTypeRef.current === "mouse" ? "mouse" : "touch"],
+    );
   }, []);
 
   useEffect(
