@@ -123,12 +123,13 @@ export const VideoWrap = styled.div<VideoWrapProps>`
   --vp-icon-size: ${({ $iconSize }) => $iconSize};
   --vp-poster-color: ${({ $posterColor }) => $posterColor ?? "var(--ink)"};
 
-  /* Every size follows the player's own width (owner, 2026-12-10: right on
-     any screen), so a card, a phone, a desktop page and full screen each get
-     their own scale. Used by the children, where cqw means this box. */
+  /* The controls follow the player's own width (owner, 2026-12-10: right on
+     any screen), so a phone, a desktop page and full screen each get their
+     own scale. Used by the children, where cqw means this box. */
   container-type: inline-size;
-  --vp-play: min(var(--vp-button-size), max(64px, 20cqw));
-  --vp-play-icon: min(var(--vp-icon-size), calc(var(--vp-play) * 0.5));
+  /* The glass play button keeps its own sizes (props, page rules). */
+  --vp-play: var(--vp-button-size);
+  --vp-play-icon: var(--vp-icon-size);
   --vp-ctrl: clamp(34px, 5cqw, 46px);
   --vp-ctrl-icon: calc(var(--vp-ctrl) * 0.45);
   --vp-ctrl-gap: clamp(6px, 1.1cqw, 12px);

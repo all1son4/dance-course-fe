@@ -350,6 +350,7 @@ export default function VideoPlayer({
         onClick={handlePlay}
         $isPlaying={isPlaying}
         ref={playButtonRef}
+        data-video-play
       >
         <Play />
       </CenterButton>
