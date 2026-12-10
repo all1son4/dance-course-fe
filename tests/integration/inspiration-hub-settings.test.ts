@@ -59,6 +59,7 @@ test("Hub settings can be saved for a registered chat with default ID and dates"
       VALUES (${chatId})
       RETURNING id, telegram_chat_id, created_at, updated_at
     `;
+    assert.ok(settings);
 
     assert.equal(settings.id, 1);
     assert.equal(settings.telegram_chat_id, chatId);
@@ -87,6 +88,7 @@ test("Hub settings reject a second row", async () => {
     const [result] = await tx<{ count: number }[]>`
       SELECT count(*)::int AS count FROM inspiration_hub_settings
     `;
+    assert.ok(result);
     assert.equal(result.count, 1);
   });
 });
@@ -154,6 +156,7 @@ test("a configured Hub chat cannot be deleted while the settings reference it", 
     const [result] = await tx<{ count: number }[]>`
       SELECT count(*)::int AS count FROM telegram_chats WHERE chat_id = ${chatId}
     `;
+    assert.ok(result);
     assert.equal(result.count, 1);
   });
 });

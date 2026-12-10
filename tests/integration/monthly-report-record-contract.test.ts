@@ -82,6 +82,7 @@ test("monthly CSV includes the first and last sale of the Warsaw month only once
   try {
     for (const [index, fixture] of cases.entries()) {
       const paymentIntentId = paymentIds[index];
+      assert.ok(paymentIntentId);
       const [purchase] = await client<{ id: string }[]>`
         INSERT INTO purchases (
           payment_intent_id, amount_minor, currency, stripe_status, outcome,
@@ -135,7 +136,7 @@ test("monthly CSV includes the first and last sale of the Warsaw month only once
     assert.equal(report.sha256, createHash("sha256").update(expectedCsv).digest("hex"));
     assert.equal(fetchMock.mock.callCount(), 0);
   } finally {
-    await client`DELETE FROM stripe_events WHERE payment_intent_id IN (${paymentIds[0]}, ${paymentIds[1]}, ${paymentIds[2]}, ${paymentIds[3]})`;
-    await client`DELETE FROM purchases WHERE payment_intent_id IN (${paymentIds[0]}, ${paymentIds[1]}, ${paymentIds[2]}, ${paymentIds[3]})`;
+    await client`DELETE FROM stripe_events WHERE payment_intent_id IN ${client(paymentIds)}`;
+    await client`DELETE FROM purchases WHERE payment_intent_id IN ${client(paymentIds)}`;
   }
 });

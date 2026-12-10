@@ -217,13 +217,18 @@ export const verifyTelegramLoginIdToken = async (
   idToken: string,
   expectedNonce?: string,
 ) => {
-  const tokenParts = idToken.trim().split(".");
+  const [encodedHeader, encodedPayload, encodedSignature, ...extraParts] = idToken
+    .trim()
+    .split(".");
 
-  if (tokenParts.length !== 3) {
+  if (
+    encodedHeader === undefined ||
+    encodedPayload === undefined ||
+    encodedSignature === undefined ||
+    extraParts.length > 0
+  ) {
     throw new Error("telegram_login_invalid_token");
   }
-
-  const [encodedHeader, encodedPayload, encodedSignature] = tokenParts;
   const header = parseJwtPart<{ alg?: string; kid?: string }>(encodedHeader);
   const claims = parseJwtPart<TelegramLoginClaims>(encodedPayload);
   const findKey = (keys: Awaited<ReturnType<typeof getTelegramJwks>>) =>

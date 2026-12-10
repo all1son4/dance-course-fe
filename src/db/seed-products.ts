@@ -157,6 +157,8 @@ const main = async () => {
           })
           .returning({ id: products.id });
 
+        if (!savedProduct) throw new Error("seed_product_upsert_returned_no_row");
+
         productCount += 1;
 
         for (const [sortIndex, offer] of product.offers.entries()) {
@@ -178,6 +180,8 @@ const main = async () => {
               target: productOffers.externalOfferId,
             })
             .returning({ id: productOffers.id });
+
+          if (!savedOffer) throw new Error("seed_offer_upsert_returned_no_row");
 
           offerCount += 1;
 

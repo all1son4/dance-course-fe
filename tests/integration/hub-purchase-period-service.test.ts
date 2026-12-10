@@ -440,7 +440,10 @@ test(
           (left.startsAt?.getTime() ?? 0) - (right.startsAt?.getTime() ?? 0),
       );
       for (let index = 1; index < ordered.length; index += 1) {
-        assert.deepEqual(ordered[index].startsAt, ordered[index - 1].expiresAt);
+        const previous = ordered[index - 1];
+        const current = ordered[index];
+        assert.ok(previous && current);
+        assert.deepEqual(current.startsAt, previous.expiresAt);
       }
     } finally {
       await db.transaction(async (tx) => {

@@ -218,7 +218,11 @@ for (const kind of [
 
   test(`${kind} stops after three failures and preserves the last error without a final wait`, async (context) => {
     context.mock.timers.enable({ apis: ["setTimeout"] });
-    const errors = [retryFailure(kind, 1), retryFailure(kind, 2), retryFailure(kind, 3)];
+    const errors = [
+      retryFailure(kind, 1),
+      retryFailure(kind, 2),
+      retryFailure(kind, 3),
+    ] as const;
     let calls = 0;
     const observed = observeRetry(async () => {
       const error = errors[calls];

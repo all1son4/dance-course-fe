@@ -39,6 +39,7 @@ const createForm = async (
     INSERT INTO signup_forms (slug, title_en, description_en, published_at)
     VALUES (${slug}, 'Test form', 'A form for tests.', ${published ? new Date() : null})
     RETURNING id`;
+  assert.ok(form);
   if (open) {
     await client`
       INSERT INTO signup_form_rounds (form_id, label, is_open, opened_at)

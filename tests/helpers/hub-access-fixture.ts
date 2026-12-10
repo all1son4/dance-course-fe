@@ -1,3 +1,4 @@
+import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 
 import type postgres from "postgres";
@@ -43,6 +44,8 @@ export const withHubAccessFixture = async (
         VALUES (${`pi_hub_source_${suffix}`}, 4000, 'eur', 'succeeded', 'succeeded')
         RETURNING id
       `;
+      assert.ok(cohort);
+      assert.ok(purchase);
 
       await run({
         cohortId: cohort.id,

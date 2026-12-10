@@ -47,15 +47,20 @@ const getEditDistance = (left: string, right: string) => {
       row === 0 ? column : column === 0 ? row : 0,
     ),
   );
+  // Every cell read below lies inside the table built above.
+  const at = (row: number, column: number) =>
+    distances[row]?.[column] ?? Number.POSITIVE_INFINITY;
 
-  for (let row = 1; row < rows; row += 1) {
+  for (const [row, currentRow] of distances.entries()) {
+    if (row === 0) continue;
+
     for (let column = 1; column < columns; column += 1) {
       const cost = left[row - 1] === right[column - 1] ? 0 : 1;
 
-      distances[row][column] = Math.min(
-        distances[row - 1][column] + 1,
-        distances[row][column - 1] + 1,
-        distances[row - 1][column - 1] + cost,
+      currentRow[column] = Math.min(
+        at(row - 1, column) + 1,
+        at(row, column - 1) + 1,
+        at(row - 1, column - 1) + cost,
       );
 
       if (
@@ -64,15 +69,12 @@ const getEditDistance = (left: string, right: string) => {
         left[row - 1] === right[column - 2] &&
         left[row - 2] === right[column - 1]
       ) {
-        distances[row][column] = Math.min(
-          distances[row][column],
-          distances[row - 2][column - 2] + 1,
-        );
+        currentRow[column] = Math.min(at(row, column), at(row - 2, column - 2) + 1);
       }
     }
   }
 
-  return distances[rows - 1][columns - 1];
+  return at(rows - 1, columns - 1);
 };
 
 /**

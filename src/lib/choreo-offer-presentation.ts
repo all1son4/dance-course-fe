@@ -20,7 +20,7 @@ export const shouldShowOfferLabel = (product: SellableProduct, offerId: string) 
   if (product.offers.length === 1) return false;
 
   const enabledOffers = product.offers.filter((offer) => offer.salesEnabled);
-  return enabledOffers.length !== 1 || enabledOffers[0].id !== offerId;
+  return enabledOffers.length !== 1 || enabledOffers[0]?.id !== offerId;
 };
 
 /** Whether checkout and its result pages name the tariff next to the product. */
@@ -35,7 +35,7 @@ export const shouldNameOfferAtCheckout = (product: SellableProduct, offerId: str
 export const getCompactSummaryTitle = (fullTitle: string) => {
   const quotedNames = Array.from(
     fullTitle.matchAll(/["“”«»„]([^"“”«»„]+)["“”«»„]/gu),
-    (match) => match[1].trim(),
+    (match) => match[1]?.trim(),
   ).filter(Boolean);
 
   return quotedNames.length > 0

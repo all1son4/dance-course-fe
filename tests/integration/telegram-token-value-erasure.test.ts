@@ -356,8 +356,9 @@ test("admin invite history keeps used and expired links listed after erasure", a
       const purchase = await createPurchase(workflow);
 
       purchaseIds.push(purchase.purchaseId);
-      tokenIds[fixture.name] = await insertToken(purchase, fixture);
-      await client`UPDATE access_entitlements SET current_token_id = ${tokenIds[fixture.name]}
+      const tokenId = await insertToken(purchase, fixture);
+      tokenIds[fixture.name] = tokenId;
+      await client`UPDATE access_entitlements SET current_token_id = ${tokenId}
         WHERE id = ${purchase.entitlementId}`;
     }
 

@@ -47,11 +47,13 @@ test("invite history uses preserved timestamps without export rows and keeps fal
           ${fixture.firstSeen}, ${fixture.sentAt}::text::timestamptz,
           '2026-09-01T00:00:00Z') RETURNING id
       `;
+      assert.ok(purchase);
       purchaseIds.push(purchase.id);
       const [entitlement] = await client<{ id: string }[]>`
         INSERT INTO access_entitlements (purchase_id, access_workflow, current_token_id)
         VALUES (${purchase.id}, ${workflow}, ${tokenId}) RETURNING id
       `;
+      assert.ok(entitlement);
       await client`
         INSERT INTO telegram_access_tokens (purchase_id, entitlement_id, token_id,
           token_hash, token_value, link_kind, status, expires_at, created_at)
@@ -94,18 +96,20 @@ test("invite history uses preserved timestamps without export rows and keeps fal
     assert.deepEqual(await list(2), history.slice(0, 2));
 
     // Reissuing a link and updating the purchase must not rewrite its history date.
+    const [firstPurchaseId] = purchaseIds;
+    assert.ok(firstPurchaseId);
     const replacementTokenId = `contract-replacement-${suffix}`;
     await client`
       INSERT INTO telegram_access_tokens (purchase_id, token_id, token_hash, token_value,
         link_kind, status, expires_at, created_at)
-      VALUES (${purchaseIds[0]}, ${replacementTokenId}, ${replacementTokenId},
+      VALUES (${firstPurchaseId}, ${replacementTokenId}, ${replacementTokenId},
         ${`https://t.me/+${replacementTokenId}`}, 'channel_invite', 'issued',
         '2026-11-01T00:00:00Z', '2026-09-10T00:00:00Z')
     `;
     await client`UPDATE access_entitlements SET current_token_id = ${replacementTokenId}
-      WHERE purchase_id = ${purchaseIds[0]}`;
+      WHERE purchase_id = ${firstPurchaseId}`;
     await client`UPDATE purchases SET updated_at = '2026-09-10T00:00:00Z'
-      WHERE id = ${purchaseIds[0]}`;
+      WHERE id = ${firstPurchaseId}`;
     const refreshed = await list();
     assert.deepEqual(
       refreshed,

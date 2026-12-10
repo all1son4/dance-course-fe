@@ -40,6 +40,7 @@ const createUnmarkedPolishSale = async (soldAt: string) => {
       'succeeded', 'succeeded', 'stripe', ${soldAt}, ${soldAt}, ${soldAt}, ${soldAt}
     ) RETURNING id
   `;
+  assert.ok(purchase);
   createdPurchases.push(purchase.id);
 };
 
@@ -85,8 +86,10 @@ test("queues one silent reminder a night while the month has unmarked Polish sal
   );
   assert.equal(delivered.status, "sent");
   assert.equal(calls.length, 1);
-  assert.match(calls[0].url, /\/sendMessage$/u);
-  const message = JSON.parse(calls[0].body);
+  const [firstCall] = calls;
+  assert.ok(firstCall);
+  assert.match(firstCall.url, /\/sendMessage$/u);
+  const message = JSON.parse(firstCall.body);
   assert.equal(message.disable_notification, true);
   assert.equal(message.chat_id, "-1009990001");
   assert.match(message.text, /не внесено в терминал: <b>1<\/b>/u);
@@ -105,7 +108,9 @@ test("queues one silent reminder a night while the month has unmarked Polish sal
     "sent",
   );
   assert.equal(calls.length, 2);
-  assert.equal(JSON.parse(calls[1].body).disable_notification, true);
+  const secondCall = calls[1];
+  assert.ok(secondCall);
+  assert.equal(JSON.parse(secondCall.body).disable_notification, true);
   assert.deepEqual(await listReminderJobs("2093-09"), [
     ["polish_terminal_reminder:2093-09:2093-09-25", "sent"],
     ["polish_terminal_reminder:2093-09:2093-09-26", "sent"],

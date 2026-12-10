@@ -190,6 +190,8 @@ export async function ensurePlusHubBridgeInTransaction(
     })
     .returning();
 
+  if (!bridge) throw new Error("hub_bridge_insert_returned_no_row");
+
   return bridge;
 }
 
