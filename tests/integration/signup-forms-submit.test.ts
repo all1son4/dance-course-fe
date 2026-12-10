@@ -41,10 +41,12 @@ const createOpenForm = async (
     INSERT INTO signup_forms (slug, title_en, description_en, published_at, product_id)
     VALUES (${`t${run}-${name}`}, 'Test form', 'A form for tests.', now(), ${productId})
     RETURNING id`;
+  assert.ok(form);
   const [openRound] = await client<{ id: string }[]>`
     INSERT INTO signup_form_rounds (form_id, label, is_open, opened_at, seat_limit, closes_at)
     VALUES (${form.id}, '4.0', true, now(), ${round.seatLimit ?? null}, ${round.closesAt ?? null})
     RETURNING id`;
+  assert.ok(openRound);
   return { formId: form.id, roundId: openRound.id };
 };
 
@@ -85,6 +87,7 @@ test("an answer is stored once, and the same submission replayed returns it", as
     VALUES (${target.formId}, 0, 'multi_choice', 'Interests',
       '[{"code":"tech","labels":{"en":"Technique"}},{"code":"choreo","labels":{"en":"Choreography"}}]'::jsonb)
     RETURNING id`;
+  assert.ok(question);
   const key = randomUUID();
   const value = answer("replay", [
     { optionCodes: ["tech", "choreo"], questionId: question.id, textValue: null },
@@ -99,6 +102,7 @@ test("an answer is stored once, and the same submission replayed returns it", as
     SELECT
       (SELECT count(*)::int FROM signup_answers WHERE round_id = ${target.roundId}) AS total,
       (SELECT option_codes FROM signup_answer_values WHERE question_id = ${question.id}) AS codes`;
+  assert.ok(stored);
   assert.equal(stored.total, 1);
   assert.deepEqual(stored.codes, ["tech", "choreo"]);
 });
@@ -191,6 +195,7 @@ test("a site purchase of the bound product after the round opened takes a seat",
     INSERT INTO products (code, external_product_id, slug, type, title, description, description_keys)
     VALUES (${code}, ${`prd_${code}`}, ${code}, 'course', 'Seat test', '[]'::jsonb, '[]'::jsonb)
     RETURNING id`;
+  assert.ok(product);
   const target = await createOpenForm("paid-on-site", { seatLimit: 1 }, product.id);
   const buyer = answer("buyer-seat");
   assert.equal((await submit(target, buyer)).status, "accepted");
@@ -217,6 +222,7 @@ test("a buyer is recognised by email, the one with the latest purchase when two 
   const [paying] = await client<{ id: string }[]>`
     INSERT INTO customers (email, normalized_email, updated_at)
     VALUES (${email}, ${email}, '2026-01-01T00:00:00Z') RETURNING id`;
+  assert.ok(paying);
   await client`
     INSERT INTO customers (email, normalized_email, updated_at)
     VALUES (${email}, ${email}, '2026-06-01T00:00:00Z')`;
@@ -233,6 +239,7 @@ test("a buyer is recognised by email, the one with the latest purchase when two 
   assert.equal(result.status, "accepted");
   const [stored] = await client<{ customerId: string | null }[]>`
     SELECT customer_id AS "customerId" FROM signup_answers WHERE round_id = ${target.roundId}`;
+  assert.ok(stored);
   assert.equal(stored.customerId, paying.id);
   await client`DELETE FROM purchases WHERE payment_intent_id = ${`pi_${run}_buyer`}`;
 });

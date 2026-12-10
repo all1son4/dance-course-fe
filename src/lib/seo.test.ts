@@ -93,6 +93,8 @@ describe("buildWebsiteStructuredData", () => {
       Record<string, unknown>
     >;
     const [website, person] = graph;
+    assert.ok(website);
+    assert.ok(person);
 
     assert.equal(website["@type"], "WebSite");
     assert.equal(website.alternateName, "Site");
@@ -104,7 +106,7 @@ describe("buildWebsiteStructuredData", () => {
 
 describe("page metadata helper", () => {
   it("assembles a page's metadata from its translations in the given locale", () => {
-    const strings: Record<string, string> = {
+    const strings: Record<"title" | "description" | "ogImageAlt", string> = {
       title: "First Touch",
       description: "Course",
       ogImageAlt: "Photo",

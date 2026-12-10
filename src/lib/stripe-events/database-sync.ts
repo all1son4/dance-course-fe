@@ -104,10 +104,11 @@ const parseInvoiceNumber = (invoiceNumber: string) => {
     return null;
   }
 
+  // All three groups are required by the pattern, so a match always has them.
   return {
-    sequenceMonth: Number.parseInt(match[2], 10),
-    sequenceNumber: Number.parseInt(match[3], 10),
-    sequenceYear: Number.parseInt(match[1], 10),
+    sequenceMonth: Number.parseInt(match[2]!, 10),
+    sequenceNumber: Number.parseInt(match[3]!, 10),
+    sequenceYear: Number.parseInt(match[1]!, 10),
   };
 };
 

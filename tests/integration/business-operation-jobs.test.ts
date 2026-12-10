@@ -129,8 +129,10 @@ test("allocates and hydrates one invoice for a payment intent concurrently", asy
     `;
 
     assert.equal(new Set(records.map((record) => record.invoice_number)).size, 1);
-    assert.match(records[0].invoice_number, /^FV\/2097\/05\/\d{3,}$/u);
-    assert.equal(readRecord?.invoice_number, records[0].invoice_number);
+    const [firstRecord] = records;
+    assert.ok(firstRecord);
+    assert.match(firstRecord.invoice_number, /^FV\/2097\/05\/\d{3,}$/u);
+    assert.equal(readRecord?.invoice_number, firstRecord.invoice_number);
     assert.ok(readRecords.some((record) => record.payment_intent_id === paymentIntentId));
     assert.deepEqual(stored, {
       amountMinor: 7500,
@@ -221,13 +223,15 @@ test("campaign jobs retry with one Resend idempotency key and persist final stat
 
     assert.equal(second.status, "sent");
     assert.equal(calls.length, 2);
+    const [firstCall, secondCall] = calls;
+    assert.ok(firstCall && secondCall);
     assert.equal(
-      calls[0].headers.get("Idempotency-Key"),
+      firstCall.headers.get("Idempotency-Key"),
       `campaign-email/${deduplicationKey}`,
     );
     assert.equal(
-      calls[1].headers.get("Idempotency-Key"),
-      calls[0].headers.get("Idempotency-Key"),
+      secondCall.headers.get("Idempotency-Key"),
+      firstCall.headers.get("Idempotency-Key"),
     );
     assert.deepEqual(stored, {
       attempts: 2,
@@ -362,8 +366,10 @@ test("monthly report jobs persist delivery and never resend a completed job", as
     assert.equal(first.status, "sent");
     assert.equal(second.status, "empty");
     assert.equal(calls.length, 1);
+    const [call] = calls;
+    assert.ok(call);
     assert.equal(
-      calls[0].headers.get("Idempotency-Key"),
+      call.headers.get("Idempotency-Key"),
       `monthly-report/${deduplicationKey}`,
     );
     assert.deepEqual(stored, {

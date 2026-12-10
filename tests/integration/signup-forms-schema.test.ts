@@ -59,6 +59,7 @@ const insertForm = async (
     INSERT INTO signup_forms (slug, title_en, product_id, place)
     VALUES (${values.slugValue ?? slug()}, 'Test form', ${values.productId ?? null}, ${values.place ?? null})
     RETURNING id`;
+  assert.ok(form);
   return form.id;
 };
 
@@ -67,6 +68,7 @@ const insertRound = async (tx: Tx, formId: string, label = "4.0") => {
     INSERT INTO signup_form_rounds (form_id, label, is_open, opened_at)
     VALUES (${formId}, ${label}, true, now())
     RETURNING id`;
+  assert.ok(round);
   return round.id;
 };
 
@@ -85,6 +87,7 @@ const insertSiteAnswer = async (
       ${contacts.email.toLowerCase()}, ${contacts.instagram}, 'en', 'privacy-policy-v2'
     )
     RETURNING id`;
+  assert.ok(answer);
   return answer.id;
 };
 
@@ -94,6 +97,7 @@ const insertProduct = async (tx: Tx) => {
     INSERT INTO products (code, external_product_id, slug, type, title, description, description_keys)
     VALUES (${code}, ${`prd_${code}`}, ${code}, 'course', 'Test product', '[]'::jsonb, '[]'::jsonb)
     RETURNING id`;
+  assert.ok(product);
   return product.id;
 };
 
@@ -248,10 +252,12 @@ test("answers, values and marks stay inside their own form", async () => {
       VALUES (${formId}, 0, 'multi_choice', 'What interests you?',
         '[{"code":"tech","labels":{"en":"Technique"}},{"code":"choreo","labels":{"en":"Choreography"}}]'::jsonb)
       RETURNING id`;
+    assert.ok(ownQuestion);
     const [otherQuestion] = await tx<{ id: string }[]>`
       INSERT INTO signup_form_questions (form_id, position, kind, label_en)
       VALUES (${otherFormId}, 0, 'short_text', 'Other form question')
       RETURNING id`;
+    assert.ok(otherQuestion);
 
     await tx`
       INSERT INTO signup_answer_values (answer_id, question_id, form_id, option_codes)
@@ -268,6 +274,7 @@ test("answers, values and marks stay inside their own form", async () => {
       INSERT INTO signup_form_marks (form_id, label, position)
       VALUES (${otherFormId}, 'Связалась', 0)
       RETURNING id`;
+    assert.ok(otherMark);
     await expectCode(
       tx,
       "23503",
@@ -306,6 +313,7 @@ test("question options match the kind, and a value is either text or chosen code
       INSERT INTO signup_form_questions (form_id, position, kind, label_en)
       VALUES (${formId}, 0, 'long_text', 'Tell me about yourself')
       RETURNING id`;
+    assert.ok(question);
     await expectCode(
       tx,
       "23514",
@@ -338,10 +346,12 @@ test("deleting a form removes its rounds, questions, answers, values and marks",
       INSERT INTO signup_form_questions (form_id, position, kind, label_en)
       VALUES (${formId}, 0, 'short_text', 'Goal')
       RETURNING id`;
+    assert.ok(question);
     const [mark] = await tx<{ id: string }[]>`
       INSERT INTO signup_form_marks (form_id, label, position)
       VALUES (${formId}, 'В чате', 0)
       RETURNING id`;
+    assert.ok(mark);
     await tx`
       INSERT INTO signup_answer_values (answer_id, question_id, form_id, text_value)
       VALUES (${answerId}, ${question.id}, ${formId}, 'Get back in shape')`;
@@ -360,6 +370,7 @@ test("deleting a form removes its rounds, questions, answers, values and marks",
         + (SELECT count(*) FROM signup_form_marks WHERE form_id = ${formId})
         + (SELECT count(*) FROM signup_answer_marks WHERE form_id = ${formId})
       )::int AS total`;
+    assert.ok(left);
     assert.equal(left.total, 0);
   });
 });

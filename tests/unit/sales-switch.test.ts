@@ -91,6 +91,7 @@ test("blocks a disabled tariff's direct link while keeping the other tariff avai
   const store = createReadyStore();
   const catalog = structuredClone(SELLABLE_PRODUCTS_LIST);
   const product = catalog.find((item) => item.code === "choreo-her-lies")!;
+  assert.ok(product.offers[1]);
   product.salesEnabled = true;
   store.setSellableProducts(catalog);
   store.configureCheckoutSelection({

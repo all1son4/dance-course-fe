@@ -291,7 +291,9 @@ export default async function SignupPage({ params, searchParams }: SignupPagePro
         countryOptions={getLocalizedCountryOptions(locale)}
         formTitle={title}
         locale={locale}
-        presetOfferId={presetOfferId ?? (tariffs.length === 1 ? tariffs[0].id : null)}
+        presetOfferId={
+          presetOfferId ?? (tariffs.length === 1 ? (tariffs[0]?.id ?? null) : null)
+        }
         previewNote={
           // An open form is the real one: a forwarded preview link must not stop
           // anyone from signing up.

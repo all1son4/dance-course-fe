@@ -20,6 +20,17 @@ export default function CurrencySwitch({
     pln: null,
   });
 
+  const selectOption = (optionIndex: number) => {
+    const nextOption = OPTIONS[optionIndex];
+
+    if (!nextOption) {
+      return;
+    }
+
+    onChange?.(nextOption);
+    optionRefs.current[nextOption]?.focus();
+  };
+
   const handleOptionKeyDown = (
     event: ReactKeyboardEvent<HTMLButtonElement>,
     option: CurrencySwitchValue,
@@ -32,31 +43,25 @@ export default function CurrencySwitch({
 
     if (event.key === "ArrowRight" || event.key === "ArrowDown") {
       event.preventDefault();
-      const nextOption = OPTIONS[(index + 1) % OPTIONS.length];
-      onChange?.(nextOption);
-      optionRefs.current[nextOption]?.focus();
+      selectOption((index + 1) % OPTIONS.length);
       return;
     }
 
     if (event.key === "ArrowLeft" || event.key === "ArrowUp") {
       event.preventDefault();
-      const nextOption = OPTIONS[(index - 1 + OPTIONS.length) % OPTIONS.length];
-      onChange?.(nextOption);
-      optionRefs.current[nextOption]?.focus();
+      selectOption((index - 1 + OPTIONS.length) % OPTIONS.length);
       return;
     }
 
     if (event.key === "Home") {
       event.preventDefault();
-      onChange?.(OPTIONS[0]);
-      optionRefs.current[OPTIONS[0]]?.focus();
+      selectOption(0);
       return;
     }
 
     if (event.key === "End") {
       event.preventDefault();
-      onChange?.(OPTIONS[OPTIONS.length - 1]);
-      optionRefs.current[OPTIONS[OPTIONS.length - 1]]?.focus();
+      selectOption(OPTIONS.length - 1);
     }
   };
 

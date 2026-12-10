@@ -6,7 +6,8 @@ import {
 import { DAY_MS } from "@/lib/time";
 
 const shiftCalendarDate = (dateValue: string, days: number) => {
-  const [year, month, day] = dateValue.split("-").map(Number);
+  // A missing part reads as NaN, which is what Date.UTC made of it before.
+  const [year = NaN, month = NaN, day = NaN] = dateValue.split("-").map(Number);
   const shifted = new Date(Date.UTC(year, month - 1, day) + days * DAY_MS);
 
   return shifted.toISOString().slice(0, 10);

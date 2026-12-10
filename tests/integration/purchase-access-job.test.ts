@@ -71,6 +71,7 @@ const PERIOD_END = addWarsawCalendarDays(PAID_AT, 56);
 const RENEWED_AT = new Date(PAID_AT.getTime() + 30 * DAY_MS);
 const ONLINE_GROUP = SELLABLE_PRODUCTS["online-group-anna-strok"];
 const [STANDARD_OFFER, PLUS_OFFER] = ONLINE_GROUP.offers;
+assert.ok(PLUS_OFFER);
 
 const withTransaction = async (
   run: (tx: DatabaseTransaction) => Promise<void>,

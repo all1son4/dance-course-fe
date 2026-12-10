@@ -99,6 +99,7 @@ const withPeriodFixture = (
       access_key: "primary",
       source_kind: "online_group",
     });
+    assert.ok(parent);
 
     await run({
       parentId: parent.id,
@@ -126,6 +127,7 @@ test("legacy classified Hub access can retain an expiry without a known start", 
     const [period] = await insertPeriod(tx, purchaseId, {
       expires_at: EXPIRES_AT,
     });
+    assert.ok(period);
 
     assert.equal(period.source_kind, "standalone_hub");
     assert.equal(period.period_start_mode, null);
@@ -139,6 +141,7 @@ test("legacy classified Hub access can retain an expiry without a known start", 
 test("a payment-started Hub period stores 56 days and two known dates", async () => {
   await withPeriodFixture(async ({ purchaseId, tx }) => {
     const [period] = await insertPeriod(tx, purchaseId, PAYMENT_PERIOD);
+    assert.ok(period);
 
     assert.equal(period.period_start_mode, "payment");
     assert.equal(period.paid_duration_days, 56);
@@ -151,7 +154,9 @@ test("a payment-started Hub period stores 56 days and two known dates", async ()
 test("independent payment-started periods can both have no predecessor", async () => {
   await withPeriodFixture(async ({ purchaseId, tx }) => {
     const [first] = await insertPeriod(tx, purchaseId, PAYMENT_PERIOD);
+    assert.ok(first);
     const [second] = await insertPeriod(tx, await insertHubPurchase(tx), PAYMENT_PERIOD);
+    assert.ok(second);
 
     assert.notEqual(first.id, second.id);
     assert.equal(first.starts_after_entitlement_id, null);
@@ -162,6 +167,7 @@ test("independent payment-started periods can both have no predecessor", async (
 test("a paid continuation can wait for the Online right without invented dates", async () => {
   await withPeriodFixture(async ({ parentId, purchaseId, tx }) => {
     const [period] = await insertPeriod(tx, purchaseId, pendingValues(parentId));
+    assert.ok(period);
 
     assert.equal(period.period_start_mode, "after_entitlement");
     assert.equal(period.paid_duration_days, 56);
@@ -174,11 +180,13 @@ test("a paid continuation can wait for the Online right without invented dates",
 test("two pending purchases form a chain and can receive dates without losing their provenance", async () => {
   await withPeriodFixture(async ({ parentId, purchaseId, tx }) => {
     const [first] = await insertPeriod(tx, purchaseId, pendingValues(parentId));
+    assert.ok(first);
     const [second] = await insertPeriod(
       tx,
       await insertHubPurchase(tx),
       pendingValues(first.id),
     );
+    assert.ok(second);
 
     await tx`UPDATE access_entitlements SET expires_at = ${STARTS_AT} WHERE id = ${parentId}`;
     await tx`

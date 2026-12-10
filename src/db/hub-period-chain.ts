@@ -16,7 +16,7 @@ export type HubPeriodChainSnapshotInput = {
 
 function orderHubPeriodNodes(
   nodes: readonly HubPeriodNodeSnapshot[],
-): HubPeriodNodeSnapshot[] {
+): [HubPeriodNodeSnapshot, ...HubPeriodNodeSnapshot[]] {
   const nodesByEntitlementId = new Map<string, HubPeriodNodeSnapshot>();
   const seenPurchaseIds = new Set<string>();
 
@@ -72,8 +72,8 @@ function orderHubPeriodNodes(
     nextByPredecessor.set(predecessorId, node);
   }
 
-  const orderedNodes: HubPeriodNodeSnapshot[] = [];
-  let currentNode: HubPeriodNodeSnapshot | undefined = root;
+  const orderedNodes: [HubPeriodNodeSnapshot, ...HubPeriodNodeSnapshot[]] = [root];
+  let currentNode = nextByPredecessor.get(root.entitlement.id);
 
   while (currentNode) {
     orderedNodes.push(currentNode);

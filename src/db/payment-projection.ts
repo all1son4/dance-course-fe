@@ -201,6 +201,8 @@ const upsertCustomer = async (
     .values(values)
     .returning({ id: customers.id });
 
+  if (!inserted) throw new Error("payment_projection_customer_insert_returned_no_row");
+
   return inserted.id;
 };
 
