@@ -80,6 +80,16 @@ jobs:
       - name: Prepare integration database
         run: npm run test:integration:setup
 
+      # The release workflow's own runner, read-only: journal and files agree, the
+      # applied migrations are an exact prefix and the script still starts. Otherwise
+      # it first runs on a release morning.
+      - name: Check migrations with the release runner
+        run: npm run db:migrate:check
+        env:
+          MIGRATION_DATABASE_URL: ${{ env.TEST_DATABASE_URL }}
+          MIGRATION_PHASE: expand
+          MIGRATION_TARGET: development
+
       - name: Test PostgreSQL integration
         run: npm run test:integration
 
