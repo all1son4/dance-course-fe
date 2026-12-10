@@ -194,13 +194,15 @@ export const VideoSection = styled.section`
     border-radius: var(--radius-panel);
   }
 
+  /* The player's play button only: its sound and full-screen buttons size
+     themselves to the player. */
   @media (max-width: 650px) {
-    & button {
+    & button[data-video-play] {
       width: 55px;
       height: 55px;
     }
 
-    & button svg {
+    & button[data-video-play] svg {
       width: 32px;
       height: 32px;
     }
