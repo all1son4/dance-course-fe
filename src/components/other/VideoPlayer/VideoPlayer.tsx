@@ -1,91 +1,40 @@
 "use client";
 
-// Plyr's stylesheet travels with the player, so only pages that actually
-// render a video pay for it (it used to be imported by the /online layout).
-import "@/styles/vendor/plyr.css";
-
 import { useTranslations } from "next-intl";
-import type { Options as PlyrOptions } from "plyr";
-import { type MouseEvent, useEffect, useMemo, useRef, useState } from "react";
+import {
+  type MouseEvent,
+  type PointerEvent,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 
 import PreviewClip from "@/components/other/PreviewClip";
 import { INSTAGRAM_BASE_URL } from "@/constants/links";
+import { PAGE_VIDEOS } from "@/constants/page-videos";
 import { trackAnalyticsEvent } from "@/lib/mixpanel-analytics";
 import { Play } from "@/svg";
 
+import { formatVideoTime, parseIsoDuration } from "./video-time";
+import VideoControls from "./VideoControls";
 import {
   BufferingRing,
   CenterButton,
+  DurationChip,
   PosterOverlay,
   VideoWrap,
 } from "./VideoPlayer.styles";
 import type { TVideoPlayerProps } from "./VideoPlayer.types";
 
-type PlayerApi = {
-  play: () => Promise<void> | void;
-  pause: () => void;
-};
+/** How long the controls stay after the last pointer move, tap or use. */
+const CONTROLS_HIDE_DELAY_MS = 2000;
 
-type PlayerInstance = PlayerApi & {
-  destroy: () => void;
-  elements: {
-    container: HTMLElement | null;
-  };
-};
-
-type PlayerConstructor = new (
-  target: HTMLElement,
-  options: PlyrOptions,
-) => PlayerInstance;
-
-type CreatePlayerOptionsInput = {
-  isYoutube: boolean;
-  loop: boolean;
-  muted: boolean;
-};
-
-const YOUTUBE_ID_PATTERN = /^[a-zA-Z0-9_-]{11}$/;
-const YOUTUBE_SHORT_HOST = "youtu.be";
-const YOUTUBE_HOST_SUFFIX = "youtube.com";
-const YOUTUBE_NO_COOKIE_HOST_SUFFIX = "youtube-nocookie.com";
 const INSTAGRAM_HOST = "instagram.com";
 const INSTAGRAM_SHORT_HOST = "instagr.am";
 const INSTAGRAM_WINDOW_TARGET = "_blank";
 const INSTAGRAM_WINDOW_FEATURES = "noopener,noreferrer";
-
-const getYoutubeId = (value: string): string | null => {
-  if (!value) return null;
-  const trimmed = value.trim();
-  if (YOUTUBE_ID_PATTERN.test(trimmed)) return trimmed;
-
-  try {
-    const url = new URL(trimmed);
-    const host = url.hostname.replace("www.", "");
-
-    if (host === YOUTUBE_SHORT_HOST) {
-      return url.pathname.replace("/", "");
-    }
-
-    if (
-      host.endsWith(YOUTUBE_HOST_SUFFIX) ||
-      host.endsWith(YOUTUBE_NO_COOKIE_HOST_SUFFIX)
-    ) {
-      const idFromQuery = url.searchParams.get("v");
-      if (idFromQuery) return idFromQuery;
-
-      const parts = url.pathname.split("/").filter(Boolean);
-      const embedIndex = parts.findIndex((part) => part === "embed");
-      const embedId = embedIndex >= 0 ? parts[embedIndex + 1] : undefined;
-      if (embedId) {
-        return embedId;
-      }
-    }
-  } catch {
-    // Malformed values fall through to the native-video branch.
-  }
-
-  return null;
-};
 
 const getInstagramPostUrl = (value: string): string | null => {
   if (!value) return null;
@@ -109,46 +58,6 @@ const getInstagramPostUrl = (value: string): string | null => {
 
   return null;
 };
-
-const createPlayerOptions = ({
-  isYoutube,
-  loop,
-  muted,
-}: CreatePlayerOptionsInput): PlyrOptions => ({
-  controls: [],
-  clickToPlay: false,
-  loadSprite: false,
-  // Plyr would otherwise remember volume/captions in localStorage ("plyr"):
-  // a storage entry the cookie policy does not list and nobody asked for.
-  storage: { enabled: false },
-  muted,
-  ...(loop ? { loop: { active: true } } : {}),
-  ...(isYoutube
-    ? {
-        youtube: {
-          noCookie: true,
-          rel: 0,
-          modestbranding: 1,
-          controls: 0,
-          disablekb: 1,
-          playsinline: 1,
-        },
-      }
-    : {}),
-});
-
-const destroyPlayer = (player: PlayerInstance): void => {
-  try {
-    player.destroy();
-  } catch {
-    // Plyr can throw if its managed DOM was already removed.
-  }
-};
-
-const getPlayerApi = (
-  player: PlayerInstance | null,
-  video: HTMLVideoElement | null,
-): PlayerApi | null => (player ?? video) as PlayerApi | null;
 
 const isSpaceShortcut = (event: KeyboardEvent): boolean =>
   event.code === "Space" || event.key === " " || event.key === "Spacebar";
@@ -192,31 +101,47 @@ export default function VideoPlayer({
 }: TVideoPlayerProps) {
   const t = useTranslations("Common");
   const videoRef = useRef<HTMLVideoElement | null>(null);
-  const embedRef = useRef<HTMLDivElement | null>(null);
-  const plyrRef = useRef<PlayerInstance | null>(null);
+  const wrapRef = useRef<HTMLDivElement | null>(null);
+  const hideTimerRef = useRef<number | null>(null);
+  const lastPointerTypeRef = useRef<string>("mouse");
   const playButtonRef = useRef<HTMLButtonElement | null>(null);
   const hasTrackedStartRef = useRef(false);
   const hasTrackedCompletionRef = useRef(false);
-  const [isReady, setIsReady] = useState(false);
   const [isPlaying, setIsPlaying] = useState(false);
   const [hasStarted, setHasStarted] = useState(false);
   /** Asked to play, but no frame has been rendered yet. */
   const [isBuffering, setIsBuffering] = useState(false);
+  const [areControlsShown, setAreControlsShown] = useState(false);
 
-  const youtubeId = useMemo(() => getYoutubeId(src), [src]);
   const instagramPostUrl = useMemo(() => getInstagramPostUrl(src), [src]);
-  const isYoutube = Boolean(youtubeId);
   const isInstagram = Boolean(instagramPostUrl);
-  const videoProvider = isInstagram ? "instagram" : isYoutube ? "youtube" : "native";
+  const videoProvider = isInstagram ? "instagram" : "native";
   const resolvedPlayLabel = playLabel ?? t("playVideo");
+  const knownDuration = parseIsoDuration(PAGE_VIDEOS[src]?.duration);
+  const hasControls = !isInstagram;
+  // On pause the controls stay; while playing they follow the pointer or a tap.
+  const isControlsVisible = hasStarted && (!isPlaying || areControlsShown);
 
-  const options = useMemo<PlyrOptions>(
-    () => createPlayerOptions({ isYoutube, loop, muted }),
-    [isYoutube, loop, muted],
+  const showControls = useCallback(() => {
+    setAreControlsShown(true);
+    if (hideTimerRef.current !== null) window.clearTimeout(hideTimerRef.current);
+    hideTimerRef.current = window.setTimeout(() => {
+      hideTimerRef.current = null;
+      // A keyboard user working the controls keeps them.
+      const focused = document.activeElement;
+      if (focused?.closest("[data-video-controls]")) return;
+      setAreControlsShown(false);
+    }, CONTROLS_HIDE_DELAY_MS);
+  }, []);
+
+  useEffect(
+    () => () => {
+      if (hideTimerRef.current !== null) window.clearTimeout(hideTimerRef.current);
+    },
+    [],
   );
 
   useEffect(() => {
-    setIsReady(false);
     setIsPlaying(false);
     setHasStarted(false);
     setIsBuffering(false);
@@ -225,35 +150,16 @@ export default function VideoPlayer({
   }, [src]);
 
   useEffect(() => {
-    let mounted = true;
     const video = videoRef.current;
-    const embed = embedRef.current;
-
-    if (isInstagram) {
-      setIsReady(true);
-      return undefined;
-    }
-
-    if (!isYoutube && !video) return undefined;
-    if (isYoutube && !embed) return undefined;
-
-    const handleLoadedMetadata = () => {
-      if (!mounted) return;
-      setIsReady(true);
-    };
+    if (isInstagram || !video) return undefined;
 
     const handlePlay = () => {
-      if (!mounted) return;
       setIsPlaying(true);
       setHasStarted(true);
       // With preload="none" nothing is buffered when play is pressed: the
       // poster would sit frozen, and the button gone, until the first frame
-      // arrives - the ring covers that wait. (An embed reports readiness
-      // through `playing` alone.)
-      setIsBuffering(
-        isYoutube ||
-          (video !== null && video.readyState < HTMLMediaElement.HAVE_FUTURE_DATA),
-      );
+      // arrives - the ring covers that wait.
+      setIsBuffering(video.readyState < HTMLMediaElement.HAVE_FUTURE_DATA);
 
       if (analyticsId && !hasTrackedStartRef.current) {
         hasTrackedStartRef.current = true;
@@ -265,7 +171,6 @@ export default function VideoPlayer({
     };
 
     const handlePause = () => {
-      if (!mounted) return;
       setIsPlaying(false);
       setIsBuffering(false);
 
@@ -278,7 +183,6 @@ export default function VideoPlayer({
     };
 
     const handleEnded = () => {
-      if (!mounted) return;
       setIsPlaying(false);
       setIsBuffering(false);
 
@@ -291,115 +195,29 @@ export default function VideoPlayer({
       }
     };
 
-    const handleWaiting = () => {
-      if (!mounted) return;
-      setIsBuffering(true);
-    };
+    const handleWaiting = () => setIsBuffering(true);
+    const stopBuffering = () => setIsBuffering(false);
 
-    const handlePlaying = () => {
-      if (!mounted) return;
-      setIsBuffering(false);
-    };
+    const listeners = [
+      ["play", handlePlay],
+      ["pause", handlePause],
+      ["ended", handleEnded],
+      ["waiting", handleWaiting],
+      ["playing", stopBuffering],
+      ["canplay", stopBuffering],
+      ["error", stopBuffering],
+    ] as const;
+    listeners.forEach(([type, listener]) => video.addEventListener(type, listener));
 
-    // Only meaningful for the native element (Plyr raises it for an embed as
-    // soon as the player is ready, well before a frame shows).
-    const handleCanPlay = () => {
-      if (!mounted || isYoutube) return;
-      setIsBuffering(false);
-    };
-
-    const handleError = () => {
-      if (!mounted) return;
-      setIsBuffering(false);
-    };
-
-    let eventTarget: HTMLElement | null = null;
-
-    const attachMediaEvents = (target: HTMLElement) => {
-      eventTarget = target;
-      target.addEventListener("play", handlePlay);
-      target.addEventListener("pause", handlePause);
-      target.addEventListener("ended", handleEnded);
-      target.addEventListener("waiting", handleWaiting);
-      target.addEventListener("playing", handlePlaying);
-      target.addEventListener("canplay", handleCanPlay);
-      target.addEventListener("error", handleError);
-    };
-
-    if (!isYoutube && video) {
-      video.addEventListener("loadedmetadata", handleLoadedMetadata);
-      attachMediaEvents(video);
-      setIsReady(true);
-
-      if (video.readyState >= 1) {
-        setIsReady(true);
-      }
-      if (!video.paused) {
-        setIsPlaying(true);
-        setHasStarted(true);
-      }
+    if (!video.paused) {
+      setIsPlaying(true);
+      setHasStarted(true);
     }
 
-    const init = async () => {
-      try {
-        const mod = await import("plyr");
-        if (!mounted) return;
-
-        // The browser bundle exposes Plyr through `default`, while its
-        // declaration file uses `export =`.
-        const PlyrCtor = (
-          mod as unknown as {
-            default: PlayerConstructor;
-          }
-        ).default;
-
-        if (plyrRef.current) {
-          destroyPlayer(plyrRef.current);
-          plyrRef.current = null;
-        }
-
-        const target = isYoutube ? embed : video;
-        if (!target) return;
-
-        plyrRef.current = new PlyrCtor(target, options);
-
-        if (isYoutube) {
-          const container = plyrRef.current.elements.container;
-          if (container) {
-            attachMediaEvents(container);
-          }
-          setIsReady(true);
-        }
-      } catch {
-        // ignore - fallback to native video API
-      }
-    };
-
-    void init();
-
     return () => {
-      mounted = false;
-
-      if (!isYoutube && video) {
-        video.removeEventListener("loadedmetadata", handleLoadedMetadata);
-      }
-
-      if (eventTarget) {
-        eventTarget.removeEventListener("play", handlePlay);
-        eventTarget.removeEventListener("pause", handlePause);
-        eventTarget.removeEventListener("ended", handleEnded);
-        eventTarget.removeEventListener("waiting", handleWaiting);
-        eventTarget.removeEventListener("playing", handlePlaying);
-        eventTarget.removeEventListener("canplay", handleCanPlay);
-        eventTarget.removeEventListener("error", handleError);
-      }
-
-      if (plyrRef.current) {
-        destroyPlayer(plyrRef.current);
-        plyrRef.current = null;
-      }
+      listeners.forEach(([type, listener]) => video.removeEventListener(type, listener));
     };
-  }, [analyticsId, isInstagram, options, src, isYoutube, videoProvider]);
+  }, [analyticsId, isInstagram, src, videoProvider]);
 
   const handlePlay = () => {
     if (isInstagram) {
@@ -416,37 +234,51 @@ export default function VideoPlayer({
       return;
     }
 
-    const api = getPlayerApi(plyrRef.current, videoRef.current);
-    if (!api) return;
+    const video = videoRef.current;
+    if (!video) return;
 
     // Focus stays on the button after a click (`:focus-visible` keeps the
     // ring off for mouse and touch), so while playing the button can still
     // be activated - by keyboard, or by mouse while keyboard focus shows it -
     // and then it toggles.
     if (isPlaying) {
-      api.pause();
+      video.pause();
       return;
     }
 
-    const result = api.play();
-    if (result instanceof Promise) {
-      // Rejected when the browser refuses or a pause interrupts the start;
-      // either way nothing is coming, so the ring must not keep spinning.
-      result.catch(() => {
-        setIsBuffering(false);
-      });
-    }
+    // Rejected when the browser refuses or a pause interrupts the start;
+    // either way nothing is coming, so the ring must not keep spinning.
+    video.play().catch(() => {
+      setIsBuffering(false);
+    });
+  };
+
+  const handlePointerDown = (event: PointerEvent<HTMLDivElement>) => {
+    lastPointerTypeRef.current = event.pointerType;
+  };
+
+  const handlePointerMove = (event: PointerEvent<HTMLDivElement>) => {
+    if (event.pointerType === "mouse" && hasStarted) showControls();
+  };
+
+  const handlePointerLeave = (event: PointerEvent<HTMLDivElement>) => {
+    if (event.pointerType === "mouse") setAreControlsShown(false);
   };
 
   const handleWrapClickCapture = (event: MouseEvent<HTMLDivElement>) => {
     if (!isPlaying) return;
-    const target = event.target as Node | null;
+    const target = event.target as Element | null;
     if (playButtonRef.current && target && playButtonRef.current.contains(target)) {
       return;
     }
-    const api = getPlayerApi(plyrRef.current, videoRef.current);
-    if (!api) return;
-    api.pause();
+    if (target?.closest("[data-video-controls]")) return;
+    // On a touch screen the first tap brings the controls, the next one pauses
+    // (owner, 2026-12-10); a mouse click pauses at once, as before.
+    if (hasControls && lastPointerTypeRef.current !== "mouse" && !areControlsShown) {
+      showControls();
+      return;
+    }
+    videoRef.current?.pause();
   };
 
   useEffect(() => {
@@ -458,8 +290,7 @@ export default function VideoPlayer({
         return;
       }
       event.preventDefault();
-      const api = getPlayerApi(plyrRef.current, videoRef.current);
-      api?.pause();
+      videoRef.current?.pause();
     };
 
     const options = { capture: true } as const;
@@ -471,16 +302,6 @@ export default function VideoPlayer({
   }, [isPlaying]);
 
   const renderMedia = () => {
-    if (isYoutube) {
-      return (
-        <div
-          ref={embedRef}
-          data-plyr-provider="youtube"
-          data-plyr-embed-id={youtubeId ?? undefined}
-        />
-      );
-    }
-
     if (isInstagram) {
       return <div className="instagram-fallback" aria-hidden />;
     }
@@ -502,8 +323,12 @@ export default function VideoPlayer({
 
   return (
     <VideoWrap
+      ref={wrapRef}
       className={className}
       onClickCapture={handleWrapClickCapture}
+      onPointerDown={handlePointerDown}
+      onPointerMove={handlePointerMove}
+      onPointerLeave={handlePointerLeave}
       $maxWidth={maxWidth}
       $width={width}
       $height={height}
@@ -514,19 +339,12 @@ export default function VideoPlayer({
       $posterColor={posterColor}
       aria-busy={isBuffering || undefined}
     >
-      {poster && (isYoutube || isInstagram) && (
-        <PosterOverlay
-          $src={poster}
-          $isVisible={isInstagram || !hasStarted}
-          aria-hidden
-        />
-      )}
+      {poster && isInstagram && <PosterOverlay $src={poster} $isVisible aria-hidden />}
       {previewSrc && <PreviewClip src={previewSrc} disabled={hasStarted} />}
       <CenterButton
         type="button"
         aria-label={resolvedPlayLabel}
         aria-pressed={isPlaying}
-        disabled={!isReady}
         onClick={handlePlay}
         $isPlaying={isPlaying}
         ref={playButtonRef}
@@ -536,6 +354,19 @@ export default function VideoPlayer({
       <BufferingRing $isVisible={isBuffering} aria-hidden />
 
       {renderMedia()}
+
+      {hasControls && !hasStarted && knownDuration !== null && (
+        <DurationChip>{formatVideoTime(knownDuration)}</DurationChip>
+      )}
+      {hasControls && (
+        <VideoControls
+          videoRef={videoRef}
+          wrapRef={wrapRef}
+          knownDuration={knownDuration}
+          isVisible={isControlsVisible}
+          onActivity={showControls}
+        />
+      )}
     </VideoWrap>
   );
 }
