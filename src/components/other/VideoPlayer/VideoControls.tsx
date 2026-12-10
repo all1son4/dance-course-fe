@@ -98,10 +98,11 @@ export default function VideoControls({
       return;
     }
     // The whole player goes full screen, so these controls come along. An
-    // iPhone has no element full screen: there the video opens in the
-    // system player instead.
-    if (wrap?.requestFullscreen) {
-      void wrap.requestFullscreen();
+    // iPhone declares element full screen but does not allow it
+    // (fullscreenEnabled is false; checked in iOS Safari): there the video
+    // opens in the system player instead.
+    if (wrap && document.fullscreenEnabled) {
+      void wrap.requestFullscreen().catch(() => undefined);
     } else {
       video?.webkitEnterFullscreen?.();
     }
