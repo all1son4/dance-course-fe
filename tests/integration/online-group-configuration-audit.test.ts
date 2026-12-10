@@ -236,15 +236,13 @@ test("configuration audit CLI: review notes remain a successful inventory and st
   );
 
   assert.equal(document.report.groups.length, 1);
-  assert.deepEqual(document.report.groups[0].issues, [
-    "main_chat_inactive",
-    "cohort_missing",
-  ]);
+  const [group] = document.report.groups;
+  assert.ok(group);
+  assert.deepEqual(group.issues, ["main_chat_inactive", "cohort_missing"]);
   assert.deepEqual(document.report.hubIssues, ["hub_settings_missing"]);
-  assert.equal(
-    document.report.groups[0].campaigns[0].startsAt,
-    "2026-09-01T10:00:00.000Z",
-  );
+  const [campaign] = group.campaigns;
+  assert.ok(campaign);
+  assert.equal(campaign.startsAt, "2026-09-01T10:00:00.000Z");
   assert.deepEqual(await readRows(), before);
 });
 
@@ -411,9 +409,12 @@ test("reconciliation audit CLI: real fixture facts and review issues succeed wit
     ),
   );
 
-  assert.deepEqual(document.report.configuration.groups[0].issues, ["cohort_missing"]);
+  const [group] = document.report.configuration.groups;
+  assert.ok(group);
+  assert.deepEqual(group.issues, ["cohort_missing"]);
   assert.deepEqual(document.report.configuration.hubIssues, ["hub_settings_missing"]);
   const [entry] = document.report.purchases.purchases;
+  assert.ok(entry);
   assert.equal(entry.purchase.id, purchaseId);
   assert.equal(entry.identity.status, "consistent");
   assert.equal(entry.identity.telegramUserId, "123");

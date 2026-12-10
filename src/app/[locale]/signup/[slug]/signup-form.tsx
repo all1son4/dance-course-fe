@@ -125,7 +125,10 @@ export default function SignupForm({
   const isShown = (field: string) =>
     Boolean((touched[field] || submitted) && errors[field]);
 
-  const questionMessage = (question: SignupQuestionView, error: SignupFieldError) =>
+  const questionMessage = (
+    question: SignupQuestionView,
+    error: SignupFieldError | undefined,
+  ) =>
     error === "too_long"
       ? copy.errors.tooLong
       : question.kind === "single_choice" || question.kind === "multi_choice"

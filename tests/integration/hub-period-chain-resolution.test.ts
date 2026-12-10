@@ -108,6 +108,9 @@ async function seedFixture(tx: DatabaseTransaction): Promise<Fixture> {
     randomUUID(),
   ].sort();
   const [spareCohortId, cohortId] = [randomUUID(), randomUUID()].sort();
+  assert.ok(firstId && rootId && secondId);
+  assert.ok(rootPurchaseId && firstPurchaseId && secondPurchaseId && sparePurchaseId);
+  assert.ok(spareCohortId && cohortId);
   const fixture: Fixture = {
     cohortId,
     spareCohortId,
@@ -499,8 +502,10 @@ test("a resolved prefix is validated and only its pending tail is written", asyn
       .set({ startsAt: ONLINE_END, expiresAt: FIRST_END })
       .where(eq(accessEntitlements.id, fixture.firstId));
     const before = await readSnapshot(fixture);
+    const [, secondUpdate] = expectedPlan(fixture).updates;
+    assert.ok(secondUpdate);
     const plan: HubPeriodChainPlan = {
-      updates: [expectedPlan(fixture).updates[1]],
+      updates: [secondUpdate],
       waitingEntitlementIds: [],
     };
     assert.deepEqual(await resolve(command(fixture)), plan);

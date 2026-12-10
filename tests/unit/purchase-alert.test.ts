@@ -268,14 +268,14 @@ test("links the buttons at the payment in the matching Stripe mode", () => {
     buildPurchaseAlertReplyMarkup({
       isLiveMode: true,
       paymentIntentId: PAYMENT_INTENT_ID,
-    })?.inline_keyboard[0][0].url,
+    })?.inline_keyboard[0]?.[0]?.url,
     `https://dashboard.stripe.com/payments/${PAYMENT_INTENT_ID}`,
   );
   assert.match(
     buildPurchaseAlertReplyMarkup({
       isLiveMode: false,
       paymentIntentId: PAYMENT_INTENT_ID,
-    })?.inline_keyboard[0][0].url ?? "",
+    })?.inline_keyboard[0]?.[0]?.url ?? "",
     /\/test\/payments\//u,
   );
   assert.equal(

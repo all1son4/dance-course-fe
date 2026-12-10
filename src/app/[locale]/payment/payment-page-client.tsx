@@ -411,13 +411,15 @@ const PaymentPage = observer(function PaymentPage({
       (field) => field.step === stepId && !paymentStore.isCustomerFieldValid(field.name),
     );
 
-    if (invalidFields.length > 0) {
+    const [firstInvalidField] = invalidFields;
+
+    if (firstInvalidField) {
       // Shows what is missing right where it is, instead of moving on.
       invalidFields.forEach((field) => paymentStore.touchCustomerField(field.name));
       pointCheckoutField(
-        invalidFields[0].id,
+        firstInvalidField.id,
         intent,
-        paymentStore.customerErrors[invalidFields[0].name],
+        paymentStore.customerErrors[firstInvalidField.name],
       );
       return;
     }

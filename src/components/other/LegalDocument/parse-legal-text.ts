@@ -20,19 +20,22 @@ export const parseLegalText = (text: string): LegalBlock[] => {
     const bullet = line.match(BULLET_LINE);
 
     if (lettered) {
-      const item = { mark: lettered[1], text: lettered[2], bullets: [] as string[] };
+      // Both groups are required by LETTERED_LINE, so a match always has them.
+      const item = { mark: lettered[1]!, text: lettered[2]!, bullets: [] as string[] };
       if (last?.kind === "lettered") {
         last.items.push(item);
       } else {
         blocks.push({ kind: "lettered", items: [item] });
       }
     } else if (bullet) {
+      // The group is required by BULLET_LINE, so a match always has it.
+      const bulletText = bullet[1]!;
       if (last?.kind === "lettered") {
-        last.items[last.items.length - 1].bullets.push(bullet[1]);
+        last.items[last.items.length - 1]?.bullets.push(bulletText);
       } else if (last?.kind === "bullets") {
-        last.items.push(bullet[1]);
+        last.items.push(bulletText);
       } else {
-        blocks.push({ kind: "bullets", items: [bullet[1]] });
+        blocks.push({ kind: "bullets", items: [bulletText] });
       }
     } else {
       blocks.push({ kind: "paragraph", text: line });

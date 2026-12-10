@@ -336,6 +336,7 @@ test("identity evidence: frozen rows, arrays and original dates remain unchanged
 
   assert.equal(result.evidence.length, 2);
   assert.deepEqual(source, before);
+  assert.ok(result.evidence[0]);
   assert.equal(result.evidence[0].telegramUserId, " 123 ");
 });
 
@@ -350,6 +351,7 @@ test("identity evidence: calls own their arrays and mapped output records", () =
   assert.notStrictEqual(first.evidence, second.evidence);
   assert.notStrictEqual(first.evidence[0], second.evidence[0]);
   assert.notStrictEqual(first.tokenIssues, second.tokenIssues);
+  assert.ok(first.tokenIssues[0]);
   assert.notStrictEqual(first.tokenIssues[0], second.tokenIssues[0]);
   first.evidence.pop();
   first.tokenIssues[0].code = "token_use_status_conflict";

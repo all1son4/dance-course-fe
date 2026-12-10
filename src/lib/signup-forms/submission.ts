@@ -170,7 +170,7 @@ export const validateSignupAnswer = (
 
   let offerId: string | null = null;
   if (rules.offerIds.length === 1) {
-    offerId = rules.offerIds[0];
+    offerId = rules.offerIds[0] ?? null;
   } else if (rules.offerIds.length > 1) {
     offerId = text(input.offerId) || null;
     if (!offerId) errors.offerId = "required";

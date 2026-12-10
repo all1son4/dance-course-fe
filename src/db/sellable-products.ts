@@ -117,8 +117,9 @@ const mapProductFromDatabase = ({
       }),
     )
     .filter((offer): offer is SellableProductOffer => Boolean(offer));
+  const [firstOffer, ...otherOffers] = offers;
 
-  if (offers.length === 0) {
+  if (!firstOffer) {
     return null;
   }
 
@@ -140,7 +141,7 @@ const mapProductFromDatabase = ({
     description: fallbackProduct?.description ?? productRow.description,
     descriptionKeys: fallbackProduct?.descriptionKeys ?? productRow.descriptionKeys,
     id: productRow.externalProductId,
-    offers,
+    offers: [firstOffer, ...otherOffers],
     salesEnabled: productRow.salesEnabled,
     shortTitle: fallbackProduct?.shortTitle ?? productRow.title,
     shortTitleKey: fallbackProduct?.shortTitleKey ?? "",
@@ -248,8 +249,9 @@ const loadCheckoutSelectionFromDatabase = async ({
     )
     .filter((offer): offer is SellableProductOffer => Boolean(offer))
     .map((offer) => applyBlackFridayToOffer(offer, now));
+  const [firstOffer, ...otherOffers] = offers;
 
-  if (offers.length === 0) {
+  if (!firstOffer) {
     return null;
   }
 
@@ -293,7 +295,7 @@ const loadCheckoutSelectionFromDatabase = async ({
       description: productRow.description,
       descriptionKeys: productRow.descriptionKeys,
       id: productRow.externalProductId,
-      offers,
+      offers: [firstOffer, ...otherOffers],
       salesEnabled: productRow.salesEnabled,
       shortTitle:
         fallbackProductByExternalId.get(productRow.externalProductId)?.shortTitle ??

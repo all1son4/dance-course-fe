@@ -29,6 +29,7 @@ test("structured data lists only open tutorials with their open tariffs", () => 
   const courses = getOpenChoreoCourses((key) => key, products);
 
   assert.equal(courses.length, 1);
+  assert.ok(courses[0]);
   assert.deepEqual(
     courses[0].offers.map((offer) => offer.id),
     herLies.offers
@@ -57,14 +58,18 @@ test("shows only the two current tutorials and the database-enabled tariffs and 
     cards.map((card) => card.id),
     ["choreo-her-lies", "choreo-love-me-in-the-morning"],
   );
+  assert.ok(cards[0]);
+  assert.ok(cards[1]);
   assert.ok(cards[0].price?.includes("70 PLN"));
   assert.equal(cards[0].firstButtonOptions?.text, "buyButton");
   assert.equal(cards[0].secondButtonOptions, undefined);
   assert.ok(cards[1].firstButtonOptions?.href?.includes(LOVE_ME_IN_THE_MORNING_OFFER_ID));
 
+  assert.ok(herLies.offers[1]);
   herLies.offers[0].salesEnabled = false;
   herLies.offers[1].salesEnabled = true;
   const mentorCard = getChoreos((key) => key, products)[0];
+  assert.ok(mentorCard);
   assert.equal(mentorCard.firstButtonOptions, undefined);
   assert.ok(mentorCard.secondButtonOptions?.href?.includes(herLies.offers[1].id));
   assert.equal(mentorCard.secondButtonOptions?.text, "buyButton");
@@ -93,6 +98,7 @@ test("shows a card and its exact tariff buttons only when both levels of sales a
         const product = structuredClone(SELLABLE_PRODUCTS["choreo-her-lies"]);
         product.salesEnabled = productEnabled;
         product.offers[0].salesEnabled = withoutMentorEnabled;
+        assert.ok(product.offers[1]);
         product.offers[1].salesEnabled = withMentorEnabled;
 
         const cards = getChoreos((key) => key, [product]);
@@ -107,6 +113,7 @@ test("shows a card and its exact tariff buttons only when both levels of sales a
         }
 
         assert.equal(cards.length, 1, context);
+        assert.ok(cards[0], context);
         if (withoutMentorEnabled && withMentorEnabled) {
           assert.equal(cards[0].price, undefined, context);
           assert.match(
@@ -165,6 +172,7 @@ test("single-option cards use localized purchase CTAs with a separate price in a
       return value as string;
     };
     const [card] = getChoreos(t, [product]);
+    assert.ok(card);
     assert.equal(card.firstButtonOptions?.text, messages.SellableProducts.buyButton);
     assert.match(card.price!, /65.*15/u);
     assert.doesNotMatch(card.firstButtonOptions!.text!, /65|15|mentor|куратор/iu);

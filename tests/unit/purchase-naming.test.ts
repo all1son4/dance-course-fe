@@ -50,6 +50,7 @@ test("the buyer sees the tariff only when there was a choice", () => {
     }),
     "“Her Lies” tutorial",
   );
+  assert.ok(SELLABLE_PRODUCTS["choreo-bundle"].offers[1]);
   assert.equal(
     getBuyerPurchaseLine({
       locale: "pl",

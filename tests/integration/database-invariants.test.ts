@@ -129,6 +129,8 @@ test("keeps invoice counters aligned for imported invoice numbers", async () => 
       FROM unnest(${paymentIntentIds}::text[]) AS input(payment_intent_id)
       RETURNING id
     `;
+    const [firstPurchase, secondPurchase] = purchases;
+    assert.ok(firstPurchase && secondPurchase);
 
     await client`
       INSERT INTO invoices (
@@ -141,7 +143,7 @@ test("keeps invoice counters aligned for imported invoice numbers", async () => 
         amount_minor,
         currency
       ) VALUES (
-        ${purchases[0].id},
+        ${firstPurchase.id},
         'FV/2097/05/901',
         '2097-05-01T10:00:00Z',
         ${sequenceYear},
@@ -150,7 +152,7 @@ test("keeps invoice counters aligned for imported invoice numbers", async () => 
         5000,
         'eur'
       ), (
-        ${purchases[1].id},
+        ${secondPurchase.id},
         'FV/2097/05/900',
         '2097-05-01T10:01:00Z',
         ${sequenceYear},
@@ -175,7 +177,7 @@ test("keeps invoice counters aligned for imported invoice numbers", async () => 
       SET
         invoice_number = 'FV/2097/05/902',
         sequence_number = 902
-      WHERE purchase_id = ${purchases[1].id}
+      WHERE purchase_id = ${secondPurchase.id}
     `;
 
     const [afterUpdate] = await client<{ lastSequence: number }[]>`
@@ -339,6 +341,7 @@ test("keeps offer ownership coherent across products", async () => {
     )
     RETURNING id
   `;
+  assert.ok(firstProduct);
   const [secondProduct] = await client<{ id: string }[]>`
     INSERT INTO products (
       code,
@@ -359,6 +362,7 @@ test("keeps offer ownership coherent across products", async () => {
     )
     RETURNING id
   `;
+  assert.ok(secondProduct);
 
   try {
     const [offer] = await client<{ id: string }[]>`
@@ -375,6 +379,7 @@ test("keeps offer ownership coherent across products", async () => {
       )
       RETURNING id
     `;
+    assert.ok(offer);
 
     await assert.rejects(
       client`

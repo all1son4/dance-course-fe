@@ -73,6 +73,7 @@ test("legacy purchases and primary access can omit all provenance fields", async
   await withHubAccessFixture(client, async ({ purchaseId, tx }) => {
     const purchase = await readPurchaseProvenance(tx, purchaseId);
     const [entitlement] = await insertEntitlement(tx, purchaseId);
+    assert.ok(entitlement);
 
     assert.deepEqual(purchase, {
       online_group_cohort_id: null,
@@ -90,6 +91,7 @@ test("unclassified access can preserve a legacy custom key", async () => {
       access_key: "legacy-custom-access",
       source_kind: null,
     });
+    assert.ok(entitlement);
 
     assert.equal(entitlement.access_key, "legacy-custom-access");
     assert.equal(entitlement.source_kind, null);
@@ -179,6 +181,7 @@ test("standalone Hub access does not enroll its purchase in an Online cohort", a
       starts_at: startsAt,
       expires_at: expiresAt,
     });
+    assert.ok(entitlement);
 
     assert.equal(
       (await readPurchaseProvenance(tx, purchaseId)).online_group_cohort_id,
@@ -207,6 +210,7 @@ test("different purchases can belong to the same cohort", async () => {
         'succeeded', ${cohortId})
       RETURNING id, online_group_cohort_id
     `;
+    assert.ok(second);
 
     assert.notEqual(second.id, purchaseId);
     assert.equal(second.online_group_cohort_id, cohortId);
@@ -214,6 +218,7 @@ test("different purchases can belong to the same cohort", async () => {
       SELECT count(*)::int AS count FROM purchases
       WHERE online_group_cohort_id = ${cohortId}
     `;
+    assert.ok(result);
     assert.equal(result.count, 2);
   });
 });

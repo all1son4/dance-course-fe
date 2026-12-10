@@ -82,6 +82,7 @@ const withProduct = (
         'Inspiration Hub', '[]'::jsonb, '[]'::jsonb)
       RETURNING id
     `;
+    assert.ok(product);
 
     await run(tx, product.id);
   });
@@ -117,6 +118,7 @@ test("a cohort-chat discount stores the cohort that granted it", async () => {
       basis: "cohort_chat",
       cohort_id: cohortId,
     });
+    assert.ok(row);
 
     assert.equal(row.basis, "cohort_chat");
     assert.equal(row.cohort_id, cohortId);
@@ -126,6 +128,7 @@ test("a cohort-chat discount stores the cohort that granted it", async () => {
 test("an active-Hub discount carries no cohort", async () => {
   await withHubAccessFixture(client, async ({ tx }) => {
     const [row] = await insertVerification(tx, { basis: "active_hub" });
+    assert.ok(row);
 
     assert.equal(row.basis, "active_hub");
     assert.equal(row.cohort_id, null);
@@ -138,10 +141,12 @@ test("not-member and failed checks have no basis and no cohort", async () => {
       status: "not_member",
       verified_at: null,
     });
+    assert.ok(notMember);
     const [failed] = await insertVerification(tx, {
       status: "failed",
       verified_at: null,
     });
+    assert.ok(failed);
 
     assert.equal(notMember.basis, null);
     assert.equal(failed.basis, null);

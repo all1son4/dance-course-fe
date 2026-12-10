@@ -67,6 +67,8 @@ function input(): OnlineGroupConfigurationSnapshot {
 function expectedClean(
   snapshot: OnlineGroupConfigurationReportInput,
 ): OnlineGroupConfigurationReport {
+  assert.ok(snapshot.campaigns[0]);
+  assert.ok(snapshot.cohorts[0]);
   return {
     groups: [
       {
@@ -121,6 +123,7 @@ test("configuration report: matching uses the main chat ID instead of title or s
     title: "Renamed and rescheduled",
     startsAt: new Date("2026-09-20T10:00:00Z"),
   });
+  assert.ok(snapshot.campaigns[0]);
   const decoy = cohort("cohort-decoy", "other-main", {
     title: snapshot.campaigns[0].title,
     startsAt: snapshot.campaigns[0].startsAt,
@@ -128,6 +131,7 @@ test("configuration report: matching uses the main chat ID instead of title or s
   snapshot.cohorts = [decoy, matching];
 
   const report = buildOnlineGroupConfigurationReport(snapshot);
+  assert.ok(report.groups[0]);
   assert.deepEqual(report.groups[0].cohort, matching);
   assert.deepEqual(report.groups[0].campaigns, snapshot.campaigns);
   assert.deepEqual(report.groups[0].issues, []);
@@ -139,6 +143,7 @@ test("configuration report: a missing main chat is recorded without dropping the
   snapshot.chats = snapshot.chats.filter((item) => item.chatId !== "main-a");
 
   const report = buildOnlineGroupConfigurationReport(snapshot);
+  assert.ok(report.groups[0]);
   assert.equal(report.groups[0].mainChat, null);
   assert.deepEqual(report.groups[0].cohort, snapshot.cohorts[0]);
   assert.deepEqual(report.groups[0].campaigns, snapshot.campaigns);
@@ -150,6 +155,7 @@ test("configuration report: an inactive main chat remains attached with a review
   snapshot.chats = [chat("hub-a"), chat("main-a", { isActive: false })];
 
   const report = buildOnlineGroupConfigurationReport(snapshot);
+  assert.ok(report.groups[0]);
   assert.deepEqual(report.groups[0].mainChat, snapshot.chats[1]);
   assert.deepEqual(report.groups[0].issues, ["main_chat_inactive"]);
 });
@@ -159,6 +165,7 @@ test("configuration report: a missing cohort is not fabricated from a campaign",
   snapshot.cohorts = [];
 
   const report = buildOnlineGroupConfigurationReport(snapshot);
+  assert.ok(report.groups[0]);
   assert.equal(report.groups[0].cohort, null);
   assert.deepEqual(report.groups[0].issues, ["cohort_missing"]);
 });
@@ -173,6 +180,7 @@ test("configuration report: retains all historical Hub IDs while comparing the s
   snapshot.campaigns.push(historical);
 
   const report = buildOnlineGroupConfigurationReport(snapshot);
+  assert.ok(report.groups[0]);
   assert.deepEqual(report.groups[0].campaigns, [historical, snapshot.campaigns[0]]);
   assert.deepEqual(report.groups[0].hubChatIds, ["hub-a", "old-hub"]);
   assert.deepEqual(report.groups[0].issues, ["multiple_legacy_hubs"]);
@@ -186,6 +194,7 @@ test("configuration report: does not fill a missing Hub setting from an unambigu
   const report = buildOnlineGroupConfigurationReport(snapshot);
   assert.equal(report.hubSettings, null);
   assert.equal(report.hubChat, null);
+  assert.ok(report.groups[0]);
   assert.deepEqual(report.groups[0].hubChatIds, ["hub-a"]);
   assert.deepEqual(report.hubIssues, ["hub_settings_missing"]);
 });
@@ -235,6 +244,7 @@ test("configuration report: reports a mismatch with the active campaign even if 
 
   const report = buildOnlineGroupConfigurationReport(snapshot);
   assert.deepEqual(report.hubSettings, snapshot.hubSettings);
+  assert.ok(report.groups[0]);
   assert.deepEqual(report.groups[0].hubChatIds, ["hub-a", "hub-b"]);
   assert.deepEqual(report.hubIssues, ["configured_hub_differs_from_active_campaign"]);
 });
@@ -249,6 +259,7 @@ test("configuration report: accumulates independent notes in a fixed order", () 
   snapshot.hubSettings = { telegramChatId: "configured-hub" };
 
   const report = buildOnlineGroupConfigurationReport(snapshot);
+  assert.ok(report.groups[0]);
   assert.deepEqual(report.groups[0].issues, [
     "main_chat_missing",
     "cohort_missing",
@@ -326,6 +337,7 @@ test("configuration report: repeated calls preserve frozen inputs and own their 
   assert.deepEqual(first, second);
   assert.equal(JSON.stringify(snapshot), before);
   assert.notStrictEqual(first.chats, snapshot.chats);
+  assert.ok(first.groups[0]);
   assert.notStrictEqual(first.groups[0].campaigns, snapshot.campaigns);
   first.groups[0].campaigns.pop();
   first.groups[0].hubChatIds.push("local-only-hub");

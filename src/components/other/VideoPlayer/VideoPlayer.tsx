@@ -75,8 +75,9 @@ const getYoutubeId = (value: string): string | null => {
 
       const parts = url.pathname.split("/").filter(Boolean);
       const embedIndex = parts.findIndex((part) => part === "embed");
-      if (embedIndex >= 0 && parts[embedIndex + 1]) {
-        return parts[embedIndex + 1];
+      const embedId = embedIndex >= 0 ? parts[embedIndex + 1] : undefined;
+      if (embedId) {
+        return embedId;
       }
     }
   } catch {

@@ -70,7 +70,9 @@ async function withCohorts(
   const suffix = randomUUID();
   const chatId = `cohort_admin_${suffix}`;
   const nextChatId = `cohort_admin_next_${suffix}`;
-  const slugs = [`rnw_plus_${suffix}`, `rnw_std_${suffix}`];
+  const plusSlug = `rnw_plus_${suffix}`;
+  const standardSlug = `rnw_std_${suffix}`;
+  const slugs = [plusSlug, standardSlug];
   await client`INSERT INTO telegram_chats (chat_id, title, type) VALUES
     (${chatId}, 'Online Group 3.0', 'supergroup'),
     (${nextChatId}, 'Online Group 4.0', 'supergroup')`;
@@ -82,8 +84,8 @@ async function withCohorts(
     VALUES ('Online Group 4.0', ${nextChatId}, now() + interval '14 days', ${cohort!.id})
     RETURNING id`;
   for (const [slug, offerId] of [
-    [slugs[0], "off_online_group_anna_strok_renewal_library_access"],
-    [slugs[1], "off_online_group_anna_strok_renewal_discount"],
+    [plusSlug, "off_online_group_anna_strok_renewal_library_access"],
+    [standardSlug, "off_online_group_anna_strok_renewal_discount"],
   ] as const) {
     const [campaign] = await client<{ id: string }[]>`
       INSERT INTO renewal_campaigns (slug, source_chat_id, target_chat_id,

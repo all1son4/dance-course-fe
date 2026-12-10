@@ -32,8 +32,11 @@ const warsawMonth = (now: Date) => {
   return { month: read("month") - 1, year: read("year") };
 };
 
-const monthLabel = (month: number, year: number, withYear: boolean) =>
-  withYear ? `${MONTHS[month]} ${year}` : MONTHS[month];
+const monthLabel = (month: number, year: number, withYear: boolean) => {
+  const name = MONTHS[month];
+  if (!name) throw new Error("signup_round_month_invalid");
+  return withYear ? `${name} ${year}` : name;
+};
 
 /**
  * «Online Group 4.0», «4.0» or «4» → 4. A year is not a cohort: a round named

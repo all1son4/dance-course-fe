@@ -46,7 +46,8 @@ export type MyAccessCalendarEvent = {
 /** An all-day event on the Warsaw day of `date`; its DTEND is exclusive, the next day. */
 const allDayLines = (date: Date) => {
   const day = toWarsawDay(date);
-  const [year, month, dayOfMonth] = day.split("-").map(Number);
+  // A missing part reads as NaN, which is what Date.UTC made of it before.
+  const [year = NaN, month = NaN, dayOfMonth = NaN] = day.split("-").map(Number);
   const next = new Date(Date.UTC(year, month - 1, dayOfMonth + 1)).toISOString();
   return [
     `DTSTART;VALUE=DATE:${day.replaceAll("-", "")}`,
