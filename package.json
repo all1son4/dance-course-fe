@@ -55,7 +55,7 @@
     "db:verify": "tsx src/db/verify.ts",
     "db:verify:dev": "DATABASE_ENV=development npm run db:verify",
     "db:verify:prod": "DATABASE_ENV=production npm run db:verify",
-    "lint": "eslint .",
+    "lint": "eslint . --max-warnings 0",
     "lint:fix": "eslint . --fix",
     "format": "prettier --write .",
     "format:check": "prettier --check .",

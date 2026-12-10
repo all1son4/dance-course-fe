@@ -280,8 +280,14 @@ export const getStripeServer = () => {
 
   if (!stripeServer) {
     // The SDK waits 80 s by default, longer than a route's 60 s; Stripe retries with
-    // the same idempotency key, so a retry never charges twice.
-    stripeServer = new Stripe(stripeSecretKey, { maxNetworkRetries: 2, timeout: 15_000 });
+    // the same idempotency key, so a retry never charges twice. The API version is
+    // pinned, so a package update cannot move it unnoticed (audit 2026-08-16): a new
+    // `stripe` major refuses this literal at type-check until it is moved on purpose.
+    stripeServer = new Stripe(stripeSecretKey, {
+      apiVersion: "2026-11-18.endive",
+      maxNetworkRetries: 2,
+      timeout: 15_000,
+    });
   }
 
   return stripeServer;
