@@ -40,6 +40,7 @@ import {
 import { deliverStripeOutboxJob } from "@/lib/stripe-events/outbox-delivery";
 import { isRejectedPurchaseAccessError } from "@/lib/stripe-events/side-effects/purchase-access";
 import { ensureOnlineGroupAccessForPayment } from "@/lib/telegram/online-group-access";
+import { upsertEntitlement } from "@/lib/telegram/online-group-access-records";
 import { syncOnlineGroupMembership } from "@/lib/telegram/online-group-membership";
 import { DAY_MS } from "@/lib/time";
 
@@ -377,11 +378,151 @@ test("an Online purchase is tied to its cohort and its main right joins the peri
         right.sourceKind,
       ]),
       [
-        // The Plus Hub right stays in the old model until group В.
-        ["inspiration-hub", null],
+        // Owner, 2026-11-26: the Hub of a Plus joins the period model at purchase too.
+        ["inspiration-hub", "online_group"],
         ["primary", "online_group"],
       ],
     );
+  });
+});
+
+const readHubRight = async (tx: DatabaseTransaction, purchaseId: string) => {
+  const [right] = await tx
+    .select()
+    .from(accessEntitlements)
+    .where(
+      and(
+        eq(accessEntitlements.purchaseId, purchaseId),
+        eq(accessEntitlements.accessKey, "inspiration-hub"),
+      ),
+    );
+  return right;
+};
+
+const insertPlusWithoutHubRow = async (tx: DatabaseTransaction, cohortId: string) => {
+  const purchaseId = await insertOnlinePurchase(tx, {
+    offerExternalId: PLUS_OFFER.id,
+    withPrimary: false,
+  });
+  await tx
+    .insert(accessEntitlements)
+    .values({ purchaseId, accessKey: "primary", status: "pending" });
+  const hubChatId = await insertChat(tx);
+  await tx
+    .update(purchases)
+    .set({ inspirationChatIdSnapshot: hubChatId })
+    .where(eq(purchases.id, purchaseId));
+  return { cohortId, hubChatId, purchaseId };
+};
+
+test("a Plus whose Hub row is not written yet gets it classified, and the invite writer keeps that", async () => {
+  await withTransaction(async (tx) => {
+    const { cohortId, hubChatId, purchaseId } = await insertPlusWithoutHubRow(
+      tx,
+      await insertCohort(tx),
+    );
+    const command = { purchaseId, cohortId, verifiedTelegramUserId: null };
+
+    await recordOnlineGroupPurchaseSourceInTransaction(tx, command);
+    const created = await readHubRight(tx, purchaseId);
+    assert.ok(created);
+    assert.equal(created.sourceKind, "online_group");
+    assert.equal(created.startsAt, null);
+    assert.equal(created.expiresAt, null);
+    assert.equal(created.telegramChatId, hubChatId);
+
+    // The invite writer comes later with a legacy deadline and its own status.
+    await upsertEntitlement({
+      accessExpiresAt: "2027-02-01T00:00:00.000Z",
+      accessKey: "inspiration-hub",
+      chatId: hubChatId,
+      database: tx,
+      purchase: await readPurchase(tx, purchaseId),
+      status: "token_issued",
+      tokenId: "token-1",
+    });
+    await recordOnlineGroupPurchaseSourceInTransaction(tx, command);
+
+    const kept = await readHubRight(tx, purchaseId);
+    assert.ok(kept);
+    assert.equal(kept.id, created.id);
+    assert.equal(kept.sourceKind, "online_group");
+    assert.equal(kept.expiresAt, null);
+    assert.equal(kept.status, "token_issued");
+  });
+});
+
+test("a Plus recorded into a closed cohort ends with it; a replay after closure keeps the end", async () => {
+  await withTransaction(async (tx) => {
+    const accessEndsAt = new Date(PAID_AT.getTime() + 60 * DAY_MS);
+    const closedCohortId = await insertCohort(tx);
+    await tx
+      .update(onlineGroupCohorts)
+      .set({
+        accessEndsAt,
+        closedAt: new Date(PAID_AT.getTime() + 40 * DAY_MS),
+        lessonsClearedAt: new Date(PAID_AT.getTime() + 39 * DAY_MS),
+        salesEnabled: false,
+      })
+      .where(eq(onlineGroupCohorts.id, closedCohortId));
+    const late = await insertPlusWithoutHubRow(tx, closedCohortId);
+
+    await recordOnlineGroupPurchaseSourceInTransaction(tx, {
+      purchaseId: late.purchaseId,
+      cohortId: closedCohortId,
+      verifiedTelegramUserId: null,
+    });
+    assert.equal(
+      (await readHubRight(tx, late.purchaseId))?.expiresAt?.toISOString(),
+      accessEndsAt.toISOString(),
+    );
+
+    // Classified while open, stamped by the closure, then the job runs again.
+    const openCohortId = await insertCohort(tx);
+    const early = await insertPlusWithoutHubRow(tx, openCohortId);
+    const command = {
+      purchaseId: early.purchaseId,
+      cohortId: openCohortId,
+      verifiedTelegramUserId: null,
+    };
+    await recordOnlineGroupPurchaseSourceInTransaction(tx, command);
+    const stamped = new Date(PAID_AT.getTime() + 50 * DAY_MS);
+    await tx
+      .update(accessEntitlements)
+      .set({ expiresAt: stamped })
+      .where(
+        and(
+          eq(accessEntitlements.purchaseId, early.purchaseId),
+          eq(accessEntitlements.accessKey, "inspiration-hub"),
+        ),
+      );
+    await recordOnlineGroupPurchaseSourceInTransaction(tx, command);
+
+    assert.equal(
+      (await readHubRight(tx, early.purchaseId))?.expiresAt?.toISOString(),
+      stamped.toISOString(),
+    );
+  });
+});
+
+test("a Standard purchase gets no Hub row", async () => {
+  await withTransaction(async (tx) => {
+    const cohortId = await insertCohort(tx);
+    const purchaseId = await insertOnlinePurchase(tx, {
+      offerExternalId: STANDARD_OFFER.id,
+      withPrimary: false,
+    });
+    await tx
+      .insert(accessEntitlements)
+      .values({ purchaseId, accessKey: "primary", status: "pending" });
+
+    await recordOnlineGroupPurchaseSourceInTransaction(tx, {
+      purchaseId,
+      cohortId,
+      verifiedTelegramUserId: null,
+    });
+
+    assert.equal(await readHubRight(tx, purchaseId), undefined);
   });
 });
 
