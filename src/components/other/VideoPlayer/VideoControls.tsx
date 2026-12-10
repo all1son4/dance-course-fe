@@ -97,11 +97,14 @@ export default function VideoControls({
       void document.exitFullscreen();
       return;
     }
-    // The whole player goes full screen, so these controls come along. An
-    // iPhone declares element full screen but does not allow it
-    // (fullscreenEnabled is false; checked in iOS Safari): there the video
-    // opens in the system player instead.
-    if (wrap && document.fullscreenEnabled) {
+    // iOS Safari ignores element full screen for a player like this one
+    // (checked on an iPhone with iOS 26.5), so a touch device that offers the
+    // video's own full screen gets the system player. Everywhere else the
+    // whole player goes full screen, so these controls come along.
+    const isTouch = window.matchMedia("(pointer: coarse)").matches;
+    if (isTouch && video?.webkitEnterFullscreen) {
+      video.webkitEnterFullscreen();
+    } else if (wrap && document.fullscreenEnabled) {
       void wrap.requestFullscreen().catch(() => undefined);
     } else {
       video?.webkitEnterFullscreen?.();
