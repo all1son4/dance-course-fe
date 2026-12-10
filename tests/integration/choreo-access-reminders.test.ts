@@ -15,6 +15,8 @@ const databaseUrl = getRequiredTestDatabaseUrl();
 process.env.DATABASE_ENV = "development";
 process.env.DATABASE_DEV_DATABASE_URL = databaseUrl;
 process.env.RESEND_API_KEY = "re_choreo_reminder_fixture";
+// The sender has no built-in fallback since 2026-12-10.
+process.env.RESEND_BILLING_EMAIL = "Anna Strok <billing@example.test>";
 process.env.ALLOW_TEST_MODE_NOTIFICATIONS = "1";
 process.env.VERCEL_ENV = "development";
 process.env.TELEGRAM_CHANNEL_TARGETS_JSON = JSON.stringify({
