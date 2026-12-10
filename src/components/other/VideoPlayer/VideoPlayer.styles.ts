@@ -29,8 +29,8 @@ export const CenterButton = styled.button<{ $isPlaying: boolean }>`
   transform: translate(-50%, -50%);
   z-index: 20;
 
-  width: var(--vp-button-size);
-  height: var(--vp-button-size);
+  width: var(--vp-play);
+  height: var(--vp-play);
   border: none;
 
   display: grid;
@@ -49,8 +49,8 @@ export const CenterButton = styled.button<{ $isPlaying: boolean }>`
     box-shadow var(--motion-base, 220ms) var(--ease-standard, ease);
 
   svg {
-    width: var(--vp-icon-size);
-    height: var(--vp-icon-size);
+    width: var(--vp-play-icon);
+    height: var(--vp-play-icon);
   }
 
   opacity: ${({ $isPlaying }) => ($isPlaying ? 0 : 1)};
@@ -123,6 +123,24 @@ export const VideoWrap = styled.div<VideoWrapProps>`
   --vp-icon-size: ${({ $iconSize }) => $iconSize};
   --vp-poster-color: ${({ $posterColor }) => $posterColor ?? "var(--ink)"};
 
+  /* Every size follows the player's own width (owner, 2026-12-10: right on
+     any screen), so a card, a phone, a desktop page and full screen each get
+     their own scale. Used by the children, where cqw means this box. */
+  container-type: inline-size;
+  --vp-play: min(var(--vp-button-size), max(64px, 20cqw));
+  --vp-play-icon: min(var(--vp-icon-size), calc(var(--vp-play) * 0.5));
+  --vp-ctrl: clamp(34px, 5cqw, 46px);
+  --vp-ctrl-icon: calc(var(--vp-ctrl) * 0.45);
+  --vp-ctrl-gap: clamp(6px, 1.1cqw, 12px);
+  --vp-time-size: clamp(11px, 1.45cqw, 14px);
+  --vp-inset-x: clamp(14px, 5cqw, 56px);
+  --vp-inset-y: clamp(10px, 3.4cqw, 32px);
+
+  /* A finger needs a bigger target than a cursor. */
+  @media (pointer: coarse) {
+    --vp-ctrl: clamp(40px, 6cqw, 48px);
+  }
+
   /* Until the poster arrives the box shows the poster's average colour, not
      the video element's black. Without a colour nothing changes. */
   ${({ $posterColor }) =>
@@ -182,8 +200,8 @@ export const PosterOverlay = styled.div<{ $src: string; $isVisible: boolean }>`
 
 /* Variant A controls (owner, 2026-12-10). Insets follow the player's own size,
    since pages round the player with an outer box (radius 0 here). */
-const controlsInsetX = "clamp(16px, 6%, 64px)";
-const controlsInsetY = "clamp(12px, 7%, 40px)";
+const controlsInsetX = "var(--vp-inset-x)";
+const controlsInsetY = "var(--vp-inset-y)";
 
 const fade = (isVisible: boolean) => css`
   opacity: ${isVisible ? 1 : 0};
@@ -218,13 +236,13 @@ export const ControlsBar = styled.div<{ $isVisible: boolean }>`
   z-index: 25;
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--vp-ctrl-gap);
   ${({ $isVisible }) => fade($isVisible)}
 `;
 
 export const TimeLabel = styled.span`
   flex: none;
-  font-size: 13px;
+  font-size: var(--vp-time-size);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   color: var(--ink-inverse);
@@ -234,8 +252,8 @@ export const TimeLabel = styled.span`
 export const ControlButton = styled.button`
   ${glassControl}
 
-  width: 44px;
-  height: 44px;
+  width: var(--vp-ctrl);
+  height: var(--vp-ctrl);
   flex: none;
   border: none;
   padding: 0;
@@ -245,8 +263,8 @@ export const ControlButton = styled.button`
   cursor: pointer;
 
   svg {
-    width: 20px;
-    height: 20px;
+    width: var(--vp-ctrl-icon);
+    height: var(--vp-ctrl-icon);
     fill: none;
     stroke: currentColor;
     stroke-width: 1.8;
@@ -262,12 +280,12 @@ export const ControlButton = styled.button`
 
 /* The line sits in the controls row between the time and the buttons, so it is
    never clipped by the page's strong rounding nor covered by the play button
-   on a small player. 4px to see, the whole 44px row height to grab. */
+   on a small player. 4px to see, the whole row height to grab. */
 export const ProgressTrack = styled.div`
   position: relative;
   flex: 1 1 auto;
   min-width: 48px;
-  height: 44px;
+  height: var(--vp-ctrl);
 
   &::before,
   &::after {
@@ -319,8 +337,8 @@ export const DurationChip = styled.span`
   left: ${controlsInsetX};
   bottom: ${controlsInsetY};
   z-index: 20;
-  padding: 7px 14px;
-  font-size: 13px;
+  padding: calc(var(--vp-ctrl) * 0.16) calc(var(--vp-ctrl) * 0.32);
+  font-size: var(--vp-time-size);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   color: var(--ink-inverse);
