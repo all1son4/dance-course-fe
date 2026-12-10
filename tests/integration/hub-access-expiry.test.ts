@@ -433,7 +433,7 @@ test("the Hub of a classified Plus keeps a member whose standalone period ended"
   });
 });
 
-test("the Hub of a Plus whose cohort has not started does not keep anyone yet (Ðš3, HUB-D33)", async (t) => {
+test("the Hub of a Plus paid before its cohort starts keeps its member from payment (HUB-D49)", async (t) => {
   const calls = stubTelegram(t);
   await withFixture(async (fixture) => {
     const standalone = await insertStandalone(fixture);
@@ -455,7 +455,49 @@ test("the Hub of a Plus whose cohort has not started does not keep anyone yet (Ð
       telegramUserId: fixture.ownerId,
       onlineGroupCohortId: cohort.id,
     });
-    // The right carries no start: only the cohort says when the Plus Hub opens.
+    // The right carries no start. Owner, 2026-12-10: the Hub of a Plus keeps its
+    // member from payment, as its invite comes at payment (HUB-D49), so the days
+    // between the member's own period and the cohort start are covered.
+    await insertRight(fixture, {
+      purchaseId: plusPurchaseId,
+      sourceKind: "online_group",
+      startsAt: null,
+    });
+
+    await run(fixture);
+
+    assert.equal(kicksIn(calls, fixture).length, 0);
+    assert.equal((await readRight(fixture, standalone.entitlementId)).status, "expired");
+  });
+});
+
+test("a Plus paid after the member's own Hub ended does not keep them in between", async (t) => {
+  const calls = stubTelegram(t);
+  await withFixture(async (fixture) => {
+    const standalone = await insertStandalone(fixture);
+    await insertBinding(fixture, { ...standalone, accessExpiresAt: null });
+    const mainChatId = `hub_expiry_late_plus_${randomUUID()}`;
+    await fixture.tx
+      .insert(telegramChats)
+      .values({ chatId: mainChatId, title: "Later cohort", type: "supergroup" });
+    const [cohort] = await fixture.tx
+      .insert(onlineGroupCohorts)
+      .values({
+        title: "Later cohort",
+        mainChatId,
+        startsAt: new Date(NOW.getTime() + 8 * 24 * 3600_000),
+      })
+      .returning({ id: onlineGroupCohorts.id });
+    assert.ok(cohort);
+    const plusPurchaseId = await insertPurchase(fixture, {
+      telegramUserId: fixture.ownerId,
+      onlineGroupCohortId: cohort.id,
+    });
+    // Paid tomorrow: today nothing of it covers the member yet.
+    await fixture.tx
+      .update(purchases)
+      .set({ succeededAt: new Date(NOW.getTime() + 24 * 3600_000) })
+      .where(eq(purchases.id, plusPurchaseId));
     await insertRight(fixture, {
       purchaseId: plusPurchaseId,
       sourceKind: "online_group",

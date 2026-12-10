@@ -1,8 +1,9 @@
-import { and, eq, isNull, ne } from "drizzle-orm";
+import { and, eq, isNull, ne, sql } from "drizzle-orm";
 
 import { isOnlineGroupLibraryOfferId } from "@/constants/sellable-products";
 import type { HubPeriodDays } from "@/lib/inspiration-hub/period-end";
 import { getOnlineGroupIdentityReuseLookup } from "@/lib/telegram/identity-reuse-policy";
+import { getOfferMetadataById } from "@/lib/telegram/offer-access";
 
 import { getDatabase } from "./client";
 import { ensurePlusHubBridgeInTransaction } from "./hub-bridge";
@@ -12,6 +13,7 @@ import { ensureHubPurchasePeriodInTransaction } from "./hub-purchase-period-serv
 import {
   accessEntitlements,
   inspirationHubSettings,
+  onlineGroupCohorts,
   purchases,
   telegramUserBindings,
 } from "./schema";
@@ -89,9 +91,84 @@ export async function recordPurchaseTelegramOwnerInTransaction(
 }
 
 /**
- * An Online Group purchase joins the period model: the purchase names its cohort and
- * its `primary` right becomes `online_group`. A Plus purchase's `inspiration-hub`
- * right stays unclassified on purpose (handoff, step А4).
+ * The Hub included in Plus joins the period model as soon as the purchase names its
+ * cohort (owner, 2026-11-26: before 4.0 sales): it ends at the cohort's closure plus
+ * the 7-day grace, and keeps its member from payment (`hub-access-coverage`). The
+ * row may not exist yet, since the invite writer creates it, so it is inserted here
+ * and the invite writer's later upsert keeps the classification
+ * (`keepClassifiedAccessPeriod`). A legacy row the invite writer made first is
+ * classified in place. A cohort already closed gives its recorded access end, the
+ * same date its closure wrote on every other Plus Hub. Replays change nothing.
+ */
+async function classifyPlusHubRightInTransaction(
+  tx: DatabaseTransaction,
+  purchase: Purchase,
+  cohort: { accessEndsAt: Date | null; closedAt: Date | null },
+) {
+  const [settings] = await tx
+    .select({ chatId: inspirationHubSettings.telegramChatId })
+    .from(inspirationHubSettings);
+  const chatId = purchase.inspirationChatIdSnapshot?.trim() || settings?.chatId || null;
+  const expiresAt = cohort.closedAt ? cohort.accessEndsAt : null;
+  const now = new Date();
+
+  // Without a known Hub chat no row is created here; one the invite writer already
+  // made is still classified.
+  if (!chatId) {
+    await tx
+      .update(accessEntitlements)
+      .set({ expiresAt, sourceKind: "online_group", startsAt: null, updatedAt: now })
+      .where(
+        and(
+          eq(accessEntitlements.purchaseId, purchase.id),
+          eq(accessEntitlements.accessKey, "inspiration-hub"),
+          isNull(accessEntitlements.sourceKind),
+        ),
+      );
+    return;
+  }
+  const [right] = await tx
+    .insert(accessEntitlements)
+    .values({
+      accessKey: "inspiration-hub",
+      accessWorkflow:
+        getOfferMetadataById(purchase.offerExternalId ?? "")?.accessWorkflow ||
+        "telegram-online-group",
+      customerId: purchase.customerId,
+      deliveryChannel: "telegram",
+      expiresAt,
+      externalTargetType: "telegram_chat",
+      offerId: purchase.offerId,
+      productId: purchase.productId,
+      purchaseId: purchase.id,
+      sourceKind: "online_group",
+      startsAt: null,
+      status: "pending",
+      telegramChatId: chatId,
+      updatedAt: now,
+    })
+    .onConflictDoUpdate({
+      set: {
+        expiresAt: sql`CASE WHEN ${accessEntitlements.sourceKind} IS NULL
+          THEN excluded.expires_at ELSE ${accessEntitlements.expiresAt} END`,
+        sourceKind: sql`COALESCE(${accessEntitlements.sourceKind}, 'online_group')`,
+        startsAt: sql`CASE WHEN ${accessEntitlements.sourceKind} IS NULL
+          THEN NULL ELSE ${accessEntitlements.startsAt} END`,
+        updatedAt: sql`CASE WHEN ${accessEntitlements.sourceKind} IS NULL
+          THEN excluded.updated_at ELSE ${accessEntitlements.updatedAt} END`,
+      },
+      target: [accessEntitlements.purchaseId, accessEntitlements.accessKey],
+    })
+    .returning({ sourceKind: accessEntitlements.sourceKind });
+
+  if (right?.sourceKind !== "online_group") {
+    throw new Error("purchase_access_hub_conflict");
+  }
+}
+
+/**
+ * An Online Group purchase joins the period model: the purchase names its cohort,
+ * its `primary` right becomes `online_group`, and so does the Hub of a Plus.
  */
 export async function recordOnlineGroupPurchaseSourceInTransaction(
   tx: DatabaseTransaction,
@@ -115,6 +192,17 @@ export async function recordOnlineGroupPurchaseSourceInTransaction(
       .where(eq(purchases.id, purchase.id));
   }
 
+  // Cohort before rights, the order its closure takes them in.
+  const [cohort] = await tx
+    .select({
+      accessEndsAt: onlineGroupCohorts.accessEndsAt,
+      closedAt: onlineGroupCohorts.closedAt,
+    })
+    .from(onlineGroupCohorts)
+    .where(eq(onlineGroupCohorts.id, command.cohortId))
+    .for("share");
+  if (!cohort) throw new Error("purchase_access_cohort_missing");
+
   const [primary] = await tx
     .select({ id: accessEntitlements.id, sourceKind: accessEntitlements.sourceKind })
     .from(accessEntitlements)
@@ -135,6 +223,10 @@ export async function recordOnlineGroupPurchaseSourceInTransaction(
       .update(accessEntitlements)
       .set({ sourceKind: "online_group" })
       .where(eq(accessEntitlements.id, primary.id));
+  }
+
+  if (isOnlineGroupLibraryOfferId(purchase.offerExternalId ?? "")) {
+    await classifyPlusHubRightInTransaction(tx, purchase, cohort);
   }
 
   const ownerWrite =
