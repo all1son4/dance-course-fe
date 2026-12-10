@@ -17,7 +17,11 @@ export const CHECKOUT_CONSENT_SCHEMA_VERSION = "checkout-consent-v1";
 export const CHECKOUT_CONSENT_SOURCE = "internal-checkout";
 // v2 of the privacy policy: section 3 names the Telegram account ID and username that
 // Telegram provides when the buyer joins a course chat or channel by a personal link.
-export const CHECKOUT_PRIVACY_POLICY_VERSION = "privacy-policy-v2";
+// v3 (2026-12-10): sign-up forms, messages to past participants about the next cohorts
+// (legitimate interest, opt-out in every email), the renewal Telegram check, recipients
+// by category and the retention periods of 2026-12-09; the cookie policy lists the
+// sign-up form draft. Checkouts and form answers record this version from now on.
+export const CHECKOUT_PRIVACY_POLICY_VERSION = "privacy-policy-v3";
 export const CHECKOUT_AGREEMENT_VERSIONS = {
   digitalContentAgreement: "digital-content-agreement-v2",
   immediateAccessConsent: "immediate-access-consent-v2",
