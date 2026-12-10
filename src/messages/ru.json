@@ -100,6 +100,11 @@
   "Common": {
     "details": "Подробнее",
     "playVideo": "Воспроизвести видео",
+    "muteVideo": "Выключить звук",
+    "unmuteVideo": "Включить звук",
+    "fullscreenVideo": "Во весь экран",
+    "exitFullscreenVideo": "Выйти из полноэкранного режима",
+    "seekVideo": "Перемотка видео",
     "toggleDetails": "Показать или скрыть детали",
     "closeDialog": "Закрыть окно",
     "skipToContent": "Перейти к содержимому",
