@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { SELLABLE_PRODUCTS } from "@/constants/sellable-products";
+import { SELLABLE_PRODUCTS, type SellableProduct } from "@/constants/sellable-products";
 import { shouldShowOfferLabel } from "@/lib/choreo-offer-presentation";
 import { getPurchaseDescription } from "@/lib/invoices/purchase-invoice";
 import { createEmptyPaymentRecord } from "@/lib/payment-record";
@@ -9,6 +9,7 @@ import { createEmptyPaymentRecord } from "@/lib/payment-record";
 test("single active choreo tariff hides its label, while other selections retain their identity", () => {
   const product = structuredClone(SELLABLE_PRODUCTS["choreo-her-lies"]);
   const [selfPaced, mentor] = product.offers;
+  assert.ok(mentor);
   for (const productEnabled of [true, false]) {
     product.salesEnabled = productEnabled;
     selfPaced.salesEnabled = true;
@@ -53,7 +54,7 @@ test("a product with one configured tariff stays neutral even with sales paused"
     offers: onlineGroup.offers.map((offer) => ({
       ...offer,
       salesEnabled: offer.id === firstOnlineGroupOffer.id,
-    })),
+    })) as SellableProduct["offers"],
   };
   assert.equal(shouldShowOfferLabel(onlyOneOnSale, firstOnlineGroupOffer.id), true);
 });

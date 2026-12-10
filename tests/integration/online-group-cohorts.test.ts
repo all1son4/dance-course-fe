@@ -96,6 +96,7 @@ const hasConstraintViolation =
 test("a new cohort has a stable ID, audit dates, unknown closure dates and disabled sales", async () => {
   await withCohortFixture(async ({ chatId, tx }) => {
     const [cohort] = await insertCohort(tx, { main_chat_id: chatId });
+    assert.ok(cohort);
 
     assert.match(cohort.id, /^[0-9a-f-]{36}$/u);
     assert.equal(cohort.main_chat_id, chatId);
@@ -113,9 +114,11 @@ test("a new cohort has a stable ID, audit dates, unknown closure dates and disab
 test("multiple cohorts may have an unknown predecessor", async () => {
   await withCohortFixture(async ({ chatId, registerChat, tx }) => {
     const [first] = await insertCohort(tx, { main_chat_id: chatId });
+    assert.ok(first);
     const [second] = await insertCohort(tx, {
       main_chat_id: await registerChat(),
     });
+    assert.ok(second);
 
     assert.notEqual(first.id, second.id);
     assert.equal(first.previous_cohort_id, null);
@@ -126,24 +129,29 @@ test("multiple cohorts may have an unknown predecessor", async () => {
 test("renaming a cohort preserves its ID and the next cohort's predecessor", async () => {
   await withCohortFixture(async ({ chatId, registerChat, tx }) => {
     const [first] = await insertCohort(tx, { main_chat_id: chatId });
+    assert.ok(first);
     const [second] = await insertCohort(tx, {
       main_chat_id: await registerChat(),
       previous_cohort_id: first.id,
     });
+    assert.ok(second);
     const [third] = await insertCohort(tx, {
       main_chat_id: await registerChat(),
       previous_cohort_id: second.id,
     });
+    assert.ok(third);
 
     const [updated] = await tx<{ id: string; title: string }[]>`
       UPDATE online_group_cohorts SET title = 'Renamed cohort'
       WHERE id = ${second.id}
       RETURNING id, title
     `;
+    assert.ok(updated);
     const [successor] = await tx<{ previous_cohort_id: string }[]>`
       SELECT previous_cohort_id FROM online_group_cohorts
       WHERE id = ${third.id}
     `;
+    assert.ok(successor);
 
     assert.equal(updated.id, second.id);
     assert.equal(updated.title, "Renamed cohort");
@@ -220,6 +228,7 @@ test("a cohort cannot be its own predecessor", async () => {
 test("a predecessor cannot have two successor cohorts", async () => {
   await withCohortFixture(async ({ chatId, registerChat, tx }) => {
     const [first] = await insertCohort(tx, { main_chat_id: chatId });
+    assert.ok(first);
     await insertCohort(tx, {
       main_chat_id: await registerChat(),
       previous_cohort_id: first.id,
@@ -241,6 +250,7 @@ test("a predecessor cannot have two successor cohorts", async () => {
 test("a predecessor cannot be deleted while a successor references it", async () => {
   await withCohortFixture(async ({ chatId, registerChat, tx }) => {
     const [first] = await insertCohort(tx, { main_chat_id: chatId });
+    assert.ok(first);
     await insertCohort(tx, {
       main_chat_id: await registerChat(),
       previous_cohort_id: first.id,
@@ -272,6 +282,7 @@ test("an unclosed cohort can enable sales", async () => {
       main_chat_id: chatId,
       sales_enabled: true,
     });
+    assert.ok(cohort);
 
     assert.equal(cohort.closed_at, null);
     assert.equal(cohort.sales_enabled, true);
@@ -284,6 +295,7 @@ test("lesson preparation can be confirmed before closure", async () => {
       main_chat_id: chatId,
       lessons_cleared_at: LESSONS_CLEARED_AT,
     });
+    assert.ok(cohort);
 
     assert.equal(cohort.closed_at, null);
     assert.equal(cohort.access_ends_at, null);
@@ -305,6 +317,7 @@ test("a cohort can close with confirmed lessons and a later access boundary", as
       WHERE main_chat_id = ${chatId}
       RETURNING *
     `;
+    assert.ok(cohort);
 
     assert.equal(cohort.closed_at?.toISOString(), CLOSED_AT.toISOString());
     assert.equal(cohort.access_ends_at?.toISOString(), ACCESS_ENDS_AT.toISOString());
@@ -320,6 +333,7 @@ test("closure and lesson confirmation can occur exactly at the cohort start", as
       access_ends_at: new Date("2026-10-01T22:00:00.000Z"),
       lessons_cleared_at: STARTS_AT,
     });
+    assert.ok(cohort);
 
     assert.equal(cohort.closed_at?.toISOString(), STARTS_AT.toISOString());
     assert.equal(cohort.lessons_cleared_at?.toISOString(), STARTS_AT.toISOString());

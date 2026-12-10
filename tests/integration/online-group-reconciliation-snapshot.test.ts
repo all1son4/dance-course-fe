@@ -201,14 +201,18 @@ test("reconciliation snapshot: both report builders consume their corresponding 
   const configuration = buildOnlineGroupConfigurationReport(snapshot.configuration);
   const purchases = buildOnlineGroupPurchaseReport(snapshot.purchases);
 
-  assert.equal(configuration.groups[0].cohort?.id, cohortId);
-  assert.equal(configuration.groups[0].mainChatId, "main-a");
-  assert.deepEqual(configuration.groups[0].issues, []);
+  const [group] = configuration.groups;
+  assert.ok(group);
+  assert.equal(group.cohort?.id, cohortId);
+  assert.equal(group.mainChatId, "main-a");
+  assert.deepEqual(group.issues, []);
   assert.deepEqual(configuration.hubIssues, []);
-  assert.equal(purchases.purchases[0].purchase.onlineGroupCohortId, cohortId);
-  assert.equal(purchases.purchases[0].identity.status, "consistent");
-  assert.equal(purchases.purchases[0].identity.telegramUserId, "123");
-  assert.deepEqual(purchases.purchases[0].tokenIssues, []);
+  const [entry] = purchases.purchases;
+  assert.ok(entry);
+  assert.equal(entry.purchase.onlineGroupCohortId, cohortId);
+  assert.equal(entry.identity.status, "consistent");
+  assert.equal(entry.identity.telegramUserId, "123");
+  assert.deepEqual(entry.tokenIssues, []);
   assert.deepEqual(purchases.recordsWithoutPurchase, {
     entitlements: [],
     bindings: [],

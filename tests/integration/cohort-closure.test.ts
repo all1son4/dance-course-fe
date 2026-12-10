@@ -304,6 +304,10 @@ test(
         const ownerless = await insertOnlinePurchase(tx, cohort.cohortId, null, [
           { accessKey: "primary", sourceKind: "online_group" },
         ]);
+        const [ownedPrimary] = owned.rights;
+        const [ownerlessPrimary] = ownerless.rights;
+        assert.ok(ownedPrimary);
+        assert.ok(ownerlessPrimary);
         const [hubPurchase] = await tx
           .insert(purchases)
           .values({
@@ -336,7 +340,7 @@ test(
           sourceKind: "standalone_hub",
           periodStartMode: "after_entitlement",
           paidDurationDays: 56,
-          startsAfterEntitlementId: ownerless.rights[0].id,
+          startsAfterEntitlementId: ownerlessPrimary.id,
         });
         purchaseIds.push(
           owned.purchaseId,
@@ -347,8 +351,8 @@ test(
         return {
           cohortId: cohort.cohortId,
           hubPurchaseId: hubPurchase.id,
-          ownedPrimaryId: owned.rights[0].id,
-          ownerlessPrimaryId: ownerless.rights[0].id,
+          ownedPrimaryId: ownedPrimary.id,
+          ownerlessPrimaryId: ownerlessPrimary.id,
         };
       });
 
@@ -392,10 +396,11 @@ test(
           .delete(accessEntitlements)
           .where(inArray(accessEntitlements.purchaseId, purchaseIds));
         await tx.delete(purchases).where(inArray(purchases.id, purchaseIds));
-        if (cohortIds.length > 0) {
+        const [firstCohortId] = cohortIds;
+        if (firstCohortId) {
           await tx
             .delete(onlineGroupCohorts)
-            .where(eq(onlineGroupCohorts.id, cohortIds[0]));
+            .where(eq(onlineGroupCohorts.id, firstCohortId));
           await tx
             .delete(onlineGroupCohorts)
             .where(inArray(onlineGroupCohorts.id, cohortIds));

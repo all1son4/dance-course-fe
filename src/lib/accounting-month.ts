@@ -119,8 +119,9 @@ export const parseAccountingMonthValue = (monthValue: string) => {
     return null;
   }
 
-  const year = Number.parseInt(match[1], 10);
-  const month = Number.parseInt(match[2], 10);
+  // Both groups are required by the pattern, so a match always has them.
+  const year = Number.parseInt(match[1]!, 10);
+  const month = Number.parseInt(match[2]!, 10);
 
   return month >= 1 && month <= 12 ? { month, year } : null;
 };

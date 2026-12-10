@@ -23,6 +23,8 @@ const CLIENT_ID = "7000001";
 process.env.DATABASE_ENV = "development";
 process.env.DATABASE_DEV_DATABASE_URL = databaseUrl;
 process.env.RESEND_API_KEY = "re_invitation_fixture";
+// The sender has no built-in fallback since 2026-12-10.
+process.env.RESEND_BILLING_EMAIL = "Anna Strok <billing@example.test>";
 process.env.ACCESS_LINK_SECRET = "access-invitation-integration-secret-0123456789";
 process.env.TELEGRAM_BOT_TOKEN = "123456:invitation-fixture";
 process.env.TELEGRAM_LOGIN_CLIENT_ID = CLIENT_ID;

@@ -55,6 +55,7 @@ test("renewal-only availability does not advertise public Online Group sales", (
 
 test("a disabled tariff offers a route to an available public plan", () => {
   const product = structuredClone(SELLABLE_PRODUCTS["choreo-her-lies"]);
+  assert.ok(product.offers[1]);
   product.salesEnabled = true;
   assert.equal(
     getAlternativeTariffHref(product, product.offers[1].id),
@@ -75,6 +76,7 @@ test("unknown checkout IDs cannot silently use the default product or tariff", (
   assert.equal(check(product.id, ""), false);
   assert.equal(check(product.id, product.offers[0].id), false);
   // A disabled historical tariff is a closed purchase, rather than a broken link.
+  assert.ok(product.offers[1]);
   assert.equal(check(product.id, product.offers[1].id), false);
   assert.equal(check("unknown-product", ""), true);
   assert.equal(check(product.id, "unknown-offer"), true);

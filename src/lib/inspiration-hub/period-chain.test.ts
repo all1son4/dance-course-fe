@@ -73,6 +73,7 @@ test("an unknown predecessor end keeps every period waiting in link order", () =
 });
 
 test("one prepaid period starts at its predecessor end and lasts 56 calendar days", () => {
+  assert.ok(PREPAID_CHAIN[0]);
   const input = freezeInput(makeInput(PREDECESSOR_END, [PREPAID_CHAIN[0]]));
 
   assert.deepEqual(planPendingHubPeriodChain(input), {

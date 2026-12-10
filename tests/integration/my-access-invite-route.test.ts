@@ -38,6 +38,7 @@ const createCustomer = async (key: string) => {
     INSERT INTO customers (email, normalized_email, full_name)
     VALUES (${email}, ${email}, ${`Person ${key}`})
     RETURNING id`;
+  assert.ok(row);
   return row.id;
 };
 

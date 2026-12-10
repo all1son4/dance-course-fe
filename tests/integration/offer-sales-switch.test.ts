@@ -37,11 +37,13 @@ test("persists independent tariff switches without removing historical catalogue
     VALUES (${productId}, ${suffix}, ${suffix}, 'choreo', 'Tariff switch fixture', '[]'::jsonb, '[]'::jsonb, ${offerId})
     RETURNING id
   `;
+  assert.ok(product);
   const [offer] = await client<{ id: string }[]>`
     INSERT INTO product_offers (external_offer_id, product_id, code, label, telegram_access_duration_days)
     VALUES (${offerId}, ${product.id}, 'without-mentor', 'Without mentor', 60)
     RETURNING id
   `;
+  assert.ok(offer);
   await client`
     INSERT INTO offer_prices (offer_id, currency, amount_minor)
     VALUES (${offer.id}, 'pln', 6500), (${offer.id}, 'eur', 1500)

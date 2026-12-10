@@ -65,6 +65,7 @@ export const describeErrorCode = (error: unknown): ErrorCode => {
     return { area: "email", code: "resend: timeout" };
   if (
     message === "missing_resend_api_key" ||
+    message === "missing_resend_from_email" ||
     message === "resend_idempotent_payload_changed"
   )
     return { area: "email", code: message };

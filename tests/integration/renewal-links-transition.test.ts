@@ -29,6 +29,7 @@ test("saving the Online Group settings keeps the links into the next cohort", as
       const [hub, previous, current, next] = ["hub", "previous", "current", "next"].map(
         chat,
       );
+      assert.ok(hub && previous && current && next);
       await tx.insert(telegramChats).values(
         [hub, previous, current, next].map((chatId) => ({
           chatId,

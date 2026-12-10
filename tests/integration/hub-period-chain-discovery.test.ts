@@ -75,6 +75,7 @@ function makePurchase(
 async function seedFixture(tx: DatabaseTransaction): Promise<DiscoveryFixture> {
   // Calendar order deliberately differs from UUID order: second, root, first.
   const [secondId, rootId, firstId] = [randomUUID(), randomUUID(), randomUUID()].sort();
+  assert.ok(secondId && rootId && firstId);
   const fixture: DiscoveryFixture = {
     cohortId: randomUUID(),
     mainChatId: `hub_discovery_${randomUUID()}`,

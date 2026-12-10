@@ -91,6 +91,8 @@ async function seedSnapshot(): Promise<OnlineGroupPurchaseSnapshot> {
       inspirationAccessExpiresAtSnapshot: null,
     },
   ];
+  const [firstPurchase, secondPurchase, thirdPurchase] = purchaseRows;
+  assert.ok(firstPurchase && secondPurchase && thirdPurchase);
   await db.insert(purchases).values(
     [...purchaseRows].reverse().map((row) => ({
       ...row,
@@ -107,7 +109,7 @@ async function seedSnapshot(): Promise<OnlineGroupPurchaseSnapshot> {
   const entitlementRows: OnlineGroupPurchaseSnapshot["entitlements"] = [
     {
       id: "20000000-0000-4000-8000-000000000001",
-      purchaseId: purchaseRows[0].id,
+      purchaseId: firstPurchase.id,
       accessKey: "primary",
       deliveryChannel: "telegram",
       accessWorkflow: "telegram-online-group",
@@ -126,7 +128,7 @@ async function seedSnapshot(): Promise<OnlineGroupPurchaseSnapshot> {
     },
     {
       id: "20000000-0000-4000-8000-000000000002",
-      purchaseId: purchaseRows[2].id,
+      purchaseId: thirdPurchase.id,
       accessKey: "inspiration-hub",
       deliveryChannel: "telegram",
       accessWorkflow: "telegram-online-group",
@@ -144,6 +146,8 @@ async function seedSnapshot(): Promise<OnlineGroupPurchaseSnapshot> {
       sourceKind: "standalone_hub",
     },
   ];
+  const [firstEntitlement] = entitlementRows;
+  assert.ok(firstEntitlement);
   await db.insert(accessEntitlements).values(
     [...entitlementRows].reverse().map((row) => ({
       ...row,
@@ -155,8 +159,8 @@ async function seedSnapshot(): Promise<OnlineGroupPurchaseSnapshot> {
   const bindingRows: OnlineGroupPurchaseSnapshot["bindings"] = [
     {
       id: "30000000-0000-4000-8000-000000000001",
-      purchaseId: purchaseRows[0].id,
-      entitlementId: entitlementRows[0].id,
+      purchaseId: firstPurchase.id,
+      entitlementId: firstEntitlement.id,
       telegramUserId: "123",
       chatId: "main-a",
       boundAt: new Date("2026-09-01T10:05:00Z"),
@@ -168,7 +172,7 @@ async function seedSnapshot(): Promise<OnlineGroupPurchaseSnapshot> {
     },
     {
       id: "30000000-0000-4000-8000-000000000002",
-      purchaseId: purchaseRows[2].id,
+      purchaseId: thirdPurchase.id,
       entitlementId: null,
       telegramUserId: "999",
       chatId: null,
@@ -181,7 +185,7 @@ async function seedSnapshot(): Promise<OnlineGroupPurchaseSnapshot> {
     },
     {
       id: "30000000-0000-4000-8000-000000000003",
-      purchaseId: purchaseRows[0].id,
+      purchaseId: firstPurchase.id,
       entitlementId: null,
       telegramUserId: "123",
       chatId: "hub-a",
@@ -205,8 +209,8 @@ async function seedSnapshot(): Promise<OnlineGroupPurchaseSnapshot> {
   const tokenRows: OnlineGroupPurchaseSnapshot["tokens"] = [
     {
       id: "40000000-0000-4000-8000-000000000001",
-      purchaseId: purchaseRows[0].id,
-      entitlementId: entitlementRows[0].id,
+      purchaseId: firstPurchase.id,
+      entitlementId: firstEntitlement.id,
       linkKind: "channel_invite",
       chatId: "main-a",
       status: "used",
@@ -218,7 +222,7 @@ async function seedSnapshot(): Promise<OnlineGroupPurchaseSnapshot> {
     },
     {
       id: "40000000-0000-4000-8000-000000000002",
-      purchaseId: purchaseRows[0].id,
+      purchaseId: firstPurchase.id,
       entitlementId: null,
       linkKind: "channel_invite",
       chatId: "hub-a",
@@ -231,7 +235,7 @@ async function seedSnapshot(): Promise<OnlineGroupPurchaseSnapshot> {
     },
     {
       id: "40000000-0000-4000-8000-000000000003",
-      purchaseId: purchaseRows[2].id,
+      purchaseId: thirdPurchase.id,
       entitlementId: null,
       linkKind: "start_token",
       chatId: null,
@@ -244,7 +248,7 @@ async function seedSnapshot(): Promise<OnlineGroupPurchaseSnapshot> {
     },
     {
       id: "40000000-0000-4000-8000-000000000004",
-      purchaseId: purchaseRows[1].id,
+      purchaseId: secondPurchase.id,
       entitlementId: null,
       linkKind: "start_token",
       chatId: null,
@@ -257,7 +261,7 @@ async function seedSnapshot(): Promise<OnlineGroupPurchaseSnapshot> {
     },
     {
       id: "40000000-0000-4000-8000-000000000005",
-      purchaseId: purchaseRows[2].id,
+      purchaseId: thirdPurchase.id,
       entitlementId: null,
       linkKind: "start_token",
       chatId: null,
