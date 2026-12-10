@@ -72,6 +72,21 @@ jobs:
       - name: Type-check
         run: npm run typecheck
 
+      # A change to src/db/schema.ts without its migration would only show up as a
+      # missing column in production. drizzle-kit compares the schema with the
+      # committed snapshots and needs no database connection.
+      - name: Check the schema matches the migrations
+        run: |
+          npx drizzle-kit generate --name schema_drift_check
+          if [ -n "$(git status --porcelain -- drizzle)" ]; then
+            echo "src/db/schema.ts differs from the committed migrations: run npm run db:generate" >&2
+            git status --porcelain -- drizzle >&2
+            exit 1
+          fi
+        env:
+          DATABASE_ENV: development
+          DATABASE_DEV_DATABASE_URL_UNPOOLED: ${{ env.TEST_DATABASE_URL }}
+
       # Unit tests with a coverage floor just under the 2026-11-15 level on main
       # (lines 52.3%, branches 78.7%, functions 45.8%), so coverage cannot quietly drop.
       - name: Test

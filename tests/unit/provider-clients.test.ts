@@ -121,8 +121,13 @@ test("Resend fixture records normalized email and idempotency data", async (t) =
 
 test("a reused idempotency key with a changed email counts as sent and leaves a warning", async (t) => {
   const previousApiKey = process.env.RESEND_API_KEY;
+  const previousBilling = process.env.RESEND_BILLING_EMAIL;
   process.env.RESEND_API_KEY = "re_fixture";
-  t.after(() => restoreEnvironmentVariable("RESEND_API_KEY", previousApiKey));
+  process.env.RESEND_BILLING_EMAIL = "Dance <billing@example.com>";
+  t.after(() => {
+    restoreEnvironmentVariable("RESEND_API_KEY", previousApiKey);
+    restoreEnvironmentVariable("RESEND_BILLING_EMAIL", previousBilling);
+  });
 
   const events: OperationalEventSinkInput[] = [];
   setOperationalEventSink((event) => events.push(event));
@@ -210,3 +215,36 @@ const restoreEnvironmentVariable = (name: string, value: string | undefined) => 
 
   process.env[name] = value;
 };
+
+test("without a sender address nothing is sent and the error says why", async (t) => {
+  const names = [
+    "RESEND_API_KEY",
+    "RESEND_BILLING_EMAIL",
+    "RESEND_FROM_EMAIL",
+    "RESEND_HELLO_EMAIL",
+  ] as const;
+  const previous = names.map((name) => [name, process.env[name]] as const);
+  t.after(() =>
+    previous.forEach(([name, value]) => restoreEnvironmentVariable(name, value)),
+  );
+  process.env.RESEND_API_KEY = "re_fixture";
+  for (const name of names.slice(1)) delete process.env[name];
+  const fetchMock = t.mock.method(globalThis, "fetch", async () => {
+    throw new Error("nothing may be sent without a sender");
+  });
+  const { sendResendEmail } = await import("@/lib/email/resend");
+
+  for (const sender of ["billing", "hello"] as const) {
+    await assert.rejects(
+      sendResendEmail({
+        html: "<p>Hi</p>",
+        sender,
+        subject: "Hi",
+        text: "Hi",
+        to: "customer@example.com",
+      }),
+      /^Error: missing_resend_from_email$/u,
+    );
+  }
+  assert.equal(fetchMock.mock.callCount(), 0);
+});
