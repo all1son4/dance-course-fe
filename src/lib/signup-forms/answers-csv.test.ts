@@ -13,6 +13,16 @@ test("text that a spreadsheet would run as a formula stays text", () => {
   assert.equal(csvCell('=HYPERLINK("x")'), '"\'=HYPERLINK(""x"")"');
   assert.equal(csvCell("@maria"), '"\'@maria"');
   assert.equal(csvCell("+48 600"), '"\'+48 600"');
+  assert.equal(csvCell("\t=1+1"), '"\'\t=1+1"');
+});
+
+test("a formula after «;» stays text too, as in the sales report", () => {
+  assert.equal(csvCell("Ola; =HYPERLINK(1)"), '"Ola; \'=HYPERLINK(1)"');
+  assert.equal(csvCell("a;@b"), '"a;\'@b"');
+});
+
+test("line breaks in a long answer stay inside the cell", () => {
+  assert.equal(csvCell("раз\nдва"), '"раз\nдва"');
 });
 
 test("the file starts with a BOM, splits cells by «;» and uses CRLF rows", () => {
