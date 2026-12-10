@@ -275,15 +275,15 @@ export type AnalyticsEventProperties = {
   };
   video_completed: {
     video_id: string;
-    video_provider: "instagram" | "native" | "youtube";
+    video_provider: "instagram" | "native";
   };
   video_paused: {
     video_id: string;
-    video_provider: "instagram" | "native" | "youtube";
+    video_provider: "instagram" | "native";
   };
   video_started: {
     video_id: string;
-    video_provider: "instagram" | "native" | "youtube";
+    video_provider: "instagram" | "native";
   };
   web_vital_measured: {
     metric_delta: number;

@@ -334,7 +334,7 @@ export default async function OnlineGroupPage() {
             src={ONLINE_GROUP_VIDEO_SRC}
             poster={PAGE_VIDEOS[ONLINE_GROUP_VIDEO_SRC]?.poster}
             posterColor="#6d6266"
-            radius="0px"
+            radius="inherit"
           />
         </VideoSection>
         {renderTariffSection()}

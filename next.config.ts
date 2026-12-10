@@ -41,7 +41,7 @@ const contentSecurityPolicy = [
   `connect-src 'self' https://api.stripe.com https://r.stripe.com https://js.stripe.com https://hooks.stripe.com ${mixpanelEuApiSource} ${telegramOauthSource} https://fonts.googleapis.com ${
     isProduction ? "" : vercelLiveSource
   }`.trim(),
-  "frame-src 'self' https://js.stripe.com https://hooks.stripe.com https://www.youtube.com https://www.youtube-nocookie.com",
+  "frame-src 'self' https://js.stripe.com https://hooks.stripe.com",
   "worker-src 'self' blob:",
   "upgrade-insecure-requests",
 ].join("; ");

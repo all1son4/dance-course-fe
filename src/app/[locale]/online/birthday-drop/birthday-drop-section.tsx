@@ -132,7 +132,7 @@ export default async function BirthdayDropSection() {
             poster="/images/love_me_in_the_morning_poster.webp"
             posterColor="#160d0d"
             height="100%"
-            radius="0px"
+            radius="inherit"
             buttonSize="80px"
           />
         </BirthdayVideoContent>
