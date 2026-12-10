@@ -4,15 +4,15 @@
  * system's list separator, which is «;» with Polish or Russian settings, so a
  * comma file opened there as one column; Numbers and a Google Sheets import
  * detect «;» on their own. Text people typed can start with «=», «+», «-» or
- * «@», which a spreadsheet would run as a formula, so such a cell gets a leading
- * apostrophe.
+ * «@», or carry one after a «;», which a spreadsheet would run as a formula; the
+ * shared rule in `@/lib/csv` puts an apostrophe in front. Line breaks in long
+ * answers stay inside the quoted cell.
  */
-
-const FORMULA_START = /^[=+\-@\t\r]/u;
+import { neutralizeSpreadsheetFormula } from "@/lib/csv";
 
 export const csvCell = (value: string | number | null | undefined) => {
   const raw = value === null || value === undefined ? "" : String(value);
-  const safe = FORMULA_START.test(raw) ? `'${raw}` : raw;
+  const safe = neutralizeSpreadsheetFormula(raw);
   return `"${safe.replace(/"/gu, '""')}"`;
 };
 
