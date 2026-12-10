@@ -119,8 +119,9 @@ export default function VideoPlayer({
   const resolvedPlayLabel = playLabel ?? t("playVideo");
   const knownDuration = parseIsoDuration(PAGE_VIDEOS[src]?.duration);
   const hasControls = !isInstagram;
-  // On pause the controls stay; while playing they follow the pointer or a tap.
-  const isControlsVisible = hasStarted && (!isPlaying || areControlsShown);
+  // They follow the pointer or a tap; a pause clears them, so a small player
+  // shows only the big glass button then, as on the variant A mockup.
+  const isControlsVisible = hasStarted && areControlsShown;
 
   const showControls = useCallback(() => {
     setAreControlsShown(true);
@@ -173,6 +174,7 @@ export default function VideoPlayer({
     const handlePause = () => {
       setIsPlaying(false);
       setIsBuffering(false);
+      setAreControlsShown(false);
 
       if (analyticsId && hasTrackedStartRef.current && !hasTrackedCompletionRef.current) {
         void trackAnalyticsEvent("video_paused", {
