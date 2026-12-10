@@ -223,7 +223,7 @@ export const ControlsBar = styled.div<{ $isVisible: boolean }>`
 `;
 
 export const TimeLabel = styled.span`
-  margin-right: auto;
+  flex: none;
   font-size: 13px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
@@ -260,28 +260,30 @@ export const ControlButton = styled.button`
   }
 `;
 
-/* The visible line is 4px at the bottom edge; the range input over it is a
-   taller, invisible hit area, so it is easy to grab by mouse or finger. */
-export const ProgressTrack = styled.div<{ $isVisible: boolean }>`
-  position: absolute;
-  inset: auto 0 0;
-  height: 24px;
-  z-index: 25;
-  ${({ $isVisible }) => fade($isVisible)}
+/* The line sits in the controls row between the time and the buttons, so it is
+   never clipped by the page's strong rounding nor covered by the play button
+   on a small player. 4px to see, the whole 44px row height to grab. */
+export const ProgressTrack = styled.div`
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 48px;
+  height: 44px;
 
   &::before,
   &::after {
     content: "";
     position: absolute;
     left: 0;
-    bottom: 0;
+    top: 50%;
     height: 4px;
+    margin-top: -2px;
+    border-radius: 4px;
     pointer-events: none;
   }
 
   &::before {
     right: 0;
-    background: rgba(255, 255, 255, 0.28);
+    background: rgba(255, 255, 255, 0.32);
   }
 
   &::after {
@@ -291,6 +293,7 @@ export const ProgressTrack = styled.div<{ $isVisible: boolean }>`
 
   &:focus-within::before {
     outline: var(--focus-ring);
+    outline-offset: 4px;
   }
 `;
 

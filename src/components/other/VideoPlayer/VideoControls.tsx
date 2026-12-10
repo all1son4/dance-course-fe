@@ -28,7 +28,7 @@ type FullscreenVideo = HTMLVideoElement & { webkitEnterFullscreen?: () => void }
 /**
  * Variant A (owner, 2026-12-10): a thin seekable line along the bottom, the
  * time on the left, sound and full screen as two glass buttons on the right.
- * Shown while the pointer is over a playing video, after a tap, and on pause.
+ * Shown while the pointer is over the video and after a tap; a pause clears them.
  */
 export default function VideoControls({
   videoRef,
@@ -123,6 +123,19 @@ export default function VideoControls({
         <TimeLabel aria-hidden>
           {formatVideoTime(currentTime)} / {formatVideoTime(duration)}
         </TimeLabel>
+        <ProgressTrack style={{ "--vp-progress": progress } as CSSProperties}>
+          <ProgressInput
+            type="range"
+            min={0}
+            max={duration || 0}
+            step={0.1}
+            value={Math.min(currentTime, duration || 0)}
+            aria-label={t("seekVideo")}
+            aria-valuetext={`${formatVideoTime(currentTime)} / ${formatVideoTime(duration)}`}
+            disabled={duration <= 0}
+            onChange={(event) => seek(Number(event.target.value))}
+          />
+        </ProgressTrack>
         <ControlButton
           type="button"
           aria-label={isMuted ? t("unmuteVideo") : t("muteVideo")}
@@ -154,23 +167,6 @@ export default function VideoControls({
           </svg>
         </ControlButton>
       </ControlsBar>
-      <ProgressTrack
-        $isVisible={isVisible}
-        style={{ "--vp-progress": progress } as CSSProperties}
-        data-video-controls
-      >
-        <ProgressInput
-          type="range"
-          min={0}
-          max={duration || 0}
-          step={0.1}
-          value={Math.min(currentTime, duration || 0)}
-          aria-label={t("seekVideo")}
-          aria-valuetext={`${formatVideoTime(currentTime)} / ${formatVideoTime(duration)}`}
-          disabled={duration <= 0}
-          onChange={(event) => seek(Number(event.target.value))}
-        />
-      </ProgressTrack>
     </>
   );
 }
