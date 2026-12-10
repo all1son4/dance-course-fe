@@ -72,8 +72,10 @@ export async function selectHubPeriodPredecessorInTransaction(
     throw new Error(SELECTION_AMBIGUOUS);
   }
 
-  if (awaitingTails.length === 1) {
-    return awaitingTails[0].id;
+  const [awaitingTail] = awaitingTails;
+
+  if (awaitingTail) {
+    return awaitingTail.id;
   }
 
   let currentTail: { id: string; endsAtMs: number } | null = null;

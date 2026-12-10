@@ -12,6 +12,8 @@ process.env.DATABASE_ENV = "development";
 process.env.DATABASE_DEV_DATABASE_URL = databaseUrl;
 process.env.TELEGRAM_BOT_TOKEN = "hub-start-invite-test-token";
 process.env.RESEND_API_KEY = "re_test_hub_start_invite";
+// The sender has no built-in fallback since 2026-12-10.
+process.env.RESEND_BILLING_EMAIL = "Anna Strok <billing@example.test>";
 process.env.ALLOW_TEST_MODE_NOTIFICATIONS = "1";
 
 const client = postgres(databaseUrl, { max: 3, prepare: false });

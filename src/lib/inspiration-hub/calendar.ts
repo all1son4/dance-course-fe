@@ -168,7 +168,10 @@ export const toWarsawDay = (date: Date) => WARSAW_DAY.format(date);
 /** Calendar days between two instants by the Warsaw calendar (the page's dates). */
 export const warsawDaysBetween = (from: Date, to: Date) => {
   const dayNumber = (date: Date) => {
-    const [year, month, day] = WARSAW_DAY.format(date).split("-").map(Number);
+    // A missing part reads as NaN, which is what Date.UTC made of it before.
+    const [year = NaN, month = NaN, day = NaN] = WARSAW_DAY.format(date)
+      .split("-")
+      .map(Number);
     return Date.UTC(year, month - 1, day) / DAY_MS;
   };
 

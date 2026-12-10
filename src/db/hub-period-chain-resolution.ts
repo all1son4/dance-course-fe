@@ -48,10 +48,10 @@ function hasSameHubPeriodChainReferences(
   }
 
   // Both discovery queries return references in entitlement ID order.
-  for (let index = 0; index < initialReferences.length; index++) {
-    const initial = initialReferences[index];
+  for (const [index, initial] of initialReferences.entries()) {
     const current = currentReferences[index];
     const isSameReference =
+      current !== undefined &&
       initial.id === current.id &&
       initial.onlineGroupCohortId === current.onlineGroupCohortId &&
       initial.purchaseId === current.purchaseId &&

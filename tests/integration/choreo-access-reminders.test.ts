@@ -15,6 +15,8 @@ const databaseUrl = getRequiredTestDatabaseUrl();
 process.env.DATABASE_ENV = "development";
 process.env.DATABASE_DEV_DATABASE_URL = databaseUrl;
 process.env.RESEND_API_KEY = "re_choreo_reminder_fixture";
+// The sender has no built-in fallback since 2026-12-10.
+process.env.RESEND_BILLING_EMAIL = "Anna Strok <billing@example.test>";
 process.env.ALLOW_TEST_MODE_NOTIFICATIONS = "1";
 process.env.VERCEL_ENV = "development";
 process.env.TELEGRAM_CHANNEL_TARGETS_JSON = JSON.stringify({
@@ -51,15 +53,18 @@ const createFixture = async ({
     INSERT INTO purchases (payment_intent_id, customer_email_snapshot, offer_external_id, product_title_snapshot, amount_minor, currency, stripe_status, outcome, checkout_locale, lesson_language)
     VALUES (${`pi_choreo_reminder_${key}`}, ${email}, ${offerId}, 'Her Lies', ${amount}, 'pln', ${outcome}, ${outcome}, 'ru', 'ru') RETURNING id
   `;
+  assert.ok(purchase);
   createdPurchases.push(purchase.id);
   const [entitlement] = await client<{ id: string }[]>`
     INSERT INTO access_entitlements (purchase_id, status, starts_at, expires_at)
     VALUES (${purchase.id}, 'activated', ${boundAt}, ${expiresAt}) RETURNING id
   `;
+  assert.ok(entitlement);
   const [binding] = await client<{ id: string }[]>`
     INSERT INTO telegram_user_bindings (purchase_id, entitlement_id, telegram_user_id, customer_email_snapshot, chat_id, bound_at, last_seen_at, access_expires_at, status)
     VALUES (${purchase.id}, ${entitlement.id}, ${key}, ${email}, '-1004323567965', ${boundAt}, ${now}, ${expiresAt}, ${status}) RETURNING id
   `;
+  assert.ok(binding);
   return { bindingId: binding.id, email, expiresAt, purchaseId: purchase.id };
 };
 
@@ -74,23 +79,27 @@ test("concurrent reminder scheduling and delivery send one email with the exact 
     { deduplication_key: string }[]
   >`SELECT deduplication_key FROM purchase_side_effects WHERE recipient = ${fixture.email} AND kind = 'choreo_access_expiry_reminder'`;
   assert.equal(jobs.length, 1);
+  const [job] = jobs;
+  assert.ok(job);
   const calls = installJsonFetchFixture(t, [{ body: { id: "email_choreo_reminder" } }]);
   const results = await Promise.all(
     Array.from({ length: 4 }, () =>
-      processBusinessOperationOutboxJob(jobs[0].deduplication_key),
+      processBusinessOperationOutboxJob(job.deduplication_key),
     ),
   );
   assert.equal(results.filter((result) => result.status === "sent").length, 1);
   assert.equal(calls.length, 1);
-  assert.equal(calls[0].headers.get("Idempotency-Key"), jobs[0].deduplication_key);
-  const payload = JSON.parse(calls[0].body);
+  const [call] = calls;
+  assert.ok(call);
+  assert.equal(call.headers.get("Idempotency-Key"), job.deduplication_key);
+  const payload = JSON.parse(call.body);
   assert.deepEqual(payload.to, [fixture.email]);
   assert.match(payload.html, /https:\/\/t.me\/c\/4323567965\/6/u);
   assert.match(payload.text, /Her Lies/u);
   assert.doesNotMatch(payload.text, /инвойс|чек|First Touch/u);
   await enqueueDueChoreoAccessReminders();
   assert.equal(
-    (await processBusinessOperationOutboxJob(jobs[0].deduplication_key)).status,
+    (await processBusinessOperationOutboxJob(job.deduplication_key)).status,
     "empty",
   );
 });
@@ -107,6 +116,7 @@ test("rechecks access so an extension or a departure suppresses stale queued ema
     const [job] = await client<
       { deduplication_key: string }[]
     >`SELECT deduplication_key FROM purchase_side_effects WHERE recipient = ${fixture.email} AND kind = 'choreo_access_expiry_reminder'`;
+    assert.ok(job);
     if (change === "extend")
       await client`UPDATE telegram_user_bindings SET access_expires_at = ${new Date(Date.now() + 45 * 86_400_000)} WHERE id = ${fixture.bindingId}`;
     if (change === "leave")

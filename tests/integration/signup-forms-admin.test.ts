@@ -326,9 +326,9 @@ test("an answered question is retired on edit and on removal; questions wait for
     await removeSignupQuestion(formId, second.ok ? second.questionId : ""),
     { ok: true },
   );
-  const [{ total }] = await client<{ total: number }[]>`
+  const [questionCount] = await client<{ total: number }[]>`
     SELECT count(*)::int AS total FROM signup_form_questions WHERE form_id = ${formId}`;
-  assert.equal(total, 2);
+  assert.equal(questionCount?.total, 2);
 });
 
 test("«Новый набор» archives the round with its answers and starts a closed one", async () => {
@@ -721,13 +721,13 @@ test("answers stay 12 months after their round stopped taking answers, then go",
   await deleteExpiredSignupAnswers(now);
   assert.deepEqual(await remaining(), ["closed-recent", "date-ahead", "open-endless"]);
 
-  const [{ ticks }] = await client<{ ticks: number }[]>`
+  const [tickCount] = await client<{ ticks: number }[]>`
     SELECT count(*)::int AS ticks FROM signup_answer_marks WHERE form_id IN ${client(formIds)}`;
-  assert.equal(ticks, 3);
+  assert.equal(tickCount?.ticks, 3);
   // Every form and round stays.
-  const [{ total }] = await client<{ total: number }[]>`
+  const [roundCount] = await client<{ total: number }[]>`
     SELECT count(*)::int AS total FROM signup_form_rounds WHERE form_id IN ${client(formIds)}`;
-  assert.equal(total, 5);
+  assert.equal(roundCount?.total, 5);
 
   await client`DELETE FROM signup_forms WHERE id IN ${client(formIds)}`;
 });

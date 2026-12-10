@@ -54,6 +54,8 @@ const seedFixture = async (tx: DatabaseTransaction): Promise<NodeFixture> => {
     randomUUID(),
   ].sort();
   const [mainId, standaloneId, hubId] = [randomUUID(), randomUUID(), randomUUID()].sort();
+  assert.ok(lowPurchaseId && highPurchaseId && sparePurchaseId);
+  assert.ok(mainId && standaloneId && hubId);
   const fixture = {
     lowPurchaseId,
     highPurchaseId,
@@ -336,10 +338,12 @@ test("a batch returns full ordered pairs in three queries, deduplicating request
       nodes.filter((node) => node.purchase.id === fixture.highPurchaseId).length,
       2,
     );
-    assert.equal(nodes[1].purchase.outcome, "processing");
-    assert.equal(nodes[1].purchase.succeededAt, null);
-    assert.equal(nodes[2].entitlement.status, "revoked");
-    assert.equal(nodes[0].entitlement.periodStartMode, null);
+    const [mainNode, standaloneNode, hubNode] = nodes;
+    assert.ok(mainNode && standaloneNode && hubNode);
+    assert.equal(standaloneNode.purchase.outcome, "processing");
+    assert.equal(standaloneNode.purchase.succeededAt, null);
+    assert.equal(hubNode.entitlement.status, "revoked");
+    assert.equal(mainNode.entitlement.periodStartMode, null);
     assert.deepEqual(ids, [
       fixture.hubId,
       fixture.standaloneId,
@@ -354,9 +358,11 @@ test("a subset loads only requested rights without adding their predecessors", a
   await withFixture(async (fixture) => {
     const nodes = await loadNodes([fixture.standaloneId]);
     assert.equal(nodes.length, 1);
-    assert.equal(nodes[0].entitlement.id, fixture.standaloneId);
-    assert.equal(nodes[0].purchase.id, fixture.lowPurchaseId);
-    assert.equal(nodes[0].entitlement.startsAfterEntitlementId, fixture.mainId);
+    const [node] = nodes;
+    assert.ok(node);
+    assert.equal(node.entitlement.id, fixture.standaloneId);
+    assert.equal(node.purchase.id, fixture.lowPurchaseId);
+    assert.equal(node.entitlement.startsAfterEntitlementId, fixture.mainId);
   });
 });
 

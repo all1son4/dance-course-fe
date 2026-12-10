@@ -163,11 +163,11 @@ test("expired personal data goes, everything still needed stays", async () => {
     `;
     assert.deepEqual(job?.payload, { _outboxVersion: 1, _pruned: true });
 
-    const [{ hub_checks: hubChecks }] = await client<{ hub_checks: number }[]>`
+    const [hubCheckCount] = await client<{ hub_checks: number }[]>`
       SELECT count(*)::int AS hub_checks FROM hub_discount_verifications
       WHERE checkout_session_id = ${hubCheck}
     `;
-    assert.equal(hubChecks, 0);
+    assert.equal(hubCheckCount?.hub_checks, 0);
     const renewalStatuses = (
       await client<{ status: string }[]>`
         SELECT status FROM telegram_renewal_verifications WHERE campaign_id = ${campaign!.id}

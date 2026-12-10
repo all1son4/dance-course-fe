@@ -5,7 +5,9 @@ const resendApiKey = process.env.RESEND_API_KEY?.trim() ?? "";
  * and the monthly report — come from RESEND_BILLING_EMAIL; reminders, broadcasts,
  * access notices and the «Мой доступ» link from RESEND_HELLO_EMAIL. Until those
  * are set, the old single RESEND_FROM_EMAIL stands in for both. Read on each send,
- * so a variable added in Vercel works from the next deployment without code.
+ * so a variable added in Vercel works from the next deployment without code. With
+ * none of them set the send fails with its own code instead of going out from
+ * Resend's test address, which only reaches the account owner (audit 2026-08-16).
  */
 export type ResendSender = "billing" | "hello";
 
@@ -13,8 +15,11 @@ const fromAddress = (sender: ResendSender) => {
   const billing =
     process.env.RESEND_BILLING_EMAIL?.trim() ||
     process.env.RESEND_FROM_EMAIL?.trim() ||
-    "onboarding@resend.dev";
-  return sender === "hello" ? process.env.RESEND_HELLO_EMAIL?.trim() || billing : billing;
+    "";
+  const address =
+    sender === "hello" ? process.env.RESEND_HELLO_EMAIL?.trim() || billing : billing;
+  if (!address) throw new Error("missing_resend_from_email");
+  return address;
 };
 const resendReplyTo = process.env.RESEND_REPLY_TO?.trim() ?? "";
 const RESEND_REQUEST_TIMEOUT_MS = 4_000;

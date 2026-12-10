@@ -9,7 +9,7 @@ test("email dates use local month names instead of machine timestamps", () => {
     ["ru", "ноября"],
     ["en", "November"],
     ["pl", "listopada"],
-  ]) {
+  ] as const) {
     const value = formatEmailDate("2026-11-18T19:00:00Z", locale, { includeTime: true });
     assert.ok(value.includes(month));
     assert.match(value, /2026/u);

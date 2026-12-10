@@ -228,6 +228,7 @@ test("purchase report: other products and failed purchases are not filtered from
   const report = buildOnlineGroupPurchaseReport(input({ purchases: [original] }));
 
   assert.equal(report.purchases.length, 1);
+  assert.ok(report.purchases[0]);
   assert.deepEqual(report.purchases[0].purchase, original);
 });
 
@@ -241,6 +242,7 @@ test("purchase report: an admin-issued purchase preserves the absence of a payme
     input({ purchases: [original] }),
   ).purchases;
 
+  assert.ok(entry);
   assert.deepEqual(entry.purchase, original);
   assert.equal(entry.identity.status, "missing");
   assert.deepEqual(Object.keys(entry).sort(), [
@@ -270,6 +272,8 @@ test("purchase report: related records join by purchaseId rather than their own 
     }),
   );
 
+  assert.ok(report.purchases[0]);
+  assert.ok(report.purchases[1]);
   assert.deepEqual(report.purchases[0].entitlements, [right]);
   assert.deepEqual(report.purchases[0].bindings, []);
   assert.deepEqual(report.purchases[1].entitlements, []);
@@ -289,6 +293,7 @@ test("purchase report: near-matching purchase IDs remain orphan references", () 
     input({ purchases: [purchase()], entitlements: rows }),
   );
 
+  assert.ok(report.purchases[0]);
   assert.deepEqual(report.purchases[0].entitlements, []);
   assert.deepEqual(report.recordsWithoutPurchase.entitlements, rows);
 });
@@ -326,6 +331,7 @@ test("purchase report: token issues are partitioned between known purchases and 
     input({ purchases: [purchase()], tokens: [orphan, own] }),
   );
 
+  assert.ok(report.purchases[0]);
   assert.deepEqual(report.purchases[0].tokenIssues, [
     { purchaseId, tokenRecordId: own.id, code: "token_use_timestamp_missing" },
     { purchaseId, tokenRecordId: own.id, code: "token_use_user_id_missing" },
@@ -365,6 +371,7 @@ test("purchase report: related lists sort by their own record IDs", () => {
     }),
   );
   const [entry] = report.purchases;
+  assert.ok(entry);
   assert.deepEqual(
     entry.entitlements.map((row) => row.id),
     ["right-a", "right-z"],
@@ -434,10 +441,13 @@ test("purchase report: raw padded IDs survive while the summary normalizes the c
   });
   const [entry] = buildOnlineGroupPurchaseReport(source).purchases;
 
+  assert.ok(entry);
   assert.equal(entry.identity.status, "consistent");
   assert.equal(entry.identity.telegramUserId, "123");
   assert.deepEqual(entry.identity.candidateUserIds, ["123"]);
   assert.equal(entry.purchase.telegramUserId, " 123 ");
+  assert.ok(entry.tokens[0]);
+  assert.ok(entry.bindings[0]);
   assert.equal(entry.tokens[0].telegramUserId, " 123 ");
   assert.equal(entry.bindings[0].telegramUserId, " ");
 });
@@ -458,6 +468,7 @@ test("purchase report: unused prebound tokens stay raw while past revoked and ex
   });
   const [entry] = buildOnlineGroupPurchaseReport(source).purchases;
 
+  assert.ok(entry);
   assert.equal(entry.tokens.length, 3);
   assert.equal(entry.identity.telegramUserId, "123");
   assert.deepEqual(entry.identity.candidateUserIds, ["123"]);
@@ -478,11 +489,13 @@ test("purchase report: consistent identity does not hide an ambiguous token reco
     }),
   ).purchases;
 
+  assert.ok(entry);
   assert.equal(entry.identity.status, "consistent");
   assert.equal(entry.identity.telegramUserId, "123");
   assert.deepEqual(entry.tokenIssues, [
     { purchaseId, tokenRecordId: "token-a", code: "token_use_timestamp_missing" },
   ]);
+  assert.ok(entry.tokens[0]);
   assert.equal(entry.tokens[0].telegramUserId, "999");
 });
 
@@ -518,6 +531,8 @@ test("purchase report: frozen input, historical dates and independent results su
   assert.deepEqual(source, before);
   assert.deepEqual(first, buildOnlineGroupPurchaseReport(reversed));
   assert.notStrictEqual(first.purchases, second.purchases);
+  assert.ok(first.purchases[0]);
+  assert.ok(second.purchases[0]);
   assert.notStrictEqual(
     first.purchases[0].entitlements,
     second.purchases[0].entitlements,
@@ -533,6 +548,7 @@ test("purchase report: frozen input, historical dates and independent results su
   first.purchases[0].entitlements.pop();
   first.purchases[0].identity.candidateUserIds.reverse();
   first.recordsWithoutPurchase.entitlements.pop();
+  assert.ok(first.recordsWithoutPurchase.tokenIssues[0]);
   first.recordsWithoutPurchase.tokenIssues[0].code = "token_use_status_conflict";
 
   assert.deepEqual(source, before);

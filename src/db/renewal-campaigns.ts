@@ -326,13 +326,19 @@ const reuseOrUpdateRenewalCampaign = async ({
   sourceChats: RegisteredTelegramChat[];
 }): Promise<RenewalCampaignResult | null> =>
   db.transaction(async (tx) => {
+    const [primarySourceChat] = sourceChats;
+
+    if (!primarySourceChat) {
+      throw new Error("missing_chat_selection");
+    }
+
     const { campaignChanged, shouldRegenerateSlug, sourceChatsChanged } =
       await getExistingRenewalCampaignUpdateState({
         existingCampaign,
         normalizedSourceChatIds,
         regenerate,
         selection,
-        sourceChatId: sourceChats[0].chatId,
+        sourceChatId: primarySourceChat.chatId,
         title: normalizedTitle,
         tx,
       });
@@ -352,7 +358,7 @@ const reuseOrUpdateRenewalCampaign = async ({
         productExternalId: selection.productRow.externalProductId,
         productId: selection.productRow.id,
         slug: shouldRegenerateSlug ? createRenewalSlug() : existingCampaign.slug,
-        sourceChatId: sourceChats[0].chatId,
+        sourceChatId: primarySourceChat.chatId,
         title: normalizedTitle,
         updatedAt: new Date(),
       })
@@ -405,6 +411,12 @@ const insertRenewalCampaign = async ({
   targetChat: RegisteredTelegramChat;
 }): Promise<RenewalCampaign | null> =>
   db.transaction(async (tx) => {
+    const [primarySourceChat] = sourceChats;
+
+    if (!primarySourceChat) {
+      throw new Error("missing_chat_selection");
+    }
+
     const [createdCampaign] = await tx
       .insert(renewalCampaigns)
       .values({
@@ -413,7 +425,7 @@ const insertRenewalCampaign = async ({
         productExternalId: selection.productRow.externalProductId,
         productId: selection.productRow.id,
         slug,
-        sourceChatId: sourceChats[0].chatId,
+        sourceChatId: primarySourceChat.chatId,
         targetChatId: targetChat.chatId,
         title: normalizedTitle,
       })
@@ -523,6 +535,10 @@ export const upsertRegisteredTelegramChat = async ({
       target: telegramChats.chatId,
     })
     .returning();
+
+  if (!chat) {
+    throw new Error("telegram_chat_upsert_returned_no_row");
+  }
 
   return chat;
 };

@@ -60,7 +60,7 @@ export type SellableProduct = {
   title: string;
   titleKey: string;
   type: "course" | "choreo";
-  offers: SellableProductOffer[];
+  offers: [SellableProductOffer, ...SellableProductOffer[]];
   defaultOfferId: string;
 };
 

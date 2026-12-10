@@ -106,7 +106,7 @@ test("campaign inventory: report order is independent of input order", () => {
     campaign("version-c", { regularChatId: "chat-c", libraryChatId: "hub-c" }),
     campaign("version-b", { regularChatId: "chat-a", libraryChatId: "hub-b" }),
     campaign("version-a", { regularChatId: "chat-a", libraryChatId: "hub-a" }),
-  ];
+  ] as const;
   const expected = [
     {
       mainChatId: "chat-a",
@@ -142,6 +142,7 @@ test("campaign inventory: repeated reports do not mutate or reuse caller-owned a
   assert.deepEqual(second, expected);
   assert.equal(JSON.stringify(history), before);
   assert.notStrictEqual(first, second);
+  assert.ok(first[0]);
   assert.notStrictEqual(first[0].campaigns, history);
   first[0].campaigns.pop();
   first[0].hubChatIds.push("local-only-hub");

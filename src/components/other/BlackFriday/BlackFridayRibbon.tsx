@@ -47,9 +47,11 @@ function useSectionInView(sectionId: string, pathname: string) {
       return;
     }
 
-    const observer = new IntersectionObserver(([entry]) =>
-      setInView(entry.isIntersecting),
-    );
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry) {
+        setInView(entry.isIntersecting);
+      }
+    });
     observer.observe(section);
     return () => observer.disconnect();
   }, [pathname, sectionId]);

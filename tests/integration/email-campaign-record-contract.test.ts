@@ -58,6 +58,8 @@ test("campaign signup returns the same eleven-field record for concurrent and la
       Array.from({ length: 6 }, () => createEmailCampaignLead(input)),
     );
     assert.equal(results.filter((result) => !result.duplicate).length, 1);
+    const [firstResult] = results;
+    assert.ok(firstResult);
     const expected: EmailCampaignLeadRecord = {
       lead_id: `lead_${createHash("sha256").update(`${campaignKey}:${email}`).digest("hex").slice(0, 24)}`,
       campaign_key: campaignKey,
@@ -66,7 +68,7 @@ test("campaign signup returns the same eleven-field record for concurrent and la
       social_contact: "@fixture",
       email,
       locale: "ru",
-      created_at: results[0].lead.created_at,
+      created_at: firstResult.lead.created_at,
       email_sent_at: "",
       email_send_attempts: "0",
       last_email_error: "",
