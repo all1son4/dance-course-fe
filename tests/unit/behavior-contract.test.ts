@@ -182,6 +182,7 @@ test("every behavior-contract case names the test that protects it", () => {
     const source = readFileSync(file, "utf8");
 
     for (const [, id] of source.matchAll(/^\s*test\(\s*"\[([^\]]+)\]/gmu)) {
+      assert.ok(id);
       claimed.set(id, [...(claimed.get(id) ?? []), file]);
     }
   }

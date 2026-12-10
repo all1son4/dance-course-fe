@@ -148,6 +148,7 @@ test("distributed keys conceal request IP and preserve provider limits", async (
           limited: true,
           retryAfterSeconds: 12,
         });
+        assert.ok(fetchMock.mock.calls[0]);
         const [url, options] = fetchMock.mock.calls[0].arguments;
         assert.equal(url, "https://redis.example.test/pipeline");
         const body = String((options as RequestInit).body);

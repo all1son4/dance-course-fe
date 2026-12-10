@@ -62,12 +62,14 @@ export const applyBlackFridayToOffer = (
   offer: SellableProductOffer,
   now: Date = new Date(),
 ): SellableProductOffer => {
-  if (isBlackFridayChoreoOffer(offer.id, now)) {
+  const campaignPrices = BLACK_FRIDAY_CHOREO_PRICES[offer.id];
+
+  if (campaignPrices && isBlackFridayChoreoOffer(offer.id, now)) {
     return {
       ...offer,
       campaign: BLACK_FRIDAY_CAMPAIGN,
       compareAtPrices: offer.prices,
-      prices: BLACK_FRIDAY_CHOREO_PRICES[offer.id],
+      prices: campaignPrices,
     };
   }
 
@@ -89,7 +91,10 @@ export const applyBlackFridayToProducts = (
   isBlackFridayActive(now)
     ? products.map((product) => ({
         ...product,
-        offers: product.offers.map((offer) => applyBlackFridayToOffer(offer, now)),
+        // map keeps the length, so the list stays non-empty.
+        offers: product.offers.map((offer) =>
+          applyBlackFridayToOffer(offer, now),
+        ) as SellableProduct["offers"],
       }))
     : products;
 

@@ -13,6 +13,7 @@ describe("sitemap", () => {
   const entries = sitemap();
 
   it("lists the home page in the canonical form, without a trailing slash", () => {
+    assert.ok(entries[0]);
     assert.equal(entries[0].url, normalizedSiteUrl);
     assert.ok(entries.slice(1).every((entry) => !entry.url.endsWith("/")));
   });

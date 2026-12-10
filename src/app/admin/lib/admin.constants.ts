@@ -38,7 +38,7 @@ export const JOURNAL_SKELETON_COUNT = 3;
 export const RATE_LIMITED_STATUS_TEXT =
   "Слишком много запросов. Подожди немного и попробуй снова.";
 
-export const ADMIN_FEATURES: AdminFeature[] = [
+export const ADMIN_FEATURES: [AdminFeature, ...AdminFeature[]] = [
   { id: "overview", label: "Обзор", group: "home" },
   { id: "purchases", label: "Покупки", group: "sales" },
   { id: "sales", label: "Каталог", group: "sales" },

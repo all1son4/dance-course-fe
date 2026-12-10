@@ -54,7 +54,8 @@ export function summarizePurchaseTelegramIdentity(
     status = "conflict";
   }
 
-  const telegramUserId = candidateUserIds.length === 1 ? candidateUserIds[0] : null;
+  const telegramUserId =
+    candidateUserIds.length === 1 ? (candidateUserIds[0] ?? null) : null;
 
   return {
     purchaseId,

@@ -258,7 +258,7 @@ export default function LanguageSelect({
                 optionRefs.current[index] = node;
               }}
               role="menuitemradio"
-              aria-checked={selected.code === opt.code}
+              aria-checked={selected?.code === opt.code}
               type="button"
               aria-disabled={disabled || undefined}
               onClick={() => {
@@ -267,7 +267,7 @@ export default function LanguageSelect({
                 setOpen(false);
               }}
               onKeyDown={(event) => handleItemKeyDown(event, index, opt.code)}
-              $selected={selected.code === opt.code}
+              $selected={selected?.code === opt.code}
             >
               <Flag aria-hidden>{opt.flag}</Flag>
               <ItemLabel>{opt.label}</ItemLabel>

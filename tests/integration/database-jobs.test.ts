@@ -634,6 +634,8 @@ test("allocates one invoice per purchase and unique monthly sequences concurrent
       FROM unnest(${paymentIntentIds}::text[]) AS input(payment_intent_id)
       RETURNING id, payment_intent_id
     `;
+    const [firstPurchase] = purchaseRows;
+    assert.ok(firstPurchase);
     const allocations = await Promise.all(
       purchaseRows.map((purchase) =>
         allocateInvoice({
@@ -650,15 +652,21 @@ test("allocates one invoice per purchase and unique monthly sequences concurrent
           amountMinor: 5000,
           currency: "eur",
           issuedAt,
-          purchaseId: purchaseRows[0].id,
+          purchaseId: firstPurchase.id,
         }),
       ),
     );
     const invoiceIds = new Set(
-      samePurchaseAllocations.map((allocation) => allocation.invoice.id),
+      samePurchaseAllocations.map(({ invoice }) => {
+        assert.ok(invoice);
+        return invoice.id;
+      }),
     );
     const sequences = new Set(
-      allocations.map((allocation) => allocation.invoice.sequenceNumber),
+      allocations.map(({ invoice }) => {
+        assert.ok(invoice);
+        return invoice.sequenceNumber;
+      }),
     );
 
     assert.equal(allocations.filter((allocation) => allocation.created).length, 6);
@@ -700,16 +708,19 @@ test("allocates invoice numbers by the Warsaw accounting month", async () => {
       )
       RETURNING id
     `;
+    assert.ok(purchase);
     const allocation = await allocateInvoice({
       amountMinor: 5000,
       currency: "eur",
       issuedAt,
       purchaseId: purchase.id,
     });
+    const { invoice } = allocation;
 
-    assert.equal(allocation.invoice.sequenceYear, 2098);
-    assert.equal(allocation.invoice.sequenceMonth, 9);
-    assert.match(allocation.invoice.invoiceNumber, /^FV\/2098\/09\/\d{3,}$/u);
+    assert.ok(invoice);
+    assert.equal(invoice.sequenceYear, 2098);
+    assert.equal(invoice.sequenceMonth, 9);
+    assert.match(invoice.invoiceNumber, /^FV\/2098\/09\/\d{3,}$/u);
   } finally {
     // An invoice keeps its purchase (RESTRICT): it goes first.
     await client`

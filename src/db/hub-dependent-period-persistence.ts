@@ -66,6 +66,8 @@ export async function insertHubDependentPeriodInTransaction(
       })
       .returning();
 
+    if (!inserted) throw new Error("hub_dependent_period_insert_returned_no_row");
+
     return inserted;
   } catch (error) {
     const constraint = getUniqueViolationConstraint(error);

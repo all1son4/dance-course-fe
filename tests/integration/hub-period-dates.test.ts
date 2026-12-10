@@ -467,10 +467,12 @@ test("a database constraint failure retains its cause and rolls back earlier wri
   await withFixture(async (fixture) => {
     const before = await readSnapshot(fixture);
     const command = createCommand(fixture);
+    const [firstUpdate, secondUpdate] = command.updates;
+    assert.ok(firstUpdate && secondUpdate);
     await assert.rejects(
       applyCommand({
         ...command,
-        updates: [command.updates[0], { ...command.updates[1], expiresAt: EXPIRES_AT }],
+        updates: [firstUpdate, { ...secondUpdate, expiresAt: EXPIRES_AT }],
       }),
       (error: unknown) => {
         assert.ok(error instanceof Error);

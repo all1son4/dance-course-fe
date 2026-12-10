@@ -128,6 +128,8 @@ export async function closeOnlineGroupCohortInTransaction(
     .where(eq(onlineGroupCohorts.id, cohort.id))
     .returning();
 
+  if (!closedCohort) throw new Error("cohort_closure_not_found");
+
   await tx
     .update(accessEntitlements)
     .set({ expiresAt: accessEndsAt, updatedAt: command.closedAt })

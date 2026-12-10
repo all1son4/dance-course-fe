@@ -33,6 +33,7 @@ const plan = (bindings: ChoreoReminderBinding[], now = NOW) =>
 
 test("schedules paid active choreography access on its 14th Warsaw calendar day", () => {
   const [reminder] = plan([fixture()]);
+  assert.ok(reminder);
   assert.equal(reminder.email, "buyer@example.com");
   assert.equal(reminder.expiresAt.toISOString(), "2026-11-18T18:00:00.000Z");
   assert.deepEqual(plan([fixture({ expiresAt: new Date("2026-11-19T00:00:00Z") })]), []);
@@ -86,12 +87,14 @@ test("uses the longest current access and avoids duplicate reminders for repeat 
   assert.deepEqual(plan([original, extension]), []);
   const sameExpiry = fixture({ bindingId: "binding-3" });
   assert.equal(plan([original, sameExpiry]).length, 1);
-  assert.equal(
-    plan([original])[0].deduplicationKey,
-    plan([sameExpiry, original])[0].deduplicationKey,
-  );
+  const [originalOnly] = plan([original]);
+  const [withSameExpiry] = plan([sameExpiry, original]);
+  assert.ok(originalOnly);
+  assert.ok(withSameExpiry);
+  assert.equal(originalOnly.deduplicationKey, withSameExpiry.deduplicationKey);
   const later = plan([extension, original], new Date("2026-11-20T03:00:00Z"))[0];
-  assert.notEqual(later.deduplicationKey, plan([original])[0].deduplicationKey);
+  assert.ok(later);
+  assert.notEqual(later.deduplicationKey, originalOnly.deduplicationKey);
   assert.deepEqual(
     plan([
       original,
@@ -110,10 +113,9 @@ test("keeps independently purchased channels separate and supports historical ex
     plan([fixture(), fixture({ bindingId: "other", chatId: "-100456" })]).length,
     2,
   );
-  assert.equal(
-    plan([fixture({ expiresAt: null })])[0].expiresAt.toISOString(),
-    fixture().expiresAt!.toISOString(),
-  );
+  const [fallback] = plan([fixture({ expiresAt: null })]);
+  assert.ok(fallback);
+  assert.equal(fallback.expiresAt.toISOString(), fixture().expiresAt!.toISOString());
 });
 
 test("a reminder without a stored end uses the channel's own access rule", (t) => {

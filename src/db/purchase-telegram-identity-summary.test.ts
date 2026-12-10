@@ -203,6 +203,7 @@ test("purchase identity: frozen inputs and original ID values are preserved", ()
 
   assert.equal(summary.status, "conflict");
   assert.deepEqual(rows, before);
+  assert.ok(summary.evidence[1]);
   assert.equal(summary.evidence[1].telegramUserId, " 999 ");
   assert.deepEqual(summary.candidateUserIds, ["123", "999"]);
 });
