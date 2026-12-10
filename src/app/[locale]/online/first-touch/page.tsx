@@ -179,7 +179,7 @@ export default function FirstTouch() {
             src={introductionVideoSrc}
             poster={PAGE_VIDEOS[introductionVideoSrc]?.poster}
             posterColor="#4f444c"
-            radius="0px"
+            radius="inherit"
           />
         </VideoSection>
         <SuggestionGrid
