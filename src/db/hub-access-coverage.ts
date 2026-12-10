@@ -42,6 +42,24 @@ function getRemovalBoundary(right: HubAccessRight): Date | null {
   return right.expiresAt;
 }
 
+/**
+ * When the Hub included in Plus starts keeping its member (owner, 2026-12-10): at
+ * payment, as HUB-D49 opens it with the invite, so a member whose own Hub period
+ * ends before the cohort starts is not removed in between. An admin invitation has
+ * no payment time and counts from its creation. Paid after the start, the cohort
+ * start (HUB-D33, read from the cohort) already covers it.
+ */
+function getPlusHubCoverageStart(right: {
+  purchaseFirstSeenAt: Date;
+  purchasePaidAt: Date | null;
+  rightCohortStartsAt: Date | null;
+  startsAt: Date | null;
+}): Date | null {
+  const cohortStart = right.rightCohortStartsAt ?? right.startsAt;
+  const paidAt = right.purchasePaidAt ?? right.purchaseFirstSeenAt;
+  return cohortStart === null || paidAt < cohortStart ? paidAt : cohortStart;
+}
+
 export type HubAccessCoverage = {
   hasActiveRight: boolean;
   stalledEntitlementIds: string[];
@@ -218,6 +236,8 @@ export async function findHubAccessCoverage(
       predecessorExpiresAt: predecessor.expiresAt,
       predecessorCohortEndsAt: onlineGroupCohorts.accessEndsAt,
       rightCohortStartsAt: rightCohort.startsAt,
+      purchasePaidAt: purchases.succeededAt,
+      purchaseFirstSeenAt: purchases.firstSeenAt,
     })
     .from(accessEntitlements)
     .innerJoin(purchases, eq(accessEntitlements.purchaseId, purchases.id))
@@ -247,14 +267,12 @@ export async function findHubAccessCoverage(
 
   const hasActiveRight = rights.some((right) => {
     if (right.sourceKind === null) return false;
-    // HUB-D33 (К3, К4): the Hub included in Plus opens at its cohort's start, read
-    // from the cohort itself; the date copied onto the right may be stale or empty.
     const accessRight = {
       ...right,
       sourceKind: right.sourceKind,
       startsAt:
         right.sourceKind === "online_group"
-          ? (right.rightCohortStartsAt ?? right.startsAt)
+          ? getPlusHubCoverageStart(right)
           : right.startsAt,
     };
 
