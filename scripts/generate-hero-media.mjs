@@ -10,12 +10,12 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
 // Mirrors HERO_MEDIA (kept in plain JS so the script needs no TypeScript runtime).
 const ASSETS = [
-  ["/svg/MainPageBackgroundPhoto.webp", [480, 720, 960, 1200]],
-  ["/svg/OnlinePageBackgroundPhoto.webp", [480, 720, 960]],
-  ["/svg/InspirationHubHeroPhoto.webp", [480, 720, 960]],
-  ["/svg/OnlineChoreoPageBackgroundPhoto.webp", [480, 720, 960, 1200]],
-  ["/svg/FirstTouchPageBackgroundPhoto.webp", [480, 720, 960]],
-  ["/svg/OfflinePageBackgroundPhoto.webp", [480, 720, 960]],
+  ["/svg/MainPageHeroCutout.webp", [480, 720, 960, 1200]],
+  ["/svg/OnlinePageHeroCutout.webp", [480, 720, 960]],
+  ["/svg/InspirationHubHeroCutout.webp", [480, 720, 960]],
+  ["/svg/OnlineChoreoPageHeroCutout.webp", [480, 720, 960, 1200]],
+  ["/svg/FirstTouchPageHeroCutout.webp", [480, 720, 960]],
+  ["/svg/OfflinePageHeroCutout.webp", [480, 720, 960]],
   ["/svg/OnlineTelegramBig.webp", [453]],
   ["/svg/TelegramChoreo.webp", [401]],
   ["/svg/FirstTouchTelegram.webp", [356]],
