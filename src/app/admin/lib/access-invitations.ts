@@ -31,7 +31,7 @@ export const PRODUCT_LABELS: Record<Product, string> = {
 
 export const PAYMENT_LABELS: Record<InvitationPayment, string> = {
   gift: "Подарок",
-  awaiting: "Ждёт оплаты",
+  awaiting: "Оплатит позже",
   paid_offsite: "Оплачено вне сайта",
 };
 /** The three as options, in the order of the form and of the journal's list. */
