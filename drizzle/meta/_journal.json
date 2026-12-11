@@ -274,6 +274,13 @@
       "when": 1796857240832,
       "tag": "0038_merge_racing_customer_copies",
       "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1796989080766,
+      "tag": "0039_invitation_payment",
+      "breakpoints": true
     }
   ]
 }
