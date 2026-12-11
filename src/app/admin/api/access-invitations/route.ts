@@ -1,4 +1,5 @@
 import { eq } from "drizzle-orm";
+import { revalidateTag } from "next/cache";
 
 import {
   findInvitationContactHint,
@@ -6,11 +7,13 @@ import {
   type InvitationJournalEntry,
   listAccessInvitations,
   setAdminJournalArchived,
+  setInvitationPayment,
 } from "@/db/access-invitations";
 import { getDatabase } from "@/db/client";
 import { telegramChats } from "@/db/schema";
 import { describeInvitationJournalEntry } from "@/lib/access-invitations/journal";
 import { buildInvitationUrl } from "@/lib/access-invitations/link";
+import { isInvitationPayment } from "@/lib/access-invitations/payment";
 import {
   getInvitationProduct,
   issueAccessInvitation,
@@ -23,6 +26,7 @@ import {
 import { readAdminWrite, refuseAdminRead } from "@/lib/admin/route-guard";
 import { jsonErrorNoStore, jsonNoStore } from "@/lib/http-security";
 import { logSafeError } from "@/lib/safe-error-log";
+import { SIGNUP_FORMS_CACHE_TAG } from "@/lib/signup-forms/public-links";
 
 export const runtime = "nodejs";
 
@@ -38,9 +42,13 @@ type InvitationBody = {
   lastName?: string;
   locale?: string;
   note?: string;
+  payment?: string;
   product?: string;
   purchaseId?: string;
 };
+
+/** The seats of an open sign-up form are counted by what is paid: show them at once. */
+const expireSignupForms = () => revalidateTag(SIGNUP_FORMS_CACHE_TAG, { expire: 0 });
 
 const readScope = (value: string | null): Scope => (value === "hub" ? "hub" : "group");
 
@@ -69,6 +77,7 @@ const serializeEntry = (entry: InvitationJournalEntry) => {
     email: entry.email,
     locale: entry.locale,
     note: entry.note,
+    payment: entry.payment,
     createdAt: entry.createdAt.toISOString(),
     cohortTitle: entry.cohortTitle,
     revoked: entry.revoked,
@@ -184,6 +193,7 @@ export async function POST(request: Request) {
         lastName: body.lastName ?? "",
         locale: body.locale ?? "",
         note: body.note ?? "",
+        payment: body.payment ?? "",
         product: body.product ?? "",
       });
 
@@ -199,6 +209,8 @@ export async function POST(request: Request) {
           { status: 409 },
         );
       }
+      // Paid past the site: the person's sign-up answer counts as paid on the site too.
+      if (body.payment === "paid_offsite") expireSignupForms();
       return jsonNoStore(result);
     }
 
@@ -219,6 +231,14 @@ export async function POST(request: Request) {
         archived: body.action === "archive",
         purchaseId,
       });
+      return jsonNoStore({ status: changed ? "done" : "not_found" });
+    }
+    if (body.action === "set_payment") {
+      if (!isInvitationPayment(body.payment)) {
+        return jsonErrorNoStore("invalid_request_body", { status: 400 });
+      }
+      const changed = await setInvitationPayment({ payment: body.payment, purchaseId });
+      expireSignupForms();
       return jsonNoStore({ status: changed ? "done" : "not_found" });
     }
     if (body.action === "recheck") {

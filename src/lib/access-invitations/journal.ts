@@ -40,7 +40,8 @@ export type JournalView = {
   canRecheck: boolean;
   /**
    * In «Архив»: removed by hand, or nothing left to happen — all received a week
-   * ago, revoked, the access over, or a link expired unused a month ago.
+   * ago, revoked, the access over, or a link expired unused a month ago. What still
+   * awaits its money stays in the journal until it is marked or removed by hand.
    */
   archived: "manual" | "auto" | null;
 };
@@ -49,7 +50,7 @@ type Entry = Pick<
   InvitationJournalEntry,
   "kind" | "revoked" | "telegramConfirmed" | "accesses"
 > &
-  Partial<Pick<InvitationJournalEntry, "archivedAt" | "createdAt">> & {
+  Partial<Pick<InvitationJournalEntry, "archivedAt" | "createdAt" | "payment">> & {
     inviteEmailStatus: string | null;
   };
 
@@ -228,7 +229,7 @@ export const describeInvitationJournalEntry = (
   const allOver = entry.accesses.length > 0 && entry.accesses.every(isOver);
   const archived = entry.archivedAt
     ? "manual"
-    : !needsAnna && (allReceived || allOver)
+    : !needsAnna && entry.payment !== "awaiting" && (allReceived || allOver)
       ? "auto"
       : null;
 

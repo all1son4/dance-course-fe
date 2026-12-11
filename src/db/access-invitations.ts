@@ -6,6 +6,7 @@ import {
   INSPIRATION_HUB_PRODUCT_ID,
   SELLABLE_PRODUCTS,
 } from "@/constants/sellable-products";
+import type { InvitationPayment } from "@/lib/access-invitations/payment";
 
 import { getDatabase } from "./client";
 import {
@@ -160,6 +161,7 @@ export type CreateAccessInvitationCommand = {
   email: string;
   locale: InvitationLocale;
   note: string;
+  payment: InvitationPayment;
   livemode: boolean;
   now: Date;
 };
@@ -257,6 +259,7 @@ export async function createAccessInvitationInDatabase(
         firstSeenAt: command.now,
         inspirationChatIdSnapshot: command.inspirationChatId,
         invitationKind: command.kind,
+        invitationPayment: command.payment,
         latestEventId: syntheticId("adm_offer_evt_"),
         latestEventType: "admin.invitation.created",
         lessonLanguage: command.locale === "en" ? "en" : "ru",
@@ -561,6 +564,8 @@ export type InvitationJournalEntry = {
   email: string;
   locale: InvitationLocale | null;
   note: string;
+  /** null («не указано») until marked, on accesses from before the mark. */
+  payment: InvitationPayment | null;
   createdAt: Date;
   revoked: boolean;
   /** «Убрать из журнала» by hand; null while it stays in the journal. */
@@ -740,6 +745,7 @@ export async function listAccessInvitations({
       email: purchase.customerEmailSnapshot ?? "",
       locale: purchase.checkoutLocale ?? null,
       note: purchase.adminNote ?? "",
+      payment: purchase.invitationPayment,
       createdAt: purchase.firstSeenAt,
       revoked: purchase.outcome === "canceled",
       archivedAt: purchase.adminArchivedAt,
@@ -864,6 +870,25 @@ export async function markInvitationRevokedInDatabase({
 
     return "revoked";
   });
+}
+
+/** «Оплата» of an issued invitation, changed in the journal; false: no such invitation. */
+export async function setInvitationPayment({
+  now = new Date(),
+  payment,
+  purchaseId,
+}: {
+  now?: Date;
+  payment: InvitationPayment;
+  purchaseId: string;
+}): Promise<boolean> {
+  const rows = await getDatabase()
+    .update(purchases)
+    .set({ invitationPayment: payment, updatedAt: now })
+    .where(and(eq(purchases.id, purchaseId), eq(purchases.source, "admin_offer_link")))
+    .returning({ id: purchases.id });
+
+  return rows.length > 0;
 }
 
 /**

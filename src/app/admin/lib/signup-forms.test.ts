@@ -22,6 +22,7 @@ test("a paid row is green whatever else is ticked", () => {
   const answer = {
     markIds: ["in-chat"],
     paidByHandAt: null,
+    paidOffsiteAt: null,
     paidOnSiteAt: "2026-12-02T10:00:00Z",
   };
   assert.deepEqual(rowTone(answer, marks), PAID_TONE);
@@ -32,10 +33,17 @@ test("a paid row is green whatever else is ticked", () => {
     ),
     PAID_TONE,
   );
+  assert.deepEqual(
+    rowTone(
+      { ...answer, paidOffsiteAt: "2026-12-01T10:00:00Z", paidOnSiteAt: null },
+      marks,
+    ),
+    PAID_TONE,
+  );
 });
 
 test("an unpaid row takes the tone of its first mark in the form's order", () => {
-  const unpaid = { paidByHandAt: null, paidOnSiteAt: null };
+  const unpaid = { paidByHandAt: null, paidOffsiteAt: null, paidOnSiteAt: null };
   assert.equal(rowTone({ ...unpaid, markIds: [] }, marks), null);
   assert.deepEqual(
     rowTone({ ...unpaid, markIds: ["in-chat", "contacted"] }, marks),

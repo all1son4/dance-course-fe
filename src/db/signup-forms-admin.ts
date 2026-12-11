@@ -35,6 +35,7 @@ import {
 import {
   findKnownCustomer,
   signupAnswerIsPaid,
+  signupAnswerOffsitePaidAt,
   signupAnswerSitePaidAt,
 } from "./signup-forms";
 import type { DatabaseTransaction } from "./transaction";
@@ -967,6 +968,8 @@ export type SignupAnswerRow = {
   note: string;
   offerLabel: string | null;
   paidByHandAt: Date | null;
+  /** An invitation to the same email marked «Оплачено вне сайта»: when it was sent. */
+  paidOffsiteAt: Date | null;
   paidOnSiteAt: Date | null;
   source: "admin" | "site";
   submittedAt: Date;
@@ -1057,6 +1060,7 @@ export async function readSignupAnswers(
         note: signupAnswers.note,
         offerLabel: productOffers.label,
         paidByHandAt: signupAnswers.paidMarkedAt,
+        paidOffsiteAt: signupAnswerOffsitePaidAt(payment),
         paidOnSiteAt: signupAnswerSitePaidAt(payment),
         source: signupAnswers.source,
         submittedAt: signupAnswers.submittedAt,
@@ -1090,6 +1094,7 @@ export async function readSignupAnswers(
     customerPurchases: row.customerPurchases ?? 0,
     markIds: ticks.filter((tick) => tick.answerId === row.id).map((tick) => tick.markId),
     // A raw timestamp from a subquery arrives as text.
+    paidOffsiteAt: row.paidOffsiteAt ? new Date(row.paidOffsiteAt) : null,
     paidOnSiteAt: row.paidOnSiteAt ? new Date(row.paidOnSiteAt) : null,
     values: values
       .filter((value) => value.answerId === row.id)
@@ -1100,7 +1105,7 @@ export async function readSignupAnswers(
       })),
   }));
   const paid = answers.filter(
-    (answer) => answer.paidByHandAt || answer.paidOnSiteAt,
+    (answer) => answer.paidByHandAt || answer.paidOffsiteAt || answer.paidOnSiteAt,
   ).length;
 
   return {

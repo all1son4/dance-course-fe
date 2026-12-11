@@ -520,6 +520,14 @@ export const purchases = pgTable(
     // page that confirms the Telegram account first. Null on every other purchase.
     adminNote: text("admin_note"),
     invitationKind: text("invitation_kind").$type<"join" | "renewal">(),
+    /**
+     * How an admin invitation is paid for (owner, 2026-11-29): a gift, money still
+     * awaited, or paid past the site. Null on invitations from before the mark and on
+     * every other purchase. For the admin's own count only, never for the reports.
+     */
+    invitationPayment: text("invitation_payment").$type<
+      "gift" | "awaiting" | "paid_offsite"
+    >(),
     /** «Убрать из журнала»: hidden from the admin journals; the purchase itself stays. */
     adminArchivedAt: timestamp("admin_archived_at", { withTimezone: true }),
     succeededAt: timestamp("succeeded_at", { withTimezone: true }),
@@ -564,6 +572,12 @@ export const purchases = pgTable(
       "purchases_invitation_kind_check",
       sql`${table.invitationKind} IS NULL
         OR (${table.invitationKind} IN ('join', 'renewal')
+          AND ${table.source} = 'admin_offer_link')`,
+    ),
+    check(
+      "purchases_invitation_payment_check",
+      sql`${table.invitationPayment} IS NULL
+        OR (${table.invitationPayment} IN ('gift', 'awaiting', 'paid_offsite')
           AND ${table.source} = 'admin_offer_link')`,
     ),
     check(
