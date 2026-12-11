@@ -41,6 +41,15 @@ export const formatDayMonth = (value: string) =>
     timeZone: "Europe/Warsaw",
   }).format(new Date(value));
 
+/** «19 ноября 2026 г.» in Warsaw time, for dates that may be years away. */
+export const formatDate = (value: string) =>
+  new Intl.DateTimeFormat("ru-RU", {
+    day: "numeric",
+    month: "long",
+    timeZone: "Europe/Warsaw",
+    year: "numeric",
+  }).format(new Date(value));
+
 /** «19 ноября, 14:35» in Warsaw time, like every admin time. */
 export const formatDayMonthTime = (value: string) =>
   new Intl.DateTimeFormat("ru-RU", {

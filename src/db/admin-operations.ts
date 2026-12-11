@@ -2,6 +2,7 @@ import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import type Stripe from "stripe";
 
 import { getDatabase } from "./client";
+import { PRUNED_MARKER } from "./data-retention";
 import {
   accessEntitlements,
   purchases,
@@ -136,6 +137,9 @@ export const findVerifiedSucceededStripeEvent = async (
   }
 
   const event = row.payload as unknown as Stripe.Event;
+
+  // A pruned copy (its buyer was erased) names nobody to write to.
+  if (PRUNED_MARKER in row.payload) return null;
 
   // The stored payload is evidence; a mismatch with the row's own identity
   // means it must not be used to email a customer.
