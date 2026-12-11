@@ -30,3 +30,37 @@ export const WorkspaceSecondary = styled.div`
   flex-direction: column;
   gap: 12px;
 `;
+
+/** A search field with its icon and buttons, one under another on phones. */
+export const SearchForm = styled.form`
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+
+  > div {
+    position: relative;
+    flex: 1 1 260px;
+    min-width: 0;
+  }
+
+  > div svg {
+    position: absolute;
+    left: 12px;
+    top: 50%;
+    width: 16px;
+    height: 16px;
+    color: var(--a-ink-3);
+    transform: translateY(-50%);
+    pointer-events: none;
+  }
+
+  > div input {
+    padding-left: 36px;
+  }
+
+  @media (max-width: 640px) {
+    > button {
+      flex: 1 1 auto;
+    }
+  }
+`;
