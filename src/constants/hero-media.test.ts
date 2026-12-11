@@ -27,7 +27,7 @@ describe("HERO_MEDIA", () => {
   it("builds a srcset ending with the original at its native width", () => {
     assert.equal(
       buildHeroMediaSrcSet(HERO_MEDIA.online),
-      "/svg/OnlinePageBackgroundPhoto-w480.webp 480w, /svg/OnlinePageBackgroundPhoto-w720.webp 720w, /svg/OnlinePageBackgroundPhoto-w960.webp 960w, /svg/OnlinePageBackgroundPhoto.webp 1196w",
+      "/svg/OnlinePageHeroCutout-w480.webp 480w, /svg/OnlinePageHeroCutout-w720.webp 720w, /svg/OnlinePageHeroCutout-w960.webp 960w, /svg/OnlinePageHeroCutout.webp 1196w",
     );
   });
 });

@@ -26,30 +26,30 @@ const asset = (
 ): HeroMediaAsset => ({ src, width, height, nativeWidth, widths });
 
 export const HERO_MEDIA = {
-  home: asset("/svg/MainPageBackgroundPhoto.webp", 775, 900, 1550, [480, 720, 960, 1200]),
-  online: asset("/svg/OnlinePageBackgroundPhoto.webp", 598, 846, 1196, [480, 720, 960]),
+  home: asset("/svg/MainPageHeroCutout.webp", 775, 900, 1550, [480, 720, 960, 1200]),
+  online: asset("/svg/OnlinePageHeroCutout.webp", 598, 846, 1196, [480, 720, 960]),
   inspirationHub: asset(
-    "/svg/InspirationHubHeroPhoto.webp",
+    "/svg/InspirationHubHeroCutout.webp",
     598,
     846,
     1196,
     [480, 720, 960],
   ),
   choreo: asset(
-    "/svg/OnlineChoreoPageBackgroundPhoto.webp",
+    "/svg/OnlineChoreoPageHeroCutout.webp",
     794,
     989,
     1588,
     [480, 720, 960, 1200],
   ),
   firstTouch: asset(
-    "/svg/FirstTouchPageBackgroundPhoto.webp",
+    "/svg/FirstTouchPageHeroCutout.webp",
     660,
     826,
     1320,
     [480, 720, 960],
   ),
-  offline: asset("/svg/OfflinePageBackgroundPhoto.webp", 558, 738, 1116, [480, 720, 960]),
+  offline: asset("/svg/OfflinePageHeroCutout.webp", 558, 738, 1116, [480, 720, 960]),
   onlineTelegram: asset("/svg/OnlineTelegramBig.webp", 453, 474, 906, [453]),
   choreoTelegram: asset("/svg/TelegramChoreo.webp", 401, 421, 802, [401]),
   firstTouchTelegram: asset("/svg/FirstTouchTelegram.webp", 356, 534, 712, [356]),
