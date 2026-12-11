@@ -48,6 +48,7 @@ export const createHubPeriodNodeSnapshot = (
     customerInstagramUsernameSnapshot: null,
     adminNote: null,
     invitationKind: null,
+    invitationPayment: null,
     adminArchivedAt: null,
     inspirationChatIdSnapshot: null,
     inspirationAccessExpiresAtSnapshot: null,

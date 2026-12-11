@@ -1,5 +1,6 @@
 import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
 
+import type { InvitationPayment } from "@/lib/access-invitations/payment";
 import { EMAIL_PATTERN } from "@/lib/email-suggestion";
 
 import type { AdminInvitationEntry } from "../api/access-invitations/route";
@@ -9,6 +10,7 @@ import {
   ISSUE_ERRORS,
   type Locale,
   LOCALE_NAMES,
+  PAYMENT_LABELS,
   type Scope,
   type Target,
 } from "../lib/access-invitations";
@@ -27,6 +29,8 @@ import { InvitationJournal } from "./access-invitation-journal";
  * on its own, as an invitation with the person's name, email and language. Joining
  * sends the chat links at once; a renewal sends the page that confirms Telegram.
  */
+
+const listFormat = new Intl.ListFormat("ru");
 
 /**
  * The form and the journal of one place: the Online Group tab (Standard/Plus into
@@ -254,6 +258,37 @@ export const AccessInvitations = ({
     void load();
   };
 
+  // The list shows the choice at once; the reload after it is what counts.
+  const changePayment = async (
+    entry: AdminInvitationEntry,
+    payment: InvitationPayment,
+  ) => {
+    setEntries((current) =>
+      current.map((other) =>
+        other.purchaseId === entry.purchaseId ? { ...other, payment } : other,
+      ),
+    );
+    setBusyId(entry.purchaseId);
+    const result = await requestAdminJson<{ status?: string }>(
+      ADMIN_API_ENDPOINTS.accessInvitations,
+      {
+        body: { action: "set_payment", payment, purchaseId: entry.purchaseId },
+        method: "POST",
+      },
+    );
+    setBusyId("");
+    if (result.unauthorized) return onUnauthorized();
+    setStatus(
+      result.ok && result.data.status === "done"
+        ? {
+            tone: "success",
+            text: `${entry.fullName}: оплата отмечена как «${PAYMENT_LABELS[payment]}».`,
+          }
+        : { tone: "error", text: "Не получилось сохранить оплату. Попробуй ещё раз." },
+    );
+    void load();
+  };
+
   const recheck = async (entry: AdminInvitationEntry) => {
     setBusyId(entry.purchaseId);
     const result = await requestAdminJson<{
@@ -329,6 +364,7 @@ export const AccessInvitations = ({
       busy={busyId === entry.purchaseId}
       entry={entry}
       onArchive={(archived) => void archive(entry, archived)}
+      onPaymentChange={(payment) => void changePayment(entry, payment)}
       onRecheck={() => void recheck(entry)}
       onResend={() => void resend(entry)}
       onResendLinks={() => void resendLinks(entry)}
@@ -344,15 +380,17 @@ export const AccessInvitations = ({
     isReady &&
     !isSending &&
     form.firstName.trim() !== "" &&
-    EMAIL_PATTERN.test(form.email.trim());
+    EMAIL_PATTERN.test(form.email.trim()) &&
+    form.payment !== "";
   const missing = [
     form.firstName.trim() === "" ? "имя" : "",
     EMAIL_PATTERN.test(form.email.trim()) ? "" : "почта",
+    form.payment === "" ? "оплата" : "",
   ].filter(Boolean);
   const sendBlocker = !target
     ? "Отправка ждёт, пока загрузится список приглашений."
     : missing.length > 0
-      ? `Чтобы отправить, заполни: ${missing.join(" и ")}.`
+      ? `Чтобы отправить, заполни: ${listFormat.format(missing)}.`
       : "";
   const where =
     target?.ready && scope === "group"
@@ -367,8 +405,8 @@ export const AccessInvitations = ({
         title={scope === "hub" ? "Пригласить в Inspiration Hub" : "Пригласить в поток"}
         description={
           where
-            ? `Доступ без оплаты ${where}. Человек получит письмо; в продажах и отчёте о выручке приглашения нет.`
-            : "Доступ без оплаты по приглашению: человек получит письмо со ссылками."
+            ? `Доступ ${where} без оплаты на сайте. Человек получит письмо; в продажах и отчёте о выручке приглашения нет.`
+            : "Доступ без оплаты на сайте по приглашению: человек получит письмо со ссылками."
         }
       >
         {target && !target.ready ? (

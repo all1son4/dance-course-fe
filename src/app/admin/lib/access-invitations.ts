@@ -1,3 +1,5 @@
+import type { InvitationPayment } from "@/lib/access-invitations/payment";
+
 import type { AdminInvitationEntry } from "../api/access-invitations/route";
 
 /* «Пригласить»: the words and shapes its form, journal and entries share. */
@@ -26,6 +28,16 @@ export const PRODUCT_LABELS: Record<Product, string> = {
   plus: "Plus",
   hub: "Hub",
 };
+
+export const PAYMENT_LABELS: Record<InvitationPayment, string> = {
+  gift: "Подарок",
+  awaiting: "Ждёт оплаты",
+  paid_offsite: "Оплачено вне сайта",
+};
+/** The three as options, in the order of the form and of the journal's list. */
+export const PAYMENT_OPTIONS = (Object.keys(PAYMENT_LABELS) as InvitationPayment[]).map(
+  (value) => ({ label: PAYMENT_LABELS[value], value }),
+);
 
 export const PRODUCT_HINTS: Record<Exclude<Product, "hub">, string> = {
   standard: "Чат потока.",
@@ -74,6 +86,7 @@ export const emptyForm = (scope: Scope) => ({
   locale: "ru" as Locale,
   product: (scope === "hub" ? "hub" : "standard") as Product,
   kind: "join" as Kind,
+  payment: "" as InvitationPayment | "",
   note: "",
 });
 

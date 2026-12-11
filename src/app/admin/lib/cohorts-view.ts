@@ -1,7 +1,7 @@
 import type { CohortOverview } from "@/lib/online-group/cohort-admin";
 
 import type { AdminTone } from "../styles/tokens.styles";
-import { formatDayMonth } from "./admin.utils";
+import { formatDayMonth, plural } from "./admin.utils";
 
 /*
  * What «Потоки» shows about each cohort, computed from the cohort records: its
@@ -14,6 +14,26 @@ export const formatWarsawDay = (day: string) =>
     month: "long",
     timeZone: "UTC",
   }).format(new Date(`${day}T12:00:00Z`));
+
+/**
+ * «Среди приглашённых: 3 подарка, 2 оплачены вне сайта, 1 ждёт оплаты.» Empty while
+ * none of them is marked: the figure «по приглашению» already says how many there are.
+ */
+export const describeInvitedPayments = ({
+  invitedParticipants,
+  invitedPayments: { awaiting, gift, paidOffsite },
+}: Pick<CohortOverview["facts"], "invitedParticipants" | "invitedPayments">) => {
+  const unmarked = invitedParticipants - awaiting - gift - paidOffsite;
+  if (unmarked === invitedParticipants) return "";
+  const parts = [
+    gift && `${gift} ${plural(gift, "подарок", "подарка", "подарков")}`,
+    paidOffsite &&
+      `${paidOffsite} ${plural(paidOffsite, "оплачено", "оплачены", "оплачено")} вне сайта`,
+    awaiting && `${awaiting} ${plural(awaiting, "ждёт", "ждут", "ждут")} оплаты`,
+    unmarked && `${unmarked} без отметки`,
+  ].filter(Boolean);
+  return `Среди приглашённых: ${parts.join(", ")}.`;
+};
 
 export const cohortStatus = (
   cohort: CohortOverview,

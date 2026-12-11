@@ -186,11 +186,14 @@ export const markTone = (mark: { position: number }) =>
   MARK_TONES[mark.position % MARK_TONES.length]!;
 
 export const isAnswerPaid = (
-  answer: Pick<SignupAnswer, "paidByHandAt" | "paidOnSiteAt">,
-) => Boolean(answer.paidOnSiteAt || answer.paidByHandAt);
+  answer: Pick<SignupAnswer, "paidByHandAt" | "paidOffsiteAt" | "paidOnSiteAt">,
+) => Boolean(answer.paidOnSiteAt || answer.paidOffsiteAt || answer.paidByHandAt);
 
 export const rowTone = (
-  answer: Pick<SignupAnswer, "markIds" | "paidByHandAt" | "paidOnSiteAt">,
+  answer: Pick<
+    SignupAnswer,
+    "markIds" | "paidByHandAt" | "paidOffsiteAt" | "paidOnSiteAt"
+  >,
   marks: Array<Pick<SignupMark, "id" | "position">>,
 ): MarkTone | null => {
   if (isAnswerPaid(answer)) return PAID_TONE;

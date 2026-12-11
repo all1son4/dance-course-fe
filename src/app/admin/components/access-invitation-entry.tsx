@@ -8,12 +8,16 @@ import {
   Undo2,
 } from "lucide-react";
 
+import type { InvitationPayment } from "@/lib/access-invitations/payment";
+
 import type { AdminInvitationEntry } from "../api/access-invitations/route";
 import {
   ACCESS_DATE_PREFIX,
   emailStep,
   type Locale,
   LOCALE_NAMES_PREPOSITIONAL,
+  PAYMENT_LABELS,
+  PAYMENT_OPTIONS,
   PRODUCT_LABELS,
 } from "../lib/access-invitations";
 import { formatDateTime } from "../lib/admin.utils";
@@ -22,6 +26,7 @@ import {
   Actions,
   BlockLabel,
   Chain,
+  PaymentSelect,
 } from "../styles/access-invitations.styles";
 import { CopyField, useCopy } from "../ui/copy";
 import { AdminButton, Badge, Disclosure, Meta, Stack } from "../ui/primitives";
@@ -94,6 +99,7 @@ export const Entry = ({
   busy,
   entry,
   onArchive,
+  onPaymentChange,
   onRecheck,
   onResend,
   onResendLinks,
@@ -102,6 +108,7 @@ export const Entry = ({
   busy: boolean;
   entry: AdminInvitationEntry;
   onArchive: (archived: boolean) => void;
+  onPaymentChange: (payment: InvitationPayment) => void;
   onRecheck: () => void;
   onResend: () => void;
   onResendLinks: () => void;
@@ -109,6 +116,9 @@ export const Entry = ({
 }) => {
   const isLegacy = entry.kind === null;
   const states = [
+    ...(entry.payment === "awaiting" && !entry.revoked
+      ? [{ label: PAYMENT_LABELS.awaiting, tone: "warning" as const }]
+      : []),
     ...(entry.next ? [{ label: entry.next.label, tone: entry.next.tone }] : []),
     ...entry.inChats.map((chat) => ({
       label: `В чате «${chat}»`,
@@ -154,6 +164,32 @@ export const Entry = ({
           </>
         )}
         {isLegacy && entry.note && <Meta>Заметка: {entry.note}</Meta>}
+
+        {!entry.revoked && (
+          <>
+            <BlockLabel>Оплата</BlockLabel>
+            <PaymentSelect
+              aria-label={`Оплата: ${entry.fullName}`}
+              disabled={busy}
+              value={entry.payment ?? ""}
+              onChange={(event) =>
+                onPaymentChange(event.target.value as InvitationPayment)
+              }
+            >
+              {/* Only on accesses from before the mark: gone once something is chosen. */}
+              {entry.payment === null && (
+                <option value="" disabled>
+                  Не указано
+                </option>
+              )}
+              {PAYMENT_OPTIONS.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </PaymentSelect>
+          </>
+        )}
 
         {entry.accesses.length > 0 && <BlockLabel>Доступы</BlockLabel>}
         {entry.accesses.map((access) => (

@@ -499,6 +499,35 @@ test("the answers table reads site payments, hand ticks, marks and hand-added ro
   const byName = new Map(page.answers.map((answer) => [answer.fullName, answer]));
   assert.ok(byName.get("Person buyer")?.paidOnSiteAt instanceof Date);
   assert.equal(byName.get("Person buyer")?.paidByHandAt, null);
+
+  // An invitation to the same email pays for the answer while it is marked so.
+  const invited = await siteAnswer(formId, "invited");
+  const invitationId = `adm_offer_pi_${run}_invited`;
+  await client`
+    INSERT INTO purchases (payment_intent_id, product_id, customer_email_snapshot, amount_minor,
+      currency, stripe_status, outcome, source, invitation_payment, succeeded_at)
+    VALUES (${invitationId}, ${product!.id}, ${invited.email.toUpperCase()}, 0, 'pln',
+      'succeeded', 'succeeded', 'admin_offer_link', 'awaiting', now())`;
+  const invitedAnswer = async () => {
+    const now = await readSignupAnswers(formId, buyer.roundId);
+    return {
+      answer: now!.answers.find((answer) => answer.id === invited.id),
+      paid: now!.round.paid,
+    };
+  };
+  for (const payment of ["awaiting", "gift", null] as const) {
+    await client`UPDATE purchases SET invitation_payment = ${payment}
+      WHERE payment_intent_id = ${invitationId}`;
+    assert.equal((await invitedAnswer()).answer?.paidOffsiteAt, null);
+    assert.equal((await invitedAnswer()).paid, 2);
+  }
+  await client`UPDATE purchases SET invitation_payment = 'paid_offsite'
+    WHERE payment_intent_id = ${invitationId}`;
+  assert.ok((await invitedAnswer()).answer?.paidOffsiteAt instanceof Date);
+  assert.equal((await invitedAnswer()).answer?.paidOnSiteAt, null);
+  assert.equal((await invitedAnswer()).paid, 3);
+  await client`DELETE FROM purchases WHERE payment_intent_id = ${invitationId}`;
+  await client`DELETE FROM signup_answers WHERE id = ${invited.id}`;
   assert.equal(byName.get("Person offline")?.paidOnSiteAt, null);
   assert.ok(byName.get("Person offline")?.paidByHandAt);
   assert.deepEqual(byName.get("Person offline")?.markIds, [contactedId]);
