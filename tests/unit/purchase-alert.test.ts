@@ -127,13 +127,6 @@ test("[BEH-TG-03] states the access term each offer actually grants", () => {
   );
   assert.equal(
     accessLine({
-      access_workflow: "private-lesson",
-      offer_id: "off_private_lesson_standard",
-    }),
-    "Индивидуальное занятие, 60 минут",
-  );
-  assert.equal(
-    accessLine({
       access_workflow: "telegram-online-group",
       offer_id: "off_R6vN2cH9sW4y",
     }),
@@ -322,4 +315,51 @@ test("the handle line links the buyer's Instagram, and Telegram only when no Ins
     '💬 <a href="https://t.me/anna_test">@anna_test</a>',
   );
   assert.equal(instagramLine(telegramOnly), null);
+});
+
+// Sold by a Stripe link, past the site (owner, 2026-12-11): it reads like every other
+// purchase, and agreeing the time is the next step, not a problem.
+const privateLesson = {
+  access_workflow: "private-lesson",
+  amount: "3500",
+  checkout_currency: "eur",
+  checkout_locale: "en",
+  delivery_channel: "manual",
+  offer_id: "off_private_lesson_standard",
+  product_id: "prd_private_lesson",
+  telegram_access_status: "not_required",
+};
+
+test("a private lesson reads like any purchase, with the time left to agree", () => {
+  assert.equal(
+    getReadablePart(asPlainText(renderAlert(privateLesson))).trim(),
+    [
+      "✅ 35\u00a0€ · Индивидуальное занятие",
+      "Всё выполнено · осталось выбрать время",
+      "",
+      "🗓 60 минут, время согласуется вручную",
+      "",
+      "👤 Anna Test",
+      "✉️ buyer@example.com",
+      "",
+      "✅ Платёж: подтверждён Stripe",
+      "✅ Инвойс: FV/2026/09/000 отправлен",
+      "✅ Письмо: отправлено",
+    ].join("\n"),
+  );
+  // A handle known from an earlier purchase or asked by the Stripe link is shown.
+  assert.match(
+    asPlainText(renderAlert({ ...privateLesson, customer_instagram: "anna.test" })),
+    /buyer@example\.com\n📷 @anna\.test\n/u,
+  );
+});
+
+test("a private lesson whose email failed still says so first", () => {
+  const [headline, summary] = asPlainText(
+    renderAlert({ ...privateLesson, email_delivery_status: "failed" }),
+  ).split("\n");
+
+  assert.equal(headline, "❌ 35\u00a0€ · Индивидуальное занятие");
+  assert.match(summary ?? "", /^Ошибка · Письмо: не отправлено/u);
+  assert.doesNotMatch(summary ?? "", /выбрать время/u);
 });

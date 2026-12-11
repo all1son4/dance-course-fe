@@ -194,10 +194,6 @@ const getAccessWorkflowLabel = (workflow: string) => {
     return "Ручное добавление админом";
   }
 
-  if (workflow === "private-lesson") {
-    return "Индивидуальное занятие";
-  }
-
   return workflow || "—";
 };
 
@@ -207,16 +203,6 @@ const getAccessFieldValue = (
 ) => {
   const workflow = paymentRecord.access_workflow.trim();
   const workflowLabel = getAccessWorkflowLabel(workflow);
-
-  // The lesson length is the only tariff of a private lesson, so the purchase
-  // line leaves it out and it is stated here.
-  if (workflow === "private-lesson") {
-    const lessonLength =
-      getLocalizedOfferMetadataByOfferId(paymentRecord.offer_id, "ru")?.offerLabel ||
-      paymentRecord.offer_label.trim();
-
-    return lessonLength ? `${workflowLabel}, ${lessonLength}` : workflowLabel;
-  }
 
   // A Hub period runs from the payment or right after the current one, never from
   // joining the chat; its length is the one the payment was sold with.
@@ -232,6 +218,21 @@ const getAccessFieldValue = (
   const durationLabel = getAccessDurationLabel(paymentRecord.offer_id);
 
   return durationLabel ? `${workflowLabel}, ${durationLabel} после входа` : workflowLabel;
+};
+
+const isPrivateLesson = (paymentRecord: PaymentRecordSnapshot) =>
+  paymentRecord.access_workflow.trim() === "private-lesson";
+
+/**
+ * A private lesson gives no access: its length (the only tariff, so the purchase line
+ * leaves it out) and what is left to do, which happens outside the system.
+ */
+const getPrivateLessonLine = (paymentRecord: PaymentRecordSnapshot) => {
+  const lessonLength =
+    getLocalizedOfferMetadataByOfferId(paymentRecord.offer_id, "ru")?.offerLabel ||
+    paymentRecord.offer_label.trim();
+
+  return `🗓 ${[lessonLength, "время согласуется вручную"].filter(Boolean).join(", ")}`;
 };
 
 /**
@@ -684,17 +685,10 @@ const getAccessProcessingStatuses = ({
     ];
   }
 
-  // A private lesson has nothing to hand over automatically, and the booking
-  // may have been agreed either before or after the payment. The alert states
-  // what is known - the time lives outside the system - instead of guessing.
-  if (workflow === "private-lesson") {
-    return [
-      {
-        detail: "время согласуется вручную",
-        label: "Занятие",
-        state: "attention",
-      },
-    ];
+  // A private lesson has nothing to hand over: agreeing the time is the usual next
+  // step, said on its own line, and not a problem with the purchase.
+  if (isPrivateLesson(paymentRecord)) {
+    return [];
   }
 
   const expectsAccess =
@@ -734,10 +728,13 @@ const getWorstProcessingState = (
 /** The second line: the overall state and, when something is open, what exactly. */
 const getProcessingSummaryLine = ({
   hasClosedSales,
+  nextStep,
   state,
   statuses,
 }: {
   hasClosedSales: boolean;
+  /** What is left to do by hand once everything else went through. */
+  nextStep: string | null;
   state: PurchaseProcessingState;
   statuses: PurchaseProcessingStatus[];
 }) => {
@@ -749,6 +746,7 @@ const getProcessingSummaryLine = ({
   return [
     PROCESSING_SUMMARY_LABEL[state],
     ...openItems,
+    ...(nextStep && state === "success" ? [nextStep] : []),
     ...(hasClosedSales ? ["продажи были закрыты"] : []),
   ].join(" · ");
 };
@@ -872,6 +870,13 @@ export const buildPurchaseAlertText = ({
     offerId: paymentRecord.offer_id,
     paidHubPeriodDays,
   });
+  const isLesson = isPrivateLesson(paymentRecord);
+  const contactLine = buildContactHandleLineHtml(paymentRecord, knownInstagram);
+  const hasContactHandle = Boolean(
+    paymentRecord.customer_instagram.trim() ||
+    knownInstagram?.trim() ||
+    paymentRecord.customer_nickname.trim(),
+  );
   const processingState = getWorstProcessingState(statuses);
   // A sale after sales were closed always asks for a look, even when every
   // step went through.
@@ -912,7 +917,12 @@ export const buildPurchaseAlertText = ({
   return [
     `<b>${PROCESSING_STATE_ICON[headerState]} ${escapeHtml(headline)}</b>`,
     `<i>${escapeHtml(
-      getProcessingSummaryLine({ hasClosedSales, state: processingState, statuses }),
+      getProcessingSummaryLine({
+        hasClosedSales,
+        nextStep: isLesson ? "осталось выбрать время" : null,
+        state: processingState,
+        statuses,
+      }),
     )}</i>`,
     ...(hasClosedSales
       ? [
@@ -921,15 +931,24 @@ export const buildPurchaseAlertText = ({
         ]
       : []),
     "",
-    `🔑 ${escapeHtml(getAccessFieldValue(paymentRecord, paidHubPeriodDays))}`,
-    ...(campaignLine ? [escapeHtml(campaignLine)] : []),
-    `🌐 ${escapeHtml(
-      getLanguageLine({ checkoutLocale, lessonLanguage: paymentRecord.lesson_language }),
-    )}`,
+    // A lesson is sold by a Stripe link, past the site: no access and no site language.
+    ...(isLesson
+      ? [escapeHtml(getPrivateLessonLine(paymentRecord))]
+      : [
+          `🔑 ${escapeHtml(getAccessFieldValue(paymentRecord, paidHubPeriodDays))}`,
+          ...(campaignLine ? [escapeHtml(campaignLine)] : []),
+          `🌐 ${escapeHtml(
+            getLanguageLine({
+              checkoutLocale,
+              lessonLanguage: paymentRecord.lesson_language,
+            }),
+          )}`,
+        ]),
     "",
     `👤 ${customerLine}`,
     `✉️ ${codeHtml(paymentRecord.customer_email.toLowerCase())}`,
-    buildContactHandleLineHtml(paymentRecord, knownInstagram),
+    // The Stripe link asks for no handle, so a lesson often has none to show.
+    ...(isLesson && !hasContactHandle ? [] : [contactLine]),
     "",
     ...statusLines,
     "",
