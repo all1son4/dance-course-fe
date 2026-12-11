@@ -86,14 +86,37 @@ const sitePurchasesOfAnswer = ({
     : null;
 
 /**
- * «Оплачено» for an answer: Anna ticked it, or the same email or Instagram bought
- * the form's product on the site after the round opened. A form bound to a place
- * (offline) is paid only by her tick.
+ * An invitation to the form's product marked «Оплачено вне сайта», sent to the same
+ * email while the round was the current one. Read live, like a site purchase: marked
+ * otherwise again, it pays for nothing, and Anna's own tick stays hers.
+ */
+const offsiteInvitationsOfAnswer = ({
+  archivedAt,
+  openedAt,
+  productId,
+}: SignupRoundPayment) =>
+  productId && openedAt
+    ? sql`FROM ${purchases} p
+        WHERE p.product_id = ${productId}
+          AND p.source = 'admin_offer_link'
+          AND p.invitation_payment = 'paid_offsite'
+          AND p.outcome = 'succeeded'
+          AND p.first_seen_at >= ${openedAt.toISOString()}::timestamptz
+          ${archivedAt ? sql`AND p.first_seen_at < ${archivedAt.toISOString()}::timestamptz` : sql``}
+          AND lower(btrim(p.customer_email_snapshot)) = ${signupAnswers.normalizedEmail}`
+    : null;
+
+/**
+ * «Оплачено» for an answer: Anna ticked it, the same email or Instagram bought the
+ * form's product on the site after the round opened, or the same email was invited to
+ * it and paid past the site. A form bound to a place (offline) is paid only by her tick.
  */
 export const signupAnswerIsPaid = (round: SignupRoundPayment) => {
   const sitePurchases = sitePurchasesOfAnswer(round);
+  const invitations = offsiteInvitationsOfAnswer(round);
   const purchased = sitePurchases ? sql`EXISTS (SELECT 1 ${sitePurchases})` : sql`false`;
-  return sql<boolean>`(${signupAnswers.paidMarkedAt} IS NOT NULL OR ${purchased})`;
+  const invited = invitations ? sql`EXISTS (SELECT 1 ${invitations})` : sql`false`;
+  return sql<boolean>`(${signupAnswers.paidMarkedAt} IS NOT NULL OR ${purchased} OR ${invited})`;
 };
 
 /** When the site purchase that paid for the answer went through, or null. */
@@ -103,6 +126,14 @@ export const signupAnswerSitePaidAt = (round: SignupRoundPayment) => {
     ? sql<
         string | null
       >`(SELECT min(coalesce(p.succeeded_at, p.first_seen_at)) ${sitePurchases})`
+    : sql<string | null>`NULL::timestamptz`;
+};
+
+/** When the invitation paid past the site was sent, or null. */
+export const signupAnswerOffsitePaidAt = (round: SignupRoundPayment) => {
+  const invitations = offsiteInvitationsOfAnswer(round);
+  return invitations
+    ? sql<string | null>`(SELECT min(p.first_seen_at) ${invitations})`
     : sql<string | null>`NULL::timestamptz`;
 };
 

@@ -65,3 +65,21 @@ test("a cycle of the group recorded at 0 is a first step, not free access", () =
   assert.equal(hasFreshmanAchievement([recentCycle, hub], hubDay), true);
   assert.equal(hasFreshmanAchievement([cycleOne], hubDay), false);
 });
+
+test("an invitation paid past the site is a paid purchase, a gift or an unpaid one is not", () => {
+  const invited = (invitationPayment: "gift" | "awaiting" | "paid_offsite" | null) => ({
+    ...purchase("2026-11-01", 0),
+    invitationPayment,
+  });
+
+  assert.equal(hasFreshmanAchievement([invited("paid_offsite")], now), true);
+  for (const payment of ["gift", "awaiting", null] as const) {
+    assert.equal(hasFreshmanAchievement([invited(payment)], now), false);
+  }
+  // Paid past the site long ago: a purchase on the site now is no first step.
+  const longAgo = {
+    ...purchase("2026-05-01", 0),
+    invitationPayment: "paid_offsite" as const,
+  };
+  assert.equal(hasFreshmanAchievement([longAgo, purchase("2026-11-22")], now), false);
+});

@@ -1,10 +1,13 @@
 import type { FormEvent } from "react";
 
+import type { InvitationPayment } from "@/lib/access-invitations/payment";
+
 import {
   type InvitationFormState,
   type Kind,
   KIND_HINTS,
   type Locale,
+  PAYMENT_OPTIONS,
   type Product,
   PRODUCT_HINTS,
   type Scope,
@@ -144,12 +147,23 @@ export const InvitationForm = ({
           ? KIND_HINTS[scope][form.kind]
           : `${PRODUCT_HINTS[form.product]} ${KIND_HINTS[scope][form.kind]}`}
       </FieldNote>
+      <ChoiceField>
+        <span>Оплата *</span>
+        <SegmentedChoice<InvitationPayment | "">
+          label="Оплата"
+          long
+          name={`${scope}-invite-payment`}
+          value={form.payment}
+          options={PAYMENT_OPTIONS}
+          onChange={(value) => update("payment", value)}
+        />
+      </ChoiceField>
     </Group>
 
     <Field
       label="Заметка"
       htmlFor={`${scope}-invite-note`}
-      hint="Видна только в админке: например, «оплата наличными» или «подарок»."
+      hint="Видна только в админке."
     >
       <Input
         id={`${scope}-invite-note`}
