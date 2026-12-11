@@ -17,6 +17,8 @@
   --danger: rgba(182, 62, 3, 1);
   --success: rgba(24, 112, 58, 1);
   --surface: rgba(255, 255, 255, 1);
+  /* The footer and quiet blocks on the white slab. */
+  --surface-soft: rgba(244, 245, 246, 1);
   /* The LIVE broadcast badge in «Мой доступ»: a bright on-air red, kept on
      purpose apart from --danger (it is not an error). */
   --live: rgba(212, 34, 52, 1);

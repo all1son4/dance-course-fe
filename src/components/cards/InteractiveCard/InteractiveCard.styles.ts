@@ -1,5 +1,6 @@
 import { css, styled } from "styled-components";
 
+import { festiveFrost } from "@/styles/mixins/festive";
 import { glass } from "@/styles/mixins/glass";
 import { chevronHint, gridRowReveal } from "@/styles/mixins/motion";
 
@@ -43,6 +44,8 @@ export const CardContainer = styled.div<{
   @media (max-width: 880px) {
     --glass-radius: var(--radius-panel);
   }
+
+  ${festiveFrost}
 `;
 
 export const TitleBlock = styled.div<{ $hasPhoto?: boolean }>`

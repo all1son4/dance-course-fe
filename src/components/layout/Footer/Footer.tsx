@@ -10,6 +10,7 @@ import { trackCtaClick } from "@/lib/mixpanel-analytics";
 import { trimTrailingSlash } from "@/lib/payment-draft";
 import { Logo, SmallMail, SmallPhone } from "@/svg";
 
+import FestiveTree from "./FestiveTree";
 import {
   AddressBox,
   AddressItem,
@@ -52,10 +53,10 @@ export default function Footer() {
     return null;
   }
 
-  const policyTarget =
-    pathname && isFormPathname(pathname)
-      ? ({ rel: "noopener noreferrer", target: "_blank" } as const)
-      : {};
+  const isForm = Boolean(pathname && isFormPathname(pathname));
+  const policyTarget = isForm
+    ? ({ rel: "noopener noreferrer", target: "_blank" } as const)
+    : {};
 
   const openCookieSettings = () => {
     void trackCtaClick({ id: "cookie_settings", placement: "footer" });
@@ -64,6 +65,7 @@ export default function Footer() {
 
   return (
     <FooterBox>
+      {isForm ? null : <FestiveTree />}
       <TopRow>
         <InfoBlock>
           <Logo width={186} height={35} />
