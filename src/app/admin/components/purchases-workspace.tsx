@@ -3,6 +3,7 @@ import { useState } from "react";
 import styled from "styled-components";
 
 import { ACCOUNTING_TIME_ZONE, getAccountingMonthValue } from "@/lib/accounting-month";
+import { ERASED_PERSON_NAME } from "@/lib/admin/person-key";
 import { PURCHASES_LIST_LIMIT } from "@/lib/admin/purchases-list";
 import { formatMinorDelta } from "@/lib/minor-amount";
 
@@ -17,6 +18,7 @@ import type {
 } from "../lib/admin.types";
 import { buildMonthComparison, formatDateTime } from "../lib/admin.utils";
 import type { AdminTone } from "../styles/tokens.styles";
+import { SearchForm } from "../styles/workspace-shared.styles";
 import { ConfirmDialog } from "../ui/feedback";
 import { Checkbox, Input, Select, StatusLine } from "../ui/forms";
 import {
@@ -176,39 +178,6 @@ const ReportBar = styled.div`
   gap: 10px 16px;
   padding-top: 16px;
   border-top: 1px solid var(--a-border);
-`;
-
-const SearchForm = styled.form`
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-
-  > div {
-    position: relative;
-    flex: 1 1 260px;
-    min-width: 0;
-  }
-
-  > div svg {
-    position: absolute;
-    left: 12px;
-    top: 50%;
-    width: 16px;
-    height: 16px;
-    color: var(--a-ink-3);
-    transform: translateY(-50%);
-    pointer-events: none;
-  }
-
-  > div input {
-    padding-left: 36px;
-  }
-
-  @media (max-width: 640px) {
-    > button {
-      flex: 1 1 auto;
-    }
-  }
 `;
 
 const MonthSelect = styled(Select)`
@@ -665,17 +634,18 @@ export const PurchasesWorkspace = ({
                           )}
                         </td>
                         <td data-actions>
-                          {purchase.outcome === "succeeded" && (
-                            <AdminButton
-                              size="sm"
-                              icon={<Mail aria-hidden />}
-                              disabled={Boolean(resendingPaymentIntentId)}
-                              loading={isResending}
-                              onClick={() => setResendCandidate(purchase)}
-                            >
-                              Письмо ещё раз
-                            </AdminButton>
-                          )}
+                          {purchase.outcome === "succeeded" &&
+                            purchase.customerName !== ERASED_PERSON_NAME && (
+                              <AdminButton
+                                size="sm"
+                                icon={<Mail aria-hidden />}
+                                disabled={Boolean(resendingPaymentIntentId)}
+                                loading={isResending}
+                                onClick={() => setResendCandidate(purchase)}
+                              >
+                                Письмо ещё раз
+                              </AdminButton>
+                            )}
                         </td>
                       </PurchaseRow>
                     );

@@ -384,7 +384,7 @@ export const ConfirmDialog = ({
               autoComplete="off"
               spellCheck={false}
             />
-            {typed.trim() && !matches && <small>Название не совпадает.</small>}
+            {typed.trim() && !matches && <small>Текст не совпадает.</small>}
           </Field>
         )}
       </DialogBody>

@@ -1,6 +1,7 @@
 import {
   Activity,
   ClipboardList,
+  ContactRound,
   LayoutDashboard,
   LibraryBig,
   Link2,
@@ -30,6 +31,7 @@ export type AdminEnvironment = "production" | "preview" | "development";
 
 const FEATURE_ICONS: Record<AdminFeatureId, ReactNode> = {
   broadcasts: <Send aria-hidden />,
+  clients: <ContactRound aria-hidden />,
   "inspiration-hub": <LibraryBig aria-hidden />,
   "invite-links": <Link2 aria-hidden />,
   "online-group": <UsersRound aria-hidden />,
