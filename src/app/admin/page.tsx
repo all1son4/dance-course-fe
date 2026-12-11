@@ -5,6 +5,7 @@ import { type FormEvent, useState } from "react";
 
 import { AdminFrame } from "./components/app-frame";
 import { BroadcastsTab } from "./components/broadcasts-tab";
+import { ClientsWorkspace } from "./components/clients-workspace";
 import { HubWorkspace } from "./components/hub-workspace";
 import {
   InviteLinkGeneratorCard,
@@ -299,6 +300,8 @@ function AdminApp() {
               summary={purchases.summary}
               updatingTerminalPaymentIntentId={purchases.updatingTerminalPaymentIntentId}
             />
+          ) : activeFeature.id === "clients" ? (
+            <ClientsWorkspace onUnauthorized={onUnauthorized} />
           ) : activeFeature.id === "operations" ? (
             <>
               <SystemPulsePanel onUnauthorized={onUnauthorized} />

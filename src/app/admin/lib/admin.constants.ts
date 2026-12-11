@@ -8,6 +8,7 @@ import type {
 export const ADMIN_API_ENDPOINTS = {
   accessInvitations: "/admin/api/access-invitations",
   auth: "/admin/auth",
+  clients: "/admin/api/clients",
   cohortInviteBroadcast: "/admin/api/broadcasts/cohort-invite",
   firstTouchBroadcast: "/admin/api/broadcasts/first-touch-sales-start",
   inviteLinks: "/admin/api/invite-links",
@@ -41,6 +42,7 @@ export const RATE_LIMITED_STATUS_TEXT =
 export const ADMIN_FEATURES: [AdminFeature, ...AdminFeature[]] = [
   { id: "overview", label: "Обзор", group: "home" },
   { id: "purchases", label: "Покупки", group: "sales" },
+  { id: "clients", label: "Клиенты", group: "sales" },
   { id: "sales", label: "Каталог", group: "sales" },
   { id: "online-group", label: "Online Group", group: "products" },
   { id: "inspiration-hub", label: "Inspiration Hub", group: "products" },
@@ -76,6 +78,10 @@ export const ADMIN_FEATURE_COPY: Record<AdminFeatureId, { description: string }>
   overview: {
     description:
       "Всё, что требует внимания, ключевые цифры и ближайшие события собраны в одном месте.",
+  },
+  clients: {
+    description:
+      "Что сайт хранит о человеке: покупки, анкеты и рассылки. Здесь же можно стереть данные по просьбе.",
   },
   "inspiration-hub": {
     description:
