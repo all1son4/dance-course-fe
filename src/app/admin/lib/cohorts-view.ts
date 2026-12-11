@@ -16,7 +16,7 @@ export const formatWarsawDay = (day: string) =>
   }).format(new Date(`${day}T12:00:00Z`));
 
 /**
- * «Среди приглашённых: 3 подарка, 2 оплачены вне сайта, 1 ждёт оплаты.» Empty while
+ * «Среди приглашённых: 3 подарка, 2 оплачены вне сайта, 1 оплатит позже.» Empty while
  * none of them is marked: the figure «по приглашению» already says how many there are.
  */
 export const describeInvitedPayments = ({
@@ -29,7 +29,7 @@ export const describeInvitedPayments = ({
     gift && `${gift} ${plural(gift, "подарок", "подарка", "подарков")}`,
     paidOffsite &&
       `${paidOffsite} ${plural(paidOffsite, "оплачено", "оплачены", "оплачено")} вне сайта`,
-    awaiting && `${awaiting} ${plural(awaiting, "ждёт", "ждут", "ждут")} оплаты`,
+    awaiting && `${awaiting} ${plural(awaiting, "оплатит", "оплатят", "оплатят")} позже`,
     unmarked && `${unmarked} без отметки`,
   ].filter(Boolean);
   return `Среди приглашённых: ${parts.join(", ")}.`;
