@@ -126,6 +126,7 @@ const invite = async (
   return createAccessInvitationInDatabase({
     scope: "group",
     kind: "join",
+    payment: "gift",
     productExternalId: GROUP_PRODUCT,
     offerExternalId: STANDARD_OFFER,
     productTitle: "Онлайн-группа by Anna Strok",
@@ -285,6 +286,7 @@ test("a joining invitation is a participant of its cohort, apart from the paid o
   )?.facts;
   assert.equal(facts?.purchases, 2);
   assert.equal(facts?.invitedParticipants, 1);
+  assert.deepEqual(facts?.invitedPayments, { awaiting: 0, gift: 1, paidOffsite: 0 });
 
   // A purchase of the same address in this cohort is a duplicate.
   const { findInvitationDuplicates, findInvitationContactHint } =
@@ -301,6 +303,47 @@ test("a joining invitation is a participant of its cohort, apart from the paid o
     known: true,
     locale: "pl",
   });
+});
+
+test("how an invitation is paid changes in the journal, and only invitations have it", async () => {
+  const { setInvitationPayment } = await import("@/db/access-invitations");
+  const cohort = await createCohort("payment");
+  const { purchaseId } = await invite({
+    cohortId: cohort.cohortId,
+    email: email("payment"),
+    payment: "awaiting",
+  });
+  const [bought] = await client<{ id: string }[]>`
+    INSERT INTO purchases (payment_intent_id, customer_email_snapshot, amount_minor, currency,
+      stripe_status, outcome)
+    VALUES (${`pi_inv_${run}_bought`}, ${email("bought")}, 22000, 'pln', 'succeeded', 'succeeded')
+    RETURNING id`;
+  const stored = async (id: string) => {
+    const [row] = await client<{ invitation_payment: string | null }[]>`
+      SELECT invitation_payment FROM purchases WHERE id = ${id}`;
+    return row?.invitation_payment;
+  };
+
+  assert.equal((await journalEntry(purchaseId)).entry.payment, "awaiting");
+  assert.equal(await setInvitationPayment({ payment: "paid_offsite", purchaseId }), true);
+  assert.equal((await journalEntry(purchaseId)).entry.payment, "paid_offsite");
+
+  // A purchase of the site is never marked, by the code or past it.
+  assert.equal(
+    await setInvitationPayment({ payment: "gift", purchaseId: bought!.id }),
+    false,
+  );
+  assert.equal(await stored(bought!.id), null);
+  const refused = { code: "23514" };
+  await assert.rejects(
+    client`UPDATE purchases SET invitation_payment = 'gift' WHERE id = ${bought!.id}`,
+    refused,
+  );
+  await assert.rejects(
+    client`UPDATE purchases SET invitation_payment = 'other' WHERE id = ${purchaseId}`,
+    refused,
+  );
+  assert.equal(await stored(purchaseId), "paid_offsite");
 });
 
 test("sales and the revenue report never read an invitation", async () => {

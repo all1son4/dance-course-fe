@@ -3,7 +3,7 @@ import { Lock, Send } from "lucide-react";
 import type { CohortOverview } from "@/lib/online-group/cohort-admin";
 
 import { formatDayMonth, formatDayMonthTime, plural } from "../lib/admin.utils";
-import { formatWarsawDay } from "../lib/cohorts-view";
+import { describeInvitedPayments, formatWarsawDay } from "../lib/cohorts-view";
 import {
   CardBody,
   CardFooter,
@@ -71,6 +71,7 @@ export const CohortRecordCard = ({
   // A queued post is on its way; only a failed one can be retried.
   const postFailed =
     cohort.post && ["failed", "dead_letter"].includes(cohort.post.status);
+  const invitedPayments = describeInvitedPayments(cohort.facts);
   const showLinks = !cohort.closedAt && cohort.links;
 
   const retry = async () => {
@@ -144,6 +145,7 @@ export const CohortRecordCard = ({
               <b>{cohort.facts.continuations}</b>
             </div>
           </Facts>
+          {invitedPayments && <FieldNote>{invitedPayments}</FieldNote>}
           {!cohort.closedAt && (
             <DurationEditor>
               <label htmlFor={`cohort-weeks-${cohort.id}`}>Длительность, недель</label>

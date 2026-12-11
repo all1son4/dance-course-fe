@@ -28,7 +28,7 @@ export type AdminFeatureId =
   | "signup-forms"
   | "broadcasts"
   | "operations";
-export type AdminFeatureGroup = "home" | "sales" | "products" | "more";
+export type AdminFeatureGroup = "home" | "sales" | "people" | "access" | "system";
 export type GeneratorKind = "choreo" | "first-touch";
 export type LessonLanguage = "en" | "ru";
 export type LinkState = "active" | "expired" | "used";

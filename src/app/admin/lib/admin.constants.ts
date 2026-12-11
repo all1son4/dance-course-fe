@@ -42,21 +42,23 @@ export const RATE_LIMITED_STATUS_TEXT =
 export const ADMIN_FEATURES: [AdminFeature, ...AdminFeature[]] = [
   { id: "overview", label: "Обзор", group: "home" },
   { id: "purchases", label: "Покупки", group: "sales" },
-  { id: "clients", label: "Клиенты", group: "sales" },
   { id: "sales", label: "Каталог", group: "sales" },
-  { id: "online-group", label: "Online Group", group: "products" },
-  { id: "inspiration-hub", label: "Inspiration Hub", group: "products" },
-  { id: "invite-links", label: "Ссылки доступа", group: "products" },
-  { id: "signup-forms", label: "Формы записи", group: "products" },
-  { id: "broadcasts", label: "Рассылки", group: "more" },
-  { id: "operations", label: "Система", group: "more" },
+  { id: "clients", label: "Клиенты", group: "people" },
+  { id: "signup-forms", label: "Формы записи", group: "people" },
+  { id: "broadcasts", label: "Рассылки", group: "people" },
+  { id: "online-group", label: "Online Group", group: "access" },
+  { id: "inspiration-hub", label: "Inspiration Hub", group: "access" },
+  { id: "invite-links", label: "Ссылки доступа", group: "access" },
+  { id: "operations", label: "Система", group: "system" },
 ];
 
+/** A group without a heading is only set apart by the space above it. */
 export const ADMIN_FEATURE_GROUP_LABELS: Record<AdminFeature["group"], string> = {
+  access: "Доступы",
   home: "",
-  more: "Ещё",
-  products: "Продукты",
+  people: "Люди",
   sales: "Продажи",
+  system: "",
 };
 
 export const KIND_OPTIONS: Array<{ label: string; value: GeneratorKind }> = [

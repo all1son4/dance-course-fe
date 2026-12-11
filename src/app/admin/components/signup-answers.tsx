@@ -127,7 +127,10 @@ const Tick = ({
   </MarkBox>
 );
 
-/** «Оплачено»: a site purchase is a fixed tick with its date; otherwise Anna's own tick. */
+/**
+ * «Оплачено»: a site purchase, or an invitation marked «Оплачено вне сайта», is a
+ * fixed tick; otherwise Anna's own tick.
+ */
 const PaidTick = ({
   answer,
   onToggle,
@@ -150,6 +153,23 @@ const PaidTick = ({
           <>
             {showLabel ? "Оплачено на сайте" : "на сайте"}
             <small>{formatDayMonth(answer.paidOnSiteAt)}</small>
+          </>
+        }
+      />
+    );
+  }
+  if (answer.paidOffsiteAt) {
+    return (
+      <Tick
+        ariaLabel={ariaLabel}
+        checked
+        disabled
+        ink={PAID_TONE.ink}
+        showLabel
+        label={
+          <>
+            {showLabel ? "Оплачено вне сайта" : "вне сайта"}
+            <small>в приглашении</small>
           </>
         }
       />
