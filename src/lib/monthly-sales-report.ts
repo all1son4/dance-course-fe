@@ -16,6 +16,7 @@ import {
   getPreviousAccountingMonthValue,
   parseAccountingMonthValue,
 } from "@/lib/accounting-month";
+import { ERASED_PERSON_NAME } from "@/lib/admin/person-key";
 import {
   enqueueMonthlyReportDelivery,
   processBusinessOperationOutboxJob,
@@ -364,6 +365,8 @@ const listSucceededSaleRecordsFromDatabaseInUtcRange = async ({
     .select({
       amountMinor: purchases.amountMinor,
       currency: purchases.currency,
+      buyerEmailSnapshot: invoices.buyerEmailSnapshot,
+      buyerNameSnapshot: invoices.buyerNameSnapshot,
       customerCountrySnapshot: purchases.customerCountrySnapshot,
       customerEmailSnapshot: purchases.customerEmailSnapshot,
       customerFullNameSnapshot: purchases.customerFullNameSnapshot,
@@ -401,8 +404,12 @@ const listSucceededSaleRecordsFromDatabaseInUtcRange = async ({
       amountMinor: String(row.amountMinor),
       currency: row.currency,
       customerCountry: row.customerCountrySnapshot ?? "",
-      customerEmail: row.customerEmailSnapshot ?? "",
-      customerFullName: row.customerFullNameSnapshot ?? "",
+      // A buyer erased at their request is still named by the invoice, which the law keeps.
+      customerEmail: row.customerEmailSnapshot ?? row.buyerEmailSnapshot ?? "",
+      customerFullName:
+        (row.customerFullNameSnapshot === ERASED_PERSON_NAME
+          ? row.buyerNameSnapshot
+          : row.customerFullNameSnapshot) ?? "",
       invoiceNumber: row.invoiceNumber ?? "",
       paymentIntentId: row.paymentIntentId,
       // One English name per offer, whatever language the buyer used.

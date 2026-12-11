@@ -21,6 +21,7 @@ export type AdminFeatureId =
   | "overview"
   | "purchases"
   | "sales"
+  | "clients"
   | "online-group"
   | "inspiration-hub"
   | "invite-links"
