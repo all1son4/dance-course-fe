@@ -19,6 +19,7 @@ import { EnglishFlag, Logo, MenuButton, PolishFlag, RussianFlag } from "@/svg";
 
 import LanguageSelect from "../LanguageSelect";
 import TopMenu from "../TopMenu";
+import Garland from "./Garland";
 import {
   Bottom,
   Brand,
@@ -85,6 +86,10 @@ const isPaymentResultPathname = (pathname: string): boolean => {
     normalizedPathname.endsWith("/payment/failed")
   );
 };
+
+/** At the checkout nothing moves, the holiday lights under the header included. */
+const isCheckoutPathname = (pathname: string): boolean =>
+  trimTrailingSlash(pathname).startsWith("/payment");
 
 const syncLocaleCookie = (nextLocale: SupportedLocale): void => {
   const cookieName = getLocaleCookieName();
@@ -407,7 +412,8 @@ export default function Header() {
   }
 
   return (
-    <HeaderWrap>
+    <HeaderWrap data-still={isCheckoutPathname(pathname) || undefined}>
+      <Garland />
       <MobileMenuBackdrop
         $isOpen={isMobileViewport && menuIsOpen}
         onClick={() => setMenuIsOpen(false)}

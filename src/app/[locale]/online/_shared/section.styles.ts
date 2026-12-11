@@ -1,6 +1,7 @@
 import styled, { css } from "styled-components";
 
 import { SectionTitleBase } from "@/components/common/SectionTitle/SectionTitle.styles";
+import { festiveSlab } from "@/styles/mixins/festive";
 import {
   stickyPhotoBox,
   stickyPhotoColumn,
@@ -47,6 +48,8 @@ export const SpecialWrapper = styled.div<{
     border-radius: 40px;
     margin: 0 0 60px 0;
   }
+
+  ${festiveSlab}
 `;
 
 export const AboutChoreoSection = styled.section`

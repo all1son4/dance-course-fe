@@ -1,5 +1,7 @@
 import styled from "styled-components";
 
+import { festiveSlab } from "@/styles/mixins/festive";
+
 import {
   HeroMobileImagesBox,
   HeroSection,
@@ -327,6 +329,8 @@ export const PromoteOnlineSection = styled.section`
     flex-direction: column;
     gap: 40px;
   }
+
+  ${festiveSlab}
 `;
 
 export const TextBlock = styled.div`

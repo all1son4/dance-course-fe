@@ -1,4 +1,5 @@
 import Button from "@/components/common/Button";
+import GiftRibbon from "@/components/other/GiftRibbon";
 import { stickyCtaAnchorProps } from "@/lib/sticky-cta";
 
 import {
@@ -23,6 +24,7 @@ export default function CourseCard({
   buttonTarget,
   buttonText,
   cardContent,
+  gift = false,
   icon,
   subtitle,
   surface = "default",
@@ -30,6 +32,7 @@ export default function CourseCard({
 }: CourseCardProps) {
   return (
     <CardContainer $bgColor={bgColor} $surface={surface} className="courseCardContainer">
+      {gift ? <GiftRibbon /> : null}
       <IconBox className="courseCardIconBox">{icon}</IconBox>
       <TitleBox>
         <Title className="courseCardTitle">{title}</Title>

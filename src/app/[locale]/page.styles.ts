@@ -3,6 +3,7 @@ import styled from "styled-components";
 
 import { SectionTitleBase } from "@/components/common/SectionTitle/SectionTitle.styles";
 import { visuallyHidden } from "@/styles/mixins/a11y";
+import { festiveLights, festiveSlab } from "@/styles/mixins/festive";
 import { glass } from "@/styles/mixins/glass";
 import { hitArea } from "@/styles/mixins/hitArea";
 
@@ -35,6 +36,8 @@ export const IntroduceSection = styled.section`
     flex-direction: column-reverse;
     padding: 8px 20px 60px;
   }
+
+  ${festiveLights}
 `;
 
 export const AbsolutePageImage = styled.div`
@@ -254,6 +257,8 @@ export const AboutMeSection = styled.section`
     border-radius: var(--radius-panel);
     gap: 40px;
   }
+
+  ${festiveSlab}
 `;
 
 export const AboutMeTextBox = styled.div`

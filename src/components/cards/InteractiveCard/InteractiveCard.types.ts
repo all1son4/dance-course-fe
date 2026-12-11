@@ -25,6 +25,8 @@ export type InteractiveCardProps = {
   frost?: InteractiveCardFrost;
   /** Omit to restore the standard card, including its header and button. */
   occasion?: InteractiveCardOccasion;
+  /** On sale now: wears the holiday ribbon while the holiday look is on. */
+  gift?: boolean;
   topRowContent?: ReactNode;
   bottomRowContent?: ReactNode;
   buttonText?: string;
