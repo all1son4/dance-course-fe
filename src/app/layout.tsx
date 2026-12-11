@@ -8,6 +8,7 @@ import { CookieConsentProvider } from "@/components/common/CookieConsent/CookieC
 import DeferredClientFeatures from "@/components/common/DeferredClientFeatures";
 import PageTransition from "@/components/layout/PageTransition";
 import SiteComingSoon from "@/components/maintenance/SiteComingSoon";
+import { isFestive } from "@/lib/festive";
 import StyledComponentsRegistry from "@/lib/StyledComponentsRegistry";
 
 const manrope = Manrope({
@@ -29,7 +30,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   const locale = await getLocale();
 
   return (
-    <html lang={locale}>
+    <html lang={locale} data-festive={isFestive() ? "" : undefined}>
       <body className={manrope.variable}>
         <CookieConsentProvider>
           <DeferredClientFeatures />

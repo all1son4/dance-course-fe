@@ -16,8 +16,10 @@ import { isBlackFridayActive } from "@/lib/black-friday";
 import { buildLocalizedPageMetadata } from "@/lib/page-metadata";
 import { imageFadeProps } from "@/lib/reveal";
 import {
+  getProductSaleState,
   getProductsSaleState,
   getStorefrontSellableProducts,
+  type ProductSaleState,
 } from "@/lib/sales-availability";
 import { buildBreadcrumbStructuredData, normalizedSiteUrl } from "@/lib/seo";
 
@@ -57,6 +59,8 @@ export default async function Online() {
     catalogProducts,
     choreoSaleState,
     hubSaleState,
+    groupSaleState,
+    firstTouchSaleState,
   ] = await Promise.all([
     getTranslations("OnlinePage"),
     getTranslations("Metadata"),
@@ -67,6 +71,8 @@ export default async function Online() {
       CHOREO_CATALOGUE_PRODUCT_CODES.map((code) => SELLABLE_PRODUCTS[code].id),
     ),
     getProductsSaleState([SELLABLE_PRODUCTS["inspiration-hub"].id]),
+    getProductSaleState(SELLABLE_PRODUCTS["online-group-anna-strok"].id),
+    getProductSaleState(SELLABLE_PRODUCTS["first-touch"].id),
   ]);
   const catalogOffers = catalogProducts.flatMap((product) => product.offers);
   // The tutorials on sale share one campaign price; any of them names it.
@@ -96,6 +102,13 @@ export default async function Online() {
         }
       : null,
   );
+  // The holiday ribbon goes on what can be bought right now.
+  const saleStates: Record<string, ProductSaleState> = {
+    "online-group": groupSaleState,
+    "inspiration-hub": hubSaleState,
+    choreo: choreoSaleState,
+    "first-touch": firstTouchSaleState,
+  };
   const onlineCoursesStructuredData = {
     "@context": "https://schema.org",
     "@type": "ItemList",
@@ -152,6 +165,7 @@ export default async function Online() {
           <InteractiveCard
             key={id}
             {...course}
+            gift={saleStates[id] === "open"}
             analyticsCollection="online_courses"
             analyticsId={id}
           />

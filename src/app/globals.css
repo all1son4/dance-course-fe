@@ -35,6 +35,12 @@
   --focus-ring-inverse: 2px solid var(--ink-inverse);
 }
 
+/* The winter holidays (lib/festive.ts): the silver page warms towards champagne. */
+:root[data-festive] {
+  --bg: linear-gradient(90deg, #eeebe6 27.02%, #a89e96 85.72%);
+  --surface-soft: #f1efed;
+}
+
 @keyframes maintenance-ring-spin {
   from {
     transform: rotate(0turn);
