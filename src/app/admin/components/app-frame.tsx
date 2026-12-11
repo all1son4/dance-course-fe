@@ -142,6 +142,11 @@ const GroupLabel = styled.div`
   font-size: var(--a-text-xs);
   font-weight: 600;
   letter-spacing: 0.02em;
+
+  /* A group without a heading: just the space that sets it apart. */
+  &:empty {
+    padding: 12px 0 0;
+  }
 `;
 
 const NavItem = styled.button<{ $active: boolean }>`
