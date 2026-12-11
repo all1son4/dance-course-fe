@@ -75,9 +75,11 @@ const answersCsv = (page: SignupAnswersPage) => {
     ),
     answer.paidOnSiteAt
       ? `на сайте, ${warsawDateTime(answer.paidOnSiteAt)}`
-      : answer.paidByHandAt
-        ? `вручную, ${warsawDateTime(answer.paidByHandAt)}`
-        : "",
+      : answer.paidOffsiteAt
+        ? "вне сайта, по приглашению"
+        : answer.paidByHandAt
+          ? `вручную, ${warsawDateTime(answer.paidByHandAt)}`
+          : "",
     ...page.marks.map((mark) => (answer.markIds.includes(mark.id) ? "да" : "")),
     answer.note,
     answer.locale?.toUpperCase() ?? "",

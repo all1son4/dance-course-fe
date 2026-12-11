@@ -1,5 +1,6 @@
 import styled from "styled-components";
 
+import { Select } from "../ui/forms";
 import { capsLabel } from "../ui/primitives";
 
 /* «Пригласить»: the form of a new invitation and the open entry of its journal. */
@@ -71,6 +72,16 @@ export const ChoiceField = styled.div`
 export const BlockLabel = styled.p`
   margin: 4px 0 0;
   ${capsLabel}
+`;
+
+/* As wide as its longest option, the whole row on a phone. */
+export const PaymentSelect = styled(Select)`
+  justify-self: start;
+  width: auto;
+
+  @container admin-content (max-width: 520px) {
+    width: 100%;
+  }
 `;
 
 /* «Письмо отправлено → Telegram подтверждён»: plain text; a failed step is red. */

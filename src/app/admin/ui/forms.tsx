@@ -328,7 +328,7 @@ export const Checkbox = ({
 /* ---------- Segmented choice ---------- */
 
 /* 40px tall like an input (44px on phones), and never stretched by a taller grid row. */
-const ChoiceRoot = styled.div`
+const ChoiceRoot = styled.div<{ $long: boolean }>`
   display: inline-flex;
   align-self: start;
   justify-self: start;
@@ -354,6 +354,9 @@ const ChoiceRoot = styled.div`
     &:has(> :nth-child(4)) > :last-child:nth-child(odd) {
       grid-column: 1 / -1;
     }
+
+    /* Options too long to share a row: one under another. */
+    ${({ $long }) => $long && "grid-auto-flow: row;"}
   }
 `;
 
@@ -413,6 +416,7 @@ const ChoiceOption = styled.label<{ $checked: boolean; $disabled: boolean }>`
 export const SegmentedChoice = <T extends string>({
   disabled = false,
   label,
+  long = false,
   name,
   onChange,
   options,
@@ -420,12 +424,14 @@ export const SegmentedChoice = <T extends string>({
 }: {
   disabled?: boolean;
   label: string;
+  /** Long options: on a phone each takes its own row. */
+  long?: boolean;
   name: string;
   onChange: (value: T) => void;
   options: { label: ReactNode; value: T }[];
   value: T;
 }) => (
-  <ChoiceRoot role="radiogroup" aria-label={label}>
+  <ChoiceRoot $long={long} role="radiogroup" aria-label={label}>
     {options.map((option) => (
       <ChoiceOption
         key={option.value}

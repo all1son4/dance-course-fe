@@ -68,6 +68,7 @@ import {
 import { DAY_MS } from "@/lib/time";
 
 import { buildInvitationUrl } from "./link";
+import { isInvitationPayment } from "./payment";
 
 export type InvitationProduct = InvitationEmailProduct;
 export type { InvitationKind, InvitationLocale };
@@ -186,6 +187,7 @@ export type IssueInvitationInput = {
   product: string;
   kind: string;
   note: string;
+  payment: string;
   /** The operator saw the duplicate warning and confirmed. */
   confirmDuplicates: boolean;
 };
@@ -195,7 +197,7 @@ export type IssueInvitationResult =
   | { status: "duplicate"; duplicates: InvitationDuplicate[] }
   | {
       status: "invalid";
-      field: "firstName" | "email" | "locale" | "product" | "kind" | "note";
+      field: "firstName" | "email" | "locale" | "product" | "kind" | "note" | "payment";
     }
   | { status: "refused"; refusal: InvitationTargetRefusal };
 
@@ -270,6 +272,7 @@ export async function issueAccessInvitation(
   if (!isLocale(input.locale)) return { status: "invalid", field: "locale" };
   if (!isProduct(input.product)) return { status: "invalid", field: "product" };
   if (!isKind(input.kind)) return { status: "invalid", field: "kind" };
+  if (!isInvitationPayment(input.payment)) return { status: "invalid", field: "payment" };
   if (note.length > NOTE_MAX) return { status: "invalid", field: "note" };
 
   const resolved = await resolveInvitationTarget(
@@ -305,6 +308,7 @@ export async function issueAccessInvitation(
     email,
     locale: input.locale,
     note,
+    payment: input.payment,
     livemode: isProductionDeployment(),
     now,
   });

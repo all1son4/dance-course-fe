@@ -106,3 +106,24 @@ test("a renewal before its Telegram check waits for the person, not for Anna", (
   assert.equal(view.canRecheck, false);
   assert.equal(view.accesses[0]?.label, "Ждёт проверки Telegram");
 });
+
+test("an invitation still awaiting its money stays in the journal, whatever else is over", () => {
+  const monthAgo = new Date("2026-10-20T12:00:00.000Z");
+  const received = [access({ accessKey: "main-group", state: "member" })];
+  const ended = [
+    access({ accessKey: "main-group", expiresAt: monthAgo, state: "expired" }),
+  ];
+
+  for (const accesses of [received, ended]) {
+    const archivedWith = (
+      overrides: Partial<Parameters<typeof describeInvitationJournalEntry>[0]>,
+    ) => entry(accesses, { createdAt: monthAgo, ...overrides }).archived;
+
+    assert.equal(archivedWith({ payment: "awaiting" }), null);
+    assert.equal(archivedWith({ archivedAt: NOW, payment: "awaiting" }), "manual");
+    assert.equal(archivedWith({ payment: "awaiting", revoked: true }), "auto");
+    for (const payment of ["gift", "paid_offsite", null] as const) {
+      assert.equal(archivedWith({ payment }), "auto");
+    }
+  }
+});

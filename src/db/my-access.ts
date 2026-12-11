@@ -249,6 +249,7 @@ export async function readMyAccessSnapshot(
       cohortId: purchases.onlineGroupCohortId,
       id: purchases.id,
       invitationKind: purchases.invitationKind,
+      invitationPayment: purchases.invitationPayment,
       offerExternalId: purchases.offerExternalId,
       productExternalId: purchases.productExternalId,
       telegramUserId: purchases.telegramUserId,
