@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { useId, useState } from "react";
 
 import Button from "@/components/common/Button";
+import GiftRibbon from "@/components/other/GiftRibbon";
 import { trackAnalyticsEvent } from "@/lib/mixpanel-analytics";
 import { imageFadeProps } from "@/lib/reveal";
 import { Chevron } from "@/svg";
@@ -39,6 +40,7 @@ export default function InteractiveCard({
   buttonText,
   defaultCollapseTopRow,
   frost = "static",
+  gift = false,
   headerPhoto,
   isTopRowCollapsible,
   occasion,
@@ -89,6 +91,7 @@ export default function InteractiveCard({
         $hasCollapseToggle={canCollapseTopRow}
         $occasion={occasion?.theme}
       >
+        {gift ? <GiftRibbon /> : null}
         {OccasionBackgroundArtwork ? <OccasionBackgroundArtwork /> : null}
         <TitleBlock $hasPhoto={Boolean(headerPhoto)}>
           {headerPhoto ? (

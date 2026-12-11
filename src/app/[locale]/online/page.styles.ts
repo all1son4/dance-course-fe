@@ -1,6 +1,8 @@
 import Image from "next/image";
 import styled from "styled-components";
 
+import { festiveSlab } from "@/styles/mixins/festive";
+
 import {
   HeroMobileImagesBox,
   HeroSection,
@@ -228,6 +230,8 @@ export const StudioDanceSection = styled.section`
     flex-direction: column;
     border-radius: 40px 40px 0 0;
   }
+
+  ${festiveSlab}
 `;
 
 export const StudioDanceTextBox = styled.div`
