@@ -1,6 +1,7 @@
 import { css, styled } from "styled-components";
 
 import { SectionTitleBase } from "@/components/common/SectionTitle/SectionTitle.styles";
+import { festivePanel, festiveSlab } from "@/styles/mixins/festive";
 import { glass } from "@/styles/mixins/glass";
 
 export const Container = styled.div<{ $bgColor?: string }>`
@@ -18,6 +19,7 @@ export const Container = styled.div<{ $bgColor?: string }>`
       bgParam: $bgColor ?? "rgba(255, 255, 255, 0.5)",
       hoverEffect: false,
     })}
+  ${({ $bgColor }) => $bgColor && festivePanel}
 
   @media (max-width: 1340px) {
     gap: 100px;
@@ -115,6 +117,7 @@ const SECTION_LAYOUTS: Record<Exclude<ContactsLayout, "bare">, ReturnType<typeof
     margin: -1px 0 100px 0;
     box-sizing: border-box;
     background: var(--surface);
+    ${festiveSlab}
     border-radius: 0 0 100px 100px;
 
     @media (max-width: 1100px) {
@@ -133,6 +136,7 @@ const SECTION_LAYOUTS: Record<Exclude<ContactsLayout, "bare">, ReturnType<typeof
     margin: 0 0 100px 0;
     box-sizing: border-box;
     background: var(--surface);
+    ${festiveSlab}
     border-radius: 0 0 100px 100px;
 
     @media (max-width: 1100px) {

@@ -1,5 +1,7 @@
 import styled, { css } from "styled-components";
 
+import { festiveSlab } from "@/styles/mixins/festive";
+
 export const LegalSection = styled.section`
   display: flex;
   align-items: center;
@@ -31,6 +33,7 @@ export const LegalContent = styled.div`
   box-sizing: border-box;
   border-radius: var(--radius-slab);
   background: var(--surface);
+  ${festiveSlab}
 
   @media (max-width: 1100px) {
     grid-template-columns: minmax(0, 1fr);

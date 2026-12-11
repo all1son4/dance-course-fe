@@ -22,11 +22,12 @@ const legalLinkHitArea = (outward: "up" | "down") => css`
 `;
 
 export const FooterBox = styled.footer`
+  position: relative;
   display: flex;
   flex-direction: column;
   padding: 50px 100px 30px;
   border-radius: 100px 100px 0 0;
-  background: rgba(244, 245, 246, 1);
+  background: var(--surface-soft);
   box-sizing: border-box;
 
   @media (max-width: 1240px) {
