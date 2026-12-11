@@ -98,7 +98,7 @@ export const TopicGrid = styled.ul`
   margin: 0;
   padding: 6px 26px;
   border-radius: 32px;
-  background: rgba(244, 245, 246, 1);
+  background: var(--surface-soft);
   list-style: none;
 
   li {

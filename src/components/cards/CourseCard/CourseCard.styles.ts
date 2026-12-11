@@ -1,5 +1,6 @@
 import styled, { css } from "styled-components";
 
+import { festiveFrost, festivePanel } from "@/styles/mixins/festive";
 import { glass, raisedGlassEdge } from "@/styles/mixins/glass";
 
 export const CardContainer = styled.div<{
@@ -19,13 +20,17 @@ export const CardContainer = styled.div<{
           })}
           ${raisedGlassEdge}
         `
-      : glass({
-          frost: "static",
-          variant: "surface",
-          radius: "var(--radius-slab)",
-          bgParam: $bgColor ?? "rgba(255, 255, 255, 0.4)",
-          hoverEffect: false,
-        })}
+      : css`
+          ${glass({
+            frost: "static",
+            variant: "surface",
+            radius: "var(--radius-slab)",
+            bgParam: $bgColor ?? "rgba(255, 255, 255, 0.4)",
+            hoverEffect: false,
+          })}
+          ${$bgColor && festivePanel}
+          ${festiveFrost}
+        `}
 
   min-width: 460px;
   width: 100%;

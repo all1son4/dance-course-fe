@@ -137,6 +137,7 @@ export default async function OnlineGroupPage() {
           },
           buttonPrefetch: false,
           buttonRel: "nofollow",
+          gift: true,
         }
       : {};
   };
