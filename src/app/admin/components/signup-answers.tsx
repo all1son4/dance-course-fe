@@ -67,6 +67,7 @@ import {
   HandleLink,
   IconButton,
   Meta,
+  NetworkIcon,
   PageHeader,
   SegmentedTabs,
   Skeleton,
@@ -245,7 +246,7 @@ const PersonMeta = ({ answer }: { answer: SignupAnswer }) => (
   <>
     {answer.telegram ? (
       <small>
-        Telegram <HandleLink handle={answer.telegram} network="telegram" />
+        <HandleLink handle={answer.telegram} network="telegram" />
       </small>
     ) : null}
     {answer.country ? (
@@ -387,7 +388,15 @@ const ManualRowDialog = ({
             onChange={(event) => set({ email: event.target.value })}
           />
         </Field>
-        <Field htmlFor={`${ids}-instagram`} label="Instagram">
+        <Field
+          htmlFor={`${ids}-instagram`}
+          label={
+            <>
+              <NetworkIcon network="instagram" />
+              Ник
+            </>
+          }
+        >
           <Input
             id={`${ids}-instagram`}
             value={values.instagram}
@@ -396,7 +405,15 @@ const ManualRowDialog = ({
             onChange={(event) => set({ instagram: event.target.value })}
           />
         </Field>
-        <Field htmlFor={`${ids}-telegram`} label="Telegram">
+        <Field
+          htmlFor={`${ids}-telegram`}
+          label={
+            <>
+              <NetworkIcon network="telegram" />
+              Ник
+            </>
+          }
+        >
           <Input
             id={`${ids}-telegram`}
             value={values.telegram}

@@ -141,24 +141,21 @@ const PersonDetails = ({
             {person.names.length > 1 && (
               <Fact label="Имена" value={person.names.join(", ")} />
             )}
-            {person.instagram.length > 0 && (
+            {person.instagram.length + person.telegram.length > 0 && (
               <Fact
-                label="Instagram"
-                value={person.instagram.map((handle) => (
-                  <div key={handle}>
-                    <HandleLink handle={handle} network="instagram" />
-                  </div>
-                ))}
-              />
-            )}
-            {person.telegram.length > 0 && (
-              <Fact
-                label="Telegram"
-                value={person.telegram.map((handle) => (
-                  <div key={handle}>
-                    <HandleLink handle={handle} network="telegram" />
-                  </div>
-                ))}
+                label="Соцсети"
+                value={[
+                  ...person.instagram.map((handle) => (
+                    <div key={`i:${handle}`}>
+                      <HandleLink handle={handle} network="instagram" />
+                    </div>
+                  )),
+                  ...person.telegram.map((handle) => (
+                    <div key={`t:${handle}`}>
+                      <HandleLink handle={handle} network="telegram" />
+                    </div>
+                  )),
+                ]}
               />
             )}
             <Fact
