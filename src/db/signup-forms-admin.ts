@@ -18,7 +18,9 @@ import {
 } from "@/lib/signup-forms/round-label";
 
 import { getDatabase } from "./client";
+import { ensureClientForAnswer } from "./client-from-answer";
 import {
+  customerFormTraces,
   onlineGroupCampaigns,
   productOffers,
   products,
@@ -33,7 +35,6 @@ import {
   signupForms,
 } from "./schema";
 import {
-  findKnownCustomer,
   signupAnswerIsPaid,
   signupAnswerOffsitePaidAt,
   signupAnswerSitePaidAt,
@@ -911,19 +912,48 @@ const roundEraseAfter = (now: Date) =>
 
 /**
  * Nightly: deletes the answers (with their values and ticks) of every round
- * that stopped taking answers 12 months ago. Forms, rounds and questions stay.
+ * that stopped taking answers 12 months ago. Forms, rounds and questions stay,
+ * and each answer's client keeps a short line of it (owner, 2026-12-12): the
+ * form, the round, the day and whether it was paid. One round at a time, its
+ * lines and its deletion in one transaction.
  */
 export async function deleteExpiredSignupAnswers(now = new Date()): Promise<number> {
   const database = getDatabase();
-  const expiredRounds = database
-    .select({ id: signupFormRounds.id })
+  const expiredRounds = await database
+    .select({
+      archivedAt: signupFormRounds.archivedAt,
+      formId: signupForms.id,
+      id: signupFormRounds.id,
+      label: signupFormRounds.label,
+      openedAt: signupFormRounds.openedAt,
+      productId: signupForms.productId,
+      title: sql<string>`coalesce(${signupForms.titleRu}, ${signupForms.titleEn})`,
+    })
     .from(signupFormRounds)
+    .innerJoin(signupForms, eq(signupForms.id, signupFormRounds.formId))
     .where(sql`${roundEraseAfter(now)} <= ${now.toISOString()}::timestamptz`);
-  const deleted = await database
-    .delete(signupAnswers)
-    .where(inArray(signupAnswers.roundId, expiredRounds))
-    .returning({ id: signupAnswers.id });
-  return deleted.length;
+
+  let deleted = 0;
+  for (const round of expiredRounds) {
+    deleted += await database.transaction(async (tx) => {
+      await tx.execute(sql`
+        INSERT INTO ${customerFormTraces}
+          (customer_id, form_id, form_title, round_label, submitted_at, paid, removed_at)
+        SELECT ${signupAnswers.customerId}, ${round.formId}::uuid, ${round.title},
+          ${round.label}, ${signupAnswers.submittedAt}, ${signupAnswerIsPaid(round)},
+          ${now.toISOString()}::timestamptz
+        FROM ${signupAnswers}
+        WHERE ${signupAnswers.roundId} = ${round.id}::uuid
+          AND ${signupAnswers.customerId} IS NOT NULL
+      `);
+      const rows = await tx
+        .delete(signupAnswers)
+        .where(eq(signupAnswers.roundId, round.id))
+        .returning({ id: signupAnswers.id });
+      return rows.length;
+    });
+  }
+  return deleted;
 }
 
 /* ---------- Answers ---------- */
@@ -1164,10 +1194,11 @@ export async function addSignupAnswerByHand(
       }
 
       const normalizedEmail = input.email ? input.email.toLowerCase() : null;
-      const customerId = await findKnownCustomer(tx, {
-        instagram: input.instagram,
-        normalizedEmail,
-      });
+      const customerId = await ensureClientForAnswer(
+        tx,
+        { ...input, normalizedEmail },
+        now,
+      );
       const [answer] = await tx
         .insert(signupAnswers)
         .values({

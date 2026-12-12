@@ -27,6 +27,10 @@ const applicationClient = getDatabaseClient();
 const run = randomUUID().slice(0, 8);
 
 after(async () => {
+  await client`
+    DELETE FROM customers WHERE id IN (
+      SELECT a.customer_id FROM signup_answers a JOIN signup_forms f ON f.id = a.form_id
+      WHERE f.slug LIKE ${`t${run}-%`})`;
   await client`DELETE FROM signup_forms WHERE slug LIKE ${`t${run}-%`}`;
   await client`DELETE FROM customers WHERE normalized_email LIKE ${`%@${run}.test`}`;
   await Promise.all([client.end(), applicationClient.end()]);
@@ -240,4 +244,94 @@ test("a buyer is recognised by email", async () => {
   assert.ok(stored);
   assert.equal(stored.customerId, paying.id);
   await client`DELETE FROM purchases WHERE payment_intent_id = ${`pi_${run}_buyer`}`;
+});
+
+const clientOf = async (answerEmail: string) => {
+  const [row] = await client<
+    {
+      country: string | null;
+      customerId: string | null;
+      email: string | null;
+      fullName: string | null;
+      instagram: string | null;
+    }[]
+  >`
+    SELECT a.customer_id AS "customerId", c.normalized_email AS email,
+      c.full_name AS "fullName", c.instagram_username AS instagram, c.country
+    FROM signup_answers a LEFT JOIN customers c ON c.id = a.customer_id
+    WHERE a.normalized_email = ${answerEmail}`;
+  return row;
+};
+
+test("an accepted answer puts its author in the client base", async () => {
+  const target = await createOpenForm("new-client");
+  const value = { ...answer("newcomer"), country: "CZ" };
+
+  assert.equal((await submit(target, value)).status, "accepted");
+
+  const { customerId, ...made } = (await clientOf(value.normalizedEmail)) ?? {};
+  assert.ok(customerId);
+  assert.deepEqual(made, {
+    country: "CZ",
+    email: value.normalizedEmail,
+    fullName: value.fullName,
+    instagram: value.instagram,
+  });
+});
+
+test("an answer fills only the empty fields of a known client", async () => {
+  const target = await createOpenForm("known-client");
+  const email = `known@${run}.test`;
+  const [known] = await client<{ id: string }[]>`
+    INSERT INTO customers (email, normalized_email, full_name, instagram_username, country)
+    VALUES (${email}, ${email}, 'Old Name', '  ', 'PL') RETURNING id`;
+
+  const value = {
+    ...answer("known"),
+    country: "CZ",
+    email,
+    fullName: "New Name",
+    normalizedEmail: email,
+    telegram: "@known_tg",
+  };
+  assert.equal((await submit(target, value)).status, "accepted");
+
+  const [row] = await client<
+    { country: string; fullName: string; instagram: string; telegram: string }[]
+  >`
+    SELECT full_name AS "fullName", instagram_username AS instagram,
+      telegram_username AS telegram, country
+    FROM customers WHERE id = ${known!.id}`;
+  // Name and country were there and stay; the blank Instagram and Telegram are filled.
+  assert.deepEqual(row, {
+    country: "PL",
+    fullName: "Old Name",
+    instagram: value.instagram,
+    telegram: "@known_tg",
+  });
+  assert.equal((await clientOf(email))?.customerId, known!.id);
+});
+
+test("the same Instagram with a new email is a client of its own; a refused repeat makes none", async () => {
+  const first = await createOpenForm("same-ig-1");
+  const second = await createOpenForm("same-ig-2");
+  const original = answer("ig-original");
+  const otherEmail = {
+    ...answer("ig-other"),
+    instagram: original.instagram,
+  };
+
+  assert.equal((await submit(first, original)).status, "accepted");
+  assert.equal((await submit(second, otherEmail)).status, "accepted");
+  const one = await clientOf(original.normalizedEmail);
+  const two = await clientOf(otherEmail.normalizedEmail);
+  assert.ok(one?.customerId && two?.customerId);
+  assert.notEqual(one.customerId, two.customerId);
+
+  // The same Instagram again in the first round is a repeat: refused, and no client.
+  const repeat = { ...answer("ig-repeat"), instagram: original.instagram };
+  assert.equal((await submit(first, repeat)).status, "duplicate");
+  const [made] = await client<{ count: number }[]>`
+    SELECT count(*)::int AS count FROM customers WHERE normalized_email = ${repeat.normalizedEmail}`;
+  assert.equal(made?.count, 0);
 });

@@ -1,0 +1,270 @@
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import test, { after } from "node:test";
+
+import postgres from "postgres";
+
+import { getDatabaseClient } from "@/db/client";
+import { listClientBase } from "@/db/client-base";
+import { readPersonCard, searchPeople } from "@/db/person-data";
+import { erasePerson } from "@/db/person-erasure";
+
+import { getRequiredTestDatabaseUrl } from "../helpers/test-database";
+
+/*
+ * The client base (owner decisions 2026-12-12) against a real database: the list
+ * holds every client with what the filters need, the card is opened by the client
+ * record (an email is not required), and erasing a client takes their marks, form
+ * lines and «разные люди» pairs with them.
+ */
+
+const databaseUrl = getRequiredTestDatabaseUrl();
+process.env.DATABASE_ENV = "development";
+process.env.DATABASE_DEV_DATABASE_URL = databaseUrl;
+
+const client = postgres(databaseUrl, { max: 2, prepare: false, onnotice: () => {} });
+const applicationClient = getDatabaseClient();
+const run = randomUUID().replaceAll("-", "").slice(0, 10);
+
+after(async () => {
+  await client`DELETE FROM purchases WHERE payment_intent_id LIKE ${`pi_cb_${run}_%`}`;
+  await client`DELETE FROM signup_forms WHERE slug LIKE ${`cb${run}-%`}`;
+  await client`DELETE FROM customer_marks WHERE label LIKE ${`%${run}`}`;
+  await client`DELETE FROM customers WHERE full_name LIKE ${`%${run}`}`;
+  await Promise.all([client.end(), applicationClient.end()]);
+});
+
+const CHOREO_OFFER = "off_5DxR2mL8qJ4v";
+
+const createClient = async (
+  name: string,
+  values: { email?: string | null; telegramUserId?: string; country?: string } = {},
+) => {
+  const email = values.email === undefined ? `${name}.${run}@example.test` : values.email;
+  const [row] = await client<{ id: string }[]>`
+    INSERT INTO customers (email, normalized_email, full_name, country, telegram_user_id, telegram_username)
+    VALUES (${email}, ${email}, ${`${name} ${run}`}, ${values.country ?? null},
+      ${values.telegramUserId ?? null}, ${values.telegramUserId ? `@tg_${run}` : null})
+    RETURNING id`;
+  return row!.id;
+};
+
+test("the list holds every client with its line, filters and last action", async () => {
+  const buyer = await createClient("Buyer", { country: "PL" });
+  const former = await createClient("Former");
+  await client`
+    INSERT INTO purchases (payment_intent_id, customer_id, amount_minor, currency, stripe_status,
+      outcome, succeeded_at, first_seen_at, offer_external_id, product_external_id)
+    VALUES (${`pi_cb_${run}_1`}, ${buyer}, 12000, 'pln', 'succeeded', 'succeeded',
+      '2026-11-24T10:00:00Z', '2026-11-24T10:00:00Z', ${CHOREO_OFFER}, 'prd_2QfH8nW5cK3y')`;
+  const [form] = await client<{ id: string }[]>`
+    INSERT INTO signup_forms (slug, title_en, title_ru, description_en)
+    VALUES (${`cb${run}-impro`}, 'Impro', 'Импро', 'A form.') RETURNING id`;
+  await client`
+    INSERT INTO customer_form_traces (customer_id, form_id, form_title, round_label, submitted_at, paid)
+    VALUES (${former}, ${form!.id}, 'Импро', 'Январь', '2025-01-12T10:00:00Z', false)`;
+
+  const list = await listClientBase();
+  const buyerRow = list.clients.find((row) => row.key === `customer:${buyer}`);
+  const formerRow = list.clients.find((row) => row.key === `customer:${former}`);
+
+  assert.ok(buyerRow && formerRow);
+  assert.equal(buyerRow.buyer, true);
+  assert.equal(buyerRow.country, "PL");
+  assert.equal(buyerRow.lastActivityIso, "2026-11-24T10:00:00.000Z");
+  assert.match(buyerRow.summary, /^1 покупка, последняя 24 ноября 2026 г\./u);
+  assert.equal(formerRow.buyer, false);
+  assert.equal(formerRow.summary, "Анкета Импро, набор «Январь»");
+  assert.deepEqual(formerRow.filters, [`form:${form!.id}`]);
+  assert.ok(list.filters.some((option) => option.key === `form:${form!.id}`));
+  assert.ok(buyerRow.filters.some((key) => key.startsWith("product:")));
+});
+
+test("a client known only by Telegram is found, opened and erased by the record", async () => {
+  const telegramUserId = `77${run.replace(/\D/gu, "").slice(0, 8)}1`;
+  const person = await createClient("Telegram", { email: null, telegramUserId });
+  const other = await createClient("Other");
+  const [mark] = await client<{ id: string }[]>`
+    INSERT INTO customer_marks (label, position)
+    VALUES (${`Ждёт ${run}`}, (SELECT coalesce(max(position), -1) + 1 FROM customer_marks))
+    RETURNING id`;
+  await client`INSERT INTO customer_mark_links (customer_id, mark_id) VALUES (${person}, ${mark!.id})`;
+  const [low, high] = [person, other].sort();
+  await client`
+    INSERT INTO customer_distinct_pairs (customer_id, other_customer_id) VALUES (${low!}, ${high!})`;
+  await client`
+    INSERT INTO customer_form_traces (customer_id, form_title, round_label, submitted_at, paid)
+    VALUES (${person}, 'Импро', 'Январь', '2025-01-12T10:00:00Z', true)`;
+
+  const found = await searchPeople(`Telegram ${run}`);
+  assert.deepEqual(
+    found.map((row) => row.key),
+    [`customer:${person}`],
+  );
+
+  const card = await readPersonCard(
+    { id: person, kind: "customer" },
+    `customer:${person}`,
+  );
+  assert.ok(card?.client);
+  assert.equal(card.client.telegramOnly, true);
+  assert.deepEqual(card.emails, []);
+  assert.deepEqual(card.forms, [
+    {
+      atIso: "2025-01-12T10:00:00.000Z",
+      form: "Импро",
+      paid: true,
+      removedIso: card.forms[0]!.removedIso,
+      round: "Январь",
+    },
+  ]);
+  assert.ok(card.forms[0]!.removedIso);
+
+  assert.equal(await erasePerson({ id: person, kind: "customer" }), "erased");
+  for (const table of ["customer_mark_links", "customer_form_traces"] as const) {
+    const [left] = await client<{ total: number }[]>`
+      SELECT count(*)::int AS total FROM ${client(table)} WHERE customer_id = ${person}`;
+    assert.equal(left?.total, 0, table);
+  }
+  const [pairs] = await client<{ total: number }[]>`
+    SELECT count(*)::int AS total FROM customer_distinct_pairs
+    WHERE customer_id = ${person} OR other_customer_id = ${person}`;
+  assert.equal(pairs?.total, 0);
+  const [gone] = await client<{ total: number }[]>`
+    SELECT count(*)::int AS total FROM customers WHERE id = ${person}`;
+  assert.equal(gone?.total, 0);
+});
+
+test("the card names the differences a form brought, without changing the record", async () => {
+  const email = `diff.${run}@example.test`;
+  const person = await createClient("Diff", { country: "PL", email });
+  const [form] = await client<{ id: string }[]>`
+    INSERT INTO signup_forms (slug, title_en, description_en)
+    VALUES (${`cb${run}-diff`}, 'Offline', 'A form.') RETURNING id`;
+  const [round] = await client<{ id: string }[]>`
+    INSERT INTO signup_form_rounds (form_id, label, is_open, opened_at)
+    VALUES (${form!.id}, 'Март', true, now()) RETURNING id`;
+  await client`
+    INSERT INTO signup_answers (form_id, round_id, source, full_name, email, normalized_email,
+      country, customer_id, submitted_at)
+    VALUES (${form!.id}, ${round!.id}, 'admin', ${`Diff ${run}`}, ${email}, ${email}, 'CZ',
+      ${person}, '2027-03-12T10:00:00Z')`;
+
+  const card = await readPersonCard(
+    { id: person, kind: "customer" },
+    `customer:${person}`,
+  );
+
+  assert.deepEqual(
+    card?.client?.differences.map(({ label, value }) => ({ label, value })),
+    [{ label: "Страна", value: "CZ" }],
+  );
+  assert.match(card?.client?.differences[0]?.source ?? "", /^анкета Offline от /u);
+  assert.equal(card?.client?.lastActivity.what, "анкета Offline");
+  // Without a purchase the client is kept 24 months after their last own action.
+  assert.equal(card?.client?.keptUntilIso, "2029-03-12T10:00:00.000Z");
+  const [row] = await client<{ country: string }[]>`
+    SELECT country FROM customers WHERE id = ${person}`;
+  assert.equal(row?.country, "PL");
+});
+
+test("the backfill gives answers and Telegram-only invitations a client, and ties nothing ambiguous", async () => {
+  const { getDatabase } = await import("@/db/client");
+  const { backfillClientBaseIn } = await import("@/db/client-base-backfill");
+  const { sql } = await import("drizzle-orm");
+  const ROLLBACK = new Error("rollback_backfill_fixture");
+  const digits = run.replace(/\D/gu, "").padEnd(8, "7").slice(0, 8);
+  const lonely = `81${digits}`;
+  const known = `82${digits}`;
+
+  await assert.rejects(
+    getDatabase().transaction(async (tx) => {
+      const one = async <T>(query: ReturnType<typeof sql>) =>
+        ((await tx.execute(query)) as unknown as T[])[0]!;
+      const knownClient = await one<{ id: string }>(sql`
+        INSERT INTO customers (email, normalized_email, full_name)
+        VALUES (${`known.${run}@example.test`}, ${`known.${run}@example.test`}, ${`Known ${run}`})
+        RETURNING id`);
+      const form = await one<{ id: string }>(sql`
+        INSERT INTO signup_forms (slug, title_en, description_en)
+        VALUES (${`cb${run}-backfill`}, 'Backfill', 'A form.') RETURNING id`);
+      const round = await one<{ id: string }>(sql`
+        INSERT INTO signup_form_rounds (form_id, label, is_open, opened_at)
+        VALUES (${form.id}, 'Март', true, now()) RETURNING id`);
+      const answer = (name: string, email: string | null) => sql`
+        INSERT INTO signup_answers (form_id, round_id, source, full_name, email, normalized_email, instagram_username)
+        VALUES (${form.id}, ${round.id}, 'admin', ${`${name} ${run}`}, ${email}, ${email}, NULL)
+        RETURNING id`;
+      const newcomer = await one<{ id: string }>(
+        answer("Newcomer", `new.${run}@example.test`),
+      );
+      const returning = await one<{ id: string }>(
+        answer("Returning", `known.${run}@example.test`),
+      );
+      const bare = await one<{ id: string }>(answer("Bare", null));
+
+      const invitation = await one<{ id: string }>(sql`
+        INSERT INTO purchases (payment_intent_id, amount_minor, currency, stripe_status, outcome, source, telegram_user_id)
+        VALUES (${`pi_cb_${run}_lonely`}, 0, 'pln', 'succeeded', 'succeeded', 'admin_offer_link', ${lonely})
+        RETURNING id`);
+      await tx.execute(sql`
+        INSERT INTO access_entitlements (purchase_id, access_key, delivery_channel, access_workflow,
+          status, external_target_type, telegram_user_id)
+        VALUES (${invitation.id}, 'primary', 'telegram', 'telegram-chat', 'activated', 'telegram_chat', ${lonely})`);
+      await tx.execute(sql`
+        INSERT INTO telegram_user_bindings (purchase_id, telegram_user_id, telegram_username, chat_id, status, bound_at, last_seen_at)
+        VALUES (${invitation.id}, ${lonely}, ${`lonely_${run}`}, ${`chat_${run}`}, 'active', now(), now())`);
+      await tx.execute(sql`
+        INSERT INTO purchases (payment_intent_id, customer_id, amount_minor, currency, stripe_status, outcome, telegram_user_id)
+        VALUES (${`pi_cb_${run}_known_paid`}, ${knownClient.id}, 5000, 'pln', 'succeeded', 'succeeded', ${known})`);
+      const ambiguous = await one<{ id: string }>(sql`
+        INSERT INTO purchases (payment_intent_id, amount_minor, currency, stripe_status, outcome, source, telegram_user_id)
+        VALUES (${`pi_cb_${run}_known_gift`}, 0, 'pln', 'succeeded', 'succeeded', 'admin_offer_link', ${known})
+        RETURNING id`);
+
+      const report = await backfillClientBaseIn(tx, new Date("2026-12-13T10:00:00Z"));
+      assert.ok(report.answersWithNewClient >= 1 && report.answersLinkedToExisting >= 1);
+      assert.ok(
+        report.answersWithoutContact >= 1 && report.telegramOnExistingClient >= 1,
+      );
+
+      const clientOf = async (answerId: string) =>
+        (
+          await one<{ customer_id: string | null }>(
+            sql`SELECT customer_id FROM signup_answers WHERE id = ${answerId}`,
+          )
+        ).customer_id;
+      assert.equal(await clientOf(returning.id), knownClient.id);
+      assert.ok(await clientOf(newcomer.id));
+      assert.notEqual(await clientOf(newcomer.id), knownClient.id);
+      assert.equal(await clientOf(bare.id), null);
+
+      const made = await one<{
+        customer_id: string;
+        handle: string;
+        right_customer: string;
+      }>(sql`
+        SELECT p.customer_id, c.telegram_username AS handle,
+          (SELECT e.customer_id FROM access_entitlements e WHERE e.purchase_id = p.id) AS right_customer
+        FROM purchases p JOIN customers c ON c.id = p.customer_id
+        WHERE p.id = ${invitation.id} AND c.telegram_user_id = ${lonely} AND c.normalized_email IS NULL`);
+      assert.equal(made.handle, `@lonely_${run}`);
+      assert.equal(made.right_customer, made.customer_id);
+      // The account is also on another client's purchase: left for the owner to decide.
+      const left = await one<{ customer_id: string | null }>(
+        sql`SELECT customer_id FROM purchases WHERE id = ${ambiguous.id}`,
+      );
+      assert.equal(left.customer_id, null);
+
+      // A second run finds nothing more of these.
+      const again = await backfillClientBaseIn(tx, new Date("2026-12-13T10:00:00Z"));
+      const lonelyClients = await one<{ total: number }>(
+        sql`SELECT count(*)::int AS total FROM customers WHERE telegram_user_id = ${lonely}`,
+      );
+      assert.equal(lonelyClients.total, 1);
+      assert.equal(again.answersWithNewClient, 0);
+      throw ROLLBACK;
+    }),
+    (error) => error === ROLLBACK,
+  );
+});

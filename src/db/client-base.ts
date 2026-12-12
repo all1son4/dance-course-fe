@@ -1,0 +1,167 @@
+import { isNull, sql } from "drizzle-orm";
+
+import {
+  type ClientFacts,
+  type ClientFilterOption,
+  filterOptionsOf,
+  isBuyer,
+  lastActivityOf,
+  summaryOf,
+} from "@/lib/admin/client-base";
+import { ERASED_PERSON_NAME } from "@/lib/admin/person-key";
+import { getAdminPurchaseLine } from "@/lib/sellable-products-localization";
+
+import { getDatabase } from "./client";
+import { customers } from "./schema";
+
+/*
+ * «Клиенты»: the whole base at once — a few hundred people, filtered and sorted in
+ * the browser. A person is a customer record; purchases of older rows tied only by
+ * email count too, as on «Мой доступ».
+ */
+
+export type ClientListRow = {
+  buyer: boolean;
+  country: string | null;
+  email: string | null;
+  filters: string[];
+  instagram: string | null;
+  key: string;
+  lastActivityIso: string;
+  name: string;
+  summary: string;
+  telegram: string | null;
+};
+
+export type ClientList = { clients: ClientListRow[]; filters: ClientFilterOption[] };
+
+const handle = (value: string | null) => value?.trim().replace(/^@+/u, "") || null;
+
+export async function listClientBase(): Promise<ClientList> {
+  const db = getDatabase();
+  const people = await db
+    .select({
+      addedByHand: customers.addedByHand,
+      country: customers.country,
+      createdAt: customers.createdAt,
+      email: customers.normalizedEmail,
+      fullName: customers.fullName,
+      id: customers.id,
+      instagram: customers.instagramUsername,
+      telegram: customers.telegramUsername,
+    })
+    .from(customers)
+    .where(isNull(customers.mergedIntoId));
+
+  const purchaseRows = await db.execute<{
+    at: Date;
+    cohort_id: string | null;
+    cohort_title: string | null;
+    customer_id: string;
+    item: string | null;
+    name: string | null;
+    offer_id: string | null;
+    product_title: string | null;
+    source: string;
+    succeeded: boolean;
+  }>(sql`
+    SELECT c.id AS customer_id, p.source, p.outcome = 'succeeded' AS succeeded,
+      coalesce(p.succeeded_at, p.first_seen_at) AS at,
+      p.offer_external_id AS offer_id, p.purchase_item_snapshot AS item,
+      p.product_title_snapshot AS product_title, p.online_group_cohort_id AS cohort_id,
+      g.title AS cohort_title, nullif(btrim(p.customer_full_name_snapshot), '') AS name
+    FROM purchases p
+    JOIN customers c ON c.id = p.customer_id
+      OR (p.customer_id IS NULL AND lower(btrim(p.customer_email_snapshot)) = c.normalized_email)
+    LEFT JOIN online_group_cohorts g ON g.id = p.online_group_cohort_id
+  `);
+
+  const formRows = await db.execute<{
+    at: Date;
+    customer_id: string;
+    form_id: string | null;
+    form_title: string;
+    name: string | null;
+    round: string;
+  }>(sql`
+    SELECT a.customer_id, a.submitted_at AS at, f.id AS form_id,
+      coalesce(f.title_ru, f.title_en) AS form_title, r.label AS round,
+      nullif(btrim(a.full_name), '') AS name
+    FROM signup_answers a
+    JOIN signup_forms f ON f.id = a.form_id
+    JOIN signup_form_rounds r ON r.id = a.round_id
+    WHERE a.customer_id IS NOT NULL
+    UNION ALL
+    SELECT t.customer_id, t.submitted_at, t.form_id, t.form_title, t.round_label, NULL
+    FROM customer_form_traces t
+  `);
+
+  const byCustomer = <T extends { customer_id: string }>(rows: T[]) => {
+    const map = new Map<string, T[]>();
+    for (const row of rows)
+      map.set(row.customer_id, [...(map.get(row.customer_id) ?? []), row]);
+    return map;
+  };
+  const purchasesOf = byCustomer([...purchaseRows]);
+  const formsOf = byCustomer([...formRows]);
+  const filters = new Map<string, string>();
+
+  const clients = people.map((person): ClientListRow => {
+    const bought = purchasesOf.get(person.id) ?? [];
+    const answered = formsOf.get(person.id) ?? [];
+    const facts: ClientFacts = {
+      addedByHand: person.addedByHand,
+      createdAt: person.createdAt,
+      forms: answered.map((row) => ({
+        at: new Date(row.at),
+        formId: row.form_id,
+        formTitle: row.form_title,
+        round: row.round,
+      })),
+      purchases: bought.map((row) => ({
+        at: new Date(row.at),
+        cohortId: row.cohort_id,
+        cohortTitle: row.cohort_title,
+        invitation: row.source === "admin_offer_link",
+        offerExternalId: row.offer_id,
+        succeeded: row.succeeded,
+        title:
+          (row.offer_id ? getAdminPurchaseLine(row.offer_id) : null) ??
+          row.item ??
+          row.product_title ??
+          "Без названия",
+      })),
+    };
+    const options = filterOptionsOf(facts);
+    for (const option of options) filters.set(option.key, option.label);
+    const newestName = [...bought, ...answered]
+      .filter((row) => row.name && row.name !== ERASED_PERSON_NAME)
+      .sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime())[0]?.name;
+    const telegram = handle(person.telegram);
+
+    return {
+      buyer: isBuyer(facts),
+      country: person.country?.trim() || null,
+      email: person.email,
+      filters: options.map((option) => option.key),
+      instagram: handle(person.instagram),
+      key: `customer:${person.id}`,
+      lastActivityIso: lastActivityOf(facts).at.toISOString(),
+      name:
+        person.fullName?.trim() ||
+        newestName ||
+        (telegram ? `@${telegram}` : null) ||
+        person.email ||
+        "Без имени",
+      summary: summaryOf(facts),
+      telegram,
+    };
+  });
+
+  return {
+    clients: clients.sort((a, b) => b.lastActivityIso.localeCompare(a.lastActivityIso)),
+    filters: [...filters]
+      .map(([key, label]) => ({ key, label }))
+      .sort((a, b) => a.label.localeCompare(b.label, "ru")),
+  };
+}

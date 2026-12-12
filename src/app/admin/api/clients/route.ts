@@ -1,5 +1,6 @@
 import { revalidateTag } from "next/cache";
 
+import { listClientBase } from "@/db/client-base";
 import { readPersonCard, searchPeople } from "@/db/person-data";
 import { erasePerson } from "@/db/person-erasure";
 import { parsePersonKey } from "@/lib/admin/person-key";
@@ -26,6 +27,10 @@ export async function POST(request: Request) {
   const { body } = write;
 
   try {
+    if (body.action === "list") {
+      return jsonNoStore(await listClientBase());
+    }
+
     if (body.action === "search") {
       const query = typeof body.query === "string" ? body.query : "";
       return jsonNoStore({
