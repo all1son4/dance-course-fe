@@ -33,6 +33,7 @@ import {
   EmptyState,
   HandleLink,
   Muted,
+  NetworkIcon,
   PageHeader,
   Panel,
   Row,
@@ -157,21 +158,33 @@ const formatDate = (iso: string | null) =>
 
 const toDateInput = (iso: string) => iso.slice(0, 10);
 
-/** «Имя Фамилия (Instagram @insta, Telegram @tg)», each handle when it is known. */
-const formatRemovalPerson = ({
+/** The name and each known handle, a handle led by its network's mark. */
+const RemovalPerson = ({
   fullName,
   instagram,
   telegramUsername,
 }: HubAdminOverview["preview"]["removals"][number]) => {
-  const handle = [
-    instagram && `Instagram @${instagram}`,
-    telegramUsername && `Telegram @${telegramUsername}`,
-  ]
-    .filter(Boolean)
-    .join(", ");
+  const handles = [
+    instagram && <HandleLink key="i" handle={instagram} network="instagram" />,
+    telegramUsername && (
+      <HandleLink key="t" handle={telegramUsername} network="telegram" />
+    ),
+  ].filter(Boolean);
+  if (!fullName && handles.length === 0) return <>Без имени и @username</>;
 
-  if (fullName) return handle ? `${fullName} (${handle})` : fullName;
-  return handle || "Без имени и @username";
+  return (
+    <>
+      {fullName}
+      {fullName && handles.length > 0 && " ("}
+      {handles.map((handle, index) => (
+        <Fragment key={index}>
+          {index > 0 && ", "}
+          {handle}
+        </Fragment>
+      ))}
+      {fullName && handles.length > 0 && ")"}
+    </>
+  );
 };
 
 const Nowrap = styled.span`
@@ -480,7 +493,7 @@ export const HubWorkspace = ({
                 <li key={`${removal.chatId}:${removal.telegramUserId}`}>
                   <UserMinus aria-hidden />
                   <span>
-                    {formatRemovalPerson(removal)}{" "}
+                    <RemovalPerson {...removal} />{" "}
                     <Muted>(ID {removal.telegramUserId})</Muted>
                   </span>
                 </li>
@@ -537,7 +550,9 @@ export const HubWorkspace = ({
                     <th>Имя</th>
                     <th>Тариф</th>
                     <th>Период</th>
-                    <th>Telegram</th>
+                    <th>
+                      <NetworkIcon network="telegram" />
+                    </th>
                     <th>Состояние</th>
                     <th aria-label="Действия" />
                   </tr>
@@ -579,7 +594,7 @@ export const HubWorkspace = ({
                             <Muted>После окончания потока</Muted>
                           )}
                         </td>
-                        <td data-label="Telegram" data-nowrap>
+                        <td data-label="Аккаунт" data-nowrap>
                           {period.telegramUsername ? (
                             <HandleLink
                               handle={period.telegramUsername}

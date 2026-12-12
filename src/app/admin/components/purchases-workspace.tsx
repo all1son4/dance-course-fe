@@ -576,7 +576,6 @@ export const PurchasesWorkspace = ({
                           )}
                           {purchase.customerInstagram && (
                             <CellSecondary>
-                              Instagram{" "}
                               <HandleLink
                                 handle={purchase.customerInstagram}
                                 network="instagram"
@@ -585,7 +584,6 @@ export const PurchasesWorkspace = ({
                           )}
                           {purchase.customerTelegram && (
                             <CellSecondary>
-                              Telegram{" "}
                               <HandleLink
                                 handle={purchase.customerTelegram}
                                 network="telegram"
