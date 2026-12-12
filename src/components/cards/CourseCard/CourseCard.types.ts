@@ -16,7 +16,7 @@ export type CourseCardProps = {
   buttonTarget?: string;
   /** Marks the button as an anchor the page's sticky CTA mirrors. */
   buttonIsStickyAnchor?: boolean;
-  /** On sale now: wears the holiday ribbon while the holiday look is on. */
+  /** On sale now: while the holiday look is on, a satin ribbon sits above the button. */
   gift?: boolean;
   bgColor?: string;
   /** "raised" for cards resting on the white slab, where plain glass loses its edge. */

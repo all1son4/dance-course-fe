@@ -87,6 +87,69 @@ export const festiveBreathe = (milliseconds: number) => css`
   animation: ${breathe} ${milliseconds}ms ease-in-out infinite alternate;
 `;
 
+const RIBBON_ENDS =
+  "linear-gradient(90deg, transparent, #000 32px, #000 calc(100% - 32px), transparent)";
+
+/**
+ * The mark on what can be bought right now: a narrow satin ribbon in the card's glass,
+ * knotted near its right end, where the card has a hairline divider (or a gap). Drawn
+ * by the host's own pseudo-elements along a line `--ribbon-top` below its top edge;
+ * the host keeps its size, so nothing moves. Never on a photo: a dark band across a
+ * portrait reads as a mourning ribbon.
+ */
+export const festiveRibbon = css`
+  :root[data-festive] & {
+    position: relative;
+  }
+
+  :root[data-festive] &::before,
+  :root[data-festive] &::after {
+    content: "";
+    position: absolute;
+    pointer-events: none;
+  }
+
+  /* Flat satin: woven edges, and the light catching it unevenly along the length. */
+  :root[data-festive] &::before {
+    top: calc(var(--ribbon-top, 0px) - 2.5px);
+    left: 0;
+    right: 0;
+    height: 5px;
+    background:
+      linear-gradient(
+        90deg,
+        rgba(255, 214, 210, 0) 0,
+        rgba(255, 214, 210, 0.18) 22%,
+        rgba(255, 214, 210, 0) 31%,
+        rgba(255, 214, 210, 0.1) 58%,
+        rgba(255, 214, 210, 0.3) 63%,
+        rgba(255, 214, 210, 0) 70%
+      ),
+      linear-gradient(
+        180deg,
+        #4e070b 0,
+        #a8444a 14%,
+        #8f1c22 26%,
+        #7d1218 62%,
+        #7d1218 86%,
+        #4e070b 100%
+      );
+    box-shadow: 0 1px 2px rgba(40, 6, 8, 0.24);
+    /* No cut ends: the ribbon fades into the glass at both sides. */
+    -webkit-mask-image: ${RIBBON_ENDS};
+    mask-image: ${RIBBON_ENDS};
+  }
+
+  /* The knot and its two uneven tails. */
+  :root[data-festive] &::after {
+    top: calc(var(--ribbon-top, 0px) - 7px);
+    right: 38px;
+    width: 34px;
+    height: 32px;
+    background: url("/images/festive/ribbon-knot.svg") no-repeat;
+  }
+`;
+
 /* Fine white grain, as breath on a cold window. */
 const GRAIN = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' seed='7' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 1.6 -.55'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23g)'/%3E%3C/svg%3E")`;
 
