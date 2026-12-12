@@ -9,6 +9,7 @@ import {
   blackFridayPill,
   blackFridayStampIn,
 } from "@/styles/mixins/blackFriday";
+import { festiveRibbon } from "@/styles/mixins/festive";
 import { glass, raisedGlassEdge } from "@/styles/mixins/glass";
 
 type CardSurfaceProps = {
@@ -240,12 +241,24 @@ export const CardPriceLine = styled.div`
 
 /* Mirrors the tariff cards on /online/group: a labelled price ("Price" /
    "65 PLN / 15 €") with the purchase button under it. */
-export const CardFooter = styled.div`
+export const CardFooter = styled.div<{ $gift?: boolean }>`
   display: flex;
   flex-direction: column;
   gap: 20px;
   padding: 18px 0 0;
   border-top: 1px solid rgba(0, 0, 0, 0.08);
+
+  /* On sale: the hairline becomes the holiday ribbon. */
+  ${({ $gift }) =>
+    $gift &&
+    css`
+      --ribbon-top: -0.5px;
+      ${festiveRibbon}
+
+      :root[data-festive] & {
+        border-top-color: transparent;
+      }
+    `}
 `;
 
 export const CardPriceLabel = styled.p`

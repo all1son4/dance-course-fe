@@ -1,6 +1,6 @@
 import styled, { css } from "styled-components";
 
-import { festiveFrost, festivePanel } from "@/styles/mixins/festive";
+import { festiveFrost, festivePanel, festiveRibbon } from "@/styles/mixins/festive";
 import { glass, raisedGlassEdge } from "@/styles/mixins/glass";
 
 export const CardContainer = styled.div<{
@@ -84,8 +84,11 @@ export const ContentBox = styled.div`
   }
 `;
 
-export const Content = styled.div`
+export const Content = styled.div<{ $gift?: boolean }>`
   display: flex;
+  /* The holiday ribbon runs through the gap above the button (ContentBox's 36px). */
+  --ribbon-top: calc(100% + 12px);
+  ${({ $gift }) => $gift && festiveRibbon}
 `;
 
 export const IconBox = styled.div`
