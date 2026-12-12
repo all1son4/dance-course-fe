@@ -60,7 +60,6 @@ export default async function Online() {
     choreoSaleState,
     hubSaleState,
     groupSaleState,
-    firstTouchSaleState,
   ] = await Promise.all([
     getTranslations("OnlinePage"),
     getTranslations("Metadata"),
@@ -72,7 +71,6 @@ export default async function Online() {
     ),
     getProductsSaleState([SELLABLE_PRODUCTS["inspiration-hub"].id]),
     getProductSaleState(SELLABLE_PRODUCTS["online-group-anna-strok"].id),
-    getProductSaleState(SELLABLE_PRODUCTS["first-touch"].id),
   ]);
   const catalogOffers = catalogProducts.flatMap((product) => product.offers);
   // The tutorials on sale share one campaign price; any of them names it.
@@ -102,12 +100,12 @@ export default async function Online() {
         }
       : null,
   );
-  // The holiday ribbon goes on what can be bought right now.
-  const saleStates: Record<string, ProductSaleState> = {
+  // The holiday ribbon goes on what can be bought right now. First Touch is not here:
+  // its page only takes sign-ups, whatever its sales switch says.
+  const saleStates: Partial<Record<string, ProductSaleState>> = {
     "online-group": groupSaleState,
     "inspiration-hub": hubSaleState,
     choreo: choreoSaleState,
-    "first-touch": firstTouchSaleState,
   };
   const onlineCoursesStructuredData = {
     "@context": "https://schema.org",

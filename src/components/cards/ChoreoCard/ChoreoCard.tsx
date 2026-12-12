@@ -1,7 +1,6 @@
 import Button from "@/components/common/Button";
 import SvgAsset from "@/components/common/SvgAsset";
 import { PriceDrop, StrikeDraw } from "@/components/other/BlackFriday";
-import GiftRibbon from "@/components/other/GiftRibbon";
 import PreviewClip from "@/components/other/PreviewClip";
 import VideoPlayer from "@/components/other/VideoPlayer/VideoPlayer";
 import { previewClipRootProps } from "@/lib/preview-clip";
@@ -75,7 +74,6 @@ export default function ChoreoCard({
         $isCampaign={Boolean(campaignBadge)}
         $isSpecialOffer={specialOffer}
       >
-        {hasFirstButton || hasSecondButton ? <GiftRibbon /> : null}
         {campaignBadge && <CampaignBackdrop aria-hidden="true" />}
         {campaignBadge && (
           <ChoreoCampaignBadge>
@@ -129,7 +127,7 @@ export default function ChoreoCard({
             </CardText>
           )}
           {(price || hasFirstButton || hasSecondButton) && (
-            <CardFooter>
+            <CardFooter $gift={hasFirstButton || hasSecondButton}>
               {price && (
                 <CardPriceFact $isCampaign={Boolean(campaignBadge)}>
                   {priceLabel && <CardPriceLabel>{priceLabel}</CardPriceLabel>}
