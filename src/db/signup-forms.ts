@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, isNotNull, isNull, or, sql } from "drizzle-orm";
+import { and, asc, count, eq, isNotNull, isNull, or, sql } from "drizzle-orm";
 
 import {
   getSignupRoundState,
@@ -7,8 +7,8 @@ import {
 import type { NormalizedSignupAnswer } from "@/lib/signup-forms/submission";
 
 import { getDatabase } from "./client";
+import { ensureClientForAnswer } from "./client-from-answer";
 import {
-  customers,
   productOffers,
   products,
   purchases,
@@ -19,7 +19,6 @@ import {
   signupFormRounds,
   signupForms,
 } from "./schema";
-import type { DatabaseTransaction } from "./transaction";
 
 /*
  * The sign-up forms on the public side: one read for the page and one write for
@@ -342,40 +341,6 @@ export async function readPublishedSignupForms(
   return withSignupStates(await readPublishedSignupFormRounds(), now);
 }
 
-/**
- * The buyer this person already is, if any. Two customers can share an email, so
- * the one with the latest successful purchase wins; Instagram is the fallback.
- * A row Anna adds by hand may have neither.
- */
-export const findKnownCustomer = async (
-  tx: DatabaseTransaction,
-  {
-    instagram,
-    normalizedEmail,
-  }: { instagram: string | null; normalizedEmail: string | null },
-) => {
-  const lastSuccessfulPurchase = sql`(
-    SELECT max(coalesce(${purchases.succeededAt}, ${purchases.firstSeenAt}))
-    FROM ${purchases}
-    WHERE ${purchases.customerId} = ${customers.id} AND ${purchases.outcome} = 'succeeded'
-  )`;
-  const pick = (match: ReturnType<typeof eq>) =>
-    tx
-      .select({ id: customers.id })
-      .from(customers)
-      .where(match)
-      .orderBy(sql`${lastSuccessfulPurchase} DESC NULLS LAST`, desc(customers.updatedAt))
-      .limit(1);
-
-  if (normalizedEmail) {
-    const [byEmail] = await pick(eq(customers.normalizedEmail, normalizedEmail));
-    if (byEmail) return byEmail.id;
-  }
-  if (!instagram) return null;
-  const [byInstagram] = await pick(eq(customers.instagramUsername, instagram));
-  return byInstagram?.id ?? null;
-};
-
 export type SignupSubmitResult =
   | { status: "accepted"; answerId: string }
   | { status: "closed" | "duplicate" | "full" | "not_found" };
@@ -439,12 +404,10 @@ export async function submitSignupAnswer({
     if (state === "full") return { status: "full" };
     if (state !== "open") return { status: "closed" };
 
-    const customerId = await findKnownCustomer(tx, answer);
     const [inserted] = await tx
       .insert(signupAnswers)
       .values({
         country: answer.country,
-        customerId,
         email: answer.email,
         formId,
         fullName: answer.fullName,
@@ -467,6 +430,15 @@ export async function submitSignupAnswer({
       return sameSubmission
         ? { status: "accepted", answerId: sameSubmission }
         : { status: "duplicate" };
+    }
+
+    // Only an accepted answer puts its author in the client base.
+    const customerId = await ensureClientForAnswer(tx, answer, now);
+    if (customerId) {
+      await tx
+        .update(signupAnswers)
+        .set({ customerId })
+        .where(eq(signupAnswers.id, inserted.id));
     }
 
     if (answer.values.length > 0) {
