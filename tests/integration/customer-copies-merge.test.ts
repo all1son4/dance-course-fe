@@ -13,8 +13,13 @@ import { getRequiredTestDatabaseUrl } from "../helpers/test-database";
  * that keeps the purchases, and leaves alone two people who share an inbox. The
  * migration already ran on this database (nothing to merge then); its statements are
  * run again here on rows made for the purpose, inside a transaction that is rolled
- * back.
+ * back. Since migration 0040 the email index is unique, so the replay runs on
+ * temporary copies of the four tables it touches, without their indexes and keys:
+ * the rows of 2026-12-09, two per address, can only exist there.
  */
+
+/** The tables 0038 reads and writes; a temporary table of the same name hides the real one. */
+const REPLAY_TABLES = ["customers", "purchases", "access_entitlements", "signup_answers"];
 
 const client = postgres(getRequiredTestDatabaseUrl(), { max: 2, prepare: false });
 const ROLLBACK = new Error("rollback_customer_copies_fixture");
@@ -38,6 +43,9 @@ test("a racing copy is merged into the row with the purchase; a shared inbox sta
 
   await assert.rejects(
     client.begin(async (sql) => {
+      for (const table of REPLAY_TABLES) {
+        await sql`CREATE TEMP TABLE ${sql(table)} (LIKE ${sql(`public.${table}`)} INCLUDING DEFAULTS) ON COMMIT DROP`;
+      }
       const [kept] = await sql<{ id: string }[]>`
         INSERT INTO customers (email, normalized_email, full_name, created_at)
         VALUES (${racingEmail}, ${racingEmail}, 'Race Buyer', '2026-12-09T10:00:00Z')
