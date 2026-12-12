@@ -9,6 +9,7 @@ import {
 } from "react";
 import styled, { css, keyframes } from "styled-components";
 
+import { visuallyHidden } from "@/styles/mixins/a11y";
 import { hitArea } from "@/styles/mixins/hitArea";
 import { gridRowReveal } from "@/styles/mixins/motion";
 
@@ -1024,6 +1025,76 @@ export const Mono = styled.span`
   overflow-wrap: anywhere;
 `;
 
+/* The site's own Instagram and Telegram marks (src/svg/Insta, Telegram) without
+   their wine circle: a thin outline as tall as a capital, in each network's own
+   colours (owner, 2026-12-12): Instagram's gradient, Telegram's blue. */
+const NetworkSvg = styled.svg`
+  display: inline-block;
+  flex-shrink: 0;
+  width: 1.05em;
+  height: 1.05em;
+  margin-right: 0.28em;
+  vertical-align: -0.17em;
+`;
+
+const VisuallyHidden = styled.span`
+  ${visuallyHidden}
+`;
+
+const NETWORK_NAMES = { instagram: "Instagram", telegram: "Telegram" } as const;
+const TELEGRAM_BLUE = "#229ed9";
+const INSTAGRAM_STOPS = ["#feda75", "#fa7e1e", "#d62976", "#962fbf", "#4f5bd5"];
+
+/** A person's network, drawn instead of its name; the name stays for screen readers. */
+export const NetworkIcon = ({ network }: { network: "instagram" | "telegram" }) => {
+  const gradientId = useId();
+  const stroke = network === "instagram" ? `url(#${gradientId})` : TELEGRAM_BLUE;
+
+  return (
+    <>
+      <NetworkSvg
+        viewBox="13.1 13.1 17.8 17.8"
+        fill="none"
+        stroke={stroke}
+        strokeWidth={1.5}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden
+        focusable="false"
+      >
+        {network === "instagram" ? (
+          <>
+            <defs>
+              <linearGradient
+                id={gradientId}
+                x1="14"
+                y1="30"
+                x2="30"
+                y2="14"
+                gradientUnits="userSpaceOnUse"
+              >
+                {INSTAGRAM_STOPS.map((color, index) => (
+                  <stop
+                    key={color}
+                    offset={index / (INSTAGRAM_STOPS.length - 1)}
+                    stopColor={color}
+                  />
+                ))}
+              </linearGradient>
+            </defs>
+            <path d="M14.0834 21.9999C14.0834 18.268 14.0834 16.402 15.2427 15.2426C16.4021 14.0833 18.2681 14.0833 22 14.0833C25.732 14.0833 27.598 14.0833 28.7574 15.2426C29.9167 16.402 29.9167 18.268 29.9167 21.9999C29.9167 25.7318 29.9167 27.5978 28.7574 28.7573C27.598 29.9166 25.732 29.9166 22 29.9166C18.2681 29.9166 16.4021 29.9166 15.2427 28.7573C14.0834 27.5978 14.0834 25.7318 14.0834 21.9999Z" />
+            <path d="M25.75 22C25.75 24.0711 24.0711 25.75 22 25.75C19.9289 25.75 18.25 24.0711 18.25 22C18.25 19.9289 19.9289 18.25 22 18.25C24.0711 18.25 25.75 19.9289 25.75 22Z" />
+            <path d="M26.5907 17.4167H26.5823" strokeWidth={2.2} />
+          </>
+        ) : (
+          <path d="M21.9877 24.8402L24.6888 27.9113C25.6896 29.0491 26.19 29.618 26.7138 29.4795C27.2375 29.341 27.4172 28.5923 27.7763 27.0948L29.7689 18.7882C30.3222 16.4819 30.5988 15.3288 29.9838 14.76C29.369 14.1912 28.3032 14.6144 26.1716 15.4607L16.2821 19.3871C14.5773 20.0639 13.7248 20.4024 13.6707 20.984C13.6652 21.0435 13.6651 21.1034 13.6705 21.1629C13.7228 21.7447 14.5742 22.0861 16.277 22.7686C17.0485 23.0778 17.4343 23.2325 17.7108 23.5287C17.7419 23.5619 17.7718 23.5964 17.8005 23.632C18.0553 23.9487 18.1641 24.3642 18.3816 25.1953L18.7886 26.7508C19.0003 27.5596 19.1061 27.964 19.3832 28.0192C19.6604 28.0742 19.9017 27.7389 20.3843 27.0682L21.9877 24.8402ZM21.9877 24.8402L21.7228 24.5642C21.4214 24.2501 21.2708 24.0931 21.2708 23.8979C21.2708 23.7027 21.4214 23.5457 21.7228 23.2315L24.7003 20.1284" />
+        )}
+      </NetworkSvg>
+      <VisuallyHidden>{NETWORK_NAMES[network]} </VisuallyHidden>
+    </>
+  );
+};
+
 const HandleAnchor = styled.a`
   color: inherit;
   text-decoration: underline;
@@ -1037,7 +1108,10 @@ const HandleAnchor = styled.a`
   }
 `;
 
-/** A buyer's social handle as a link to the profile: Instagram, or Telegram where that is all we have. */
+/**
+ * A person's handle as a link to the profile, led by the network's mark instead of
+ * its name (owner, 2026-12-12): no «Instagram»/«Telegram» words next to a handle.
+ */
 export const HandleLink = ({
   handle,
   network,
@@ -1058,7 +1132,7 @@ export const HandleLink = ({
       rel="noreferrer"
       title={network === "instagram" ? "Профиль в Instagram" : "Профиль в Telegram"}
     >
-      @{name}
+      <NetworkIcon network={network} />@{name}
     </HandleAnchor>
   );
 };
