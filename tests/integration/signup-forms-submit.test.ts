@@ -216,16 +216,14 @@ test("a site purchase of the bound product after the round opened takes a seat",
   await client`DELETE FROM products WHERE id = ${product.id}`;
 });
 
-test("a buyer is recognised by email, the one with the latest purchase when two share it", async () => {
+// One customer per address since migration 0040 (the email index is unique).
+test("a buyer is recognised by email", async () => {
   const target = await createOpenForm("buyer");
   const email = `buyer@${run}.test`;
   const [paying] = await client<{ id: string }[]>`
     INSERT INTO customers (email, normalized_email, updated_at)
     VALUES (${email}, ${email}, '2026-01-01T00:00:00Z') RETURNING id`;
   assert.ok(paying);
-  await client`
-    INSERT INTO customers (email, normalized_email, updated_at)
-    VALUES (${email}, ${email}, '2026-06-01T00:00:00Z')`;
   await client`
     INSERT INTO purchases (payment_intent_id, customer_id, amount_minor, currency, stripe_status, outcome, succeeded_at)
     VALUES (${`pi_${run}_buyer`}, ${paying.id}, 5000, 'pln', 'succeeded', 'succeeded', '2026-03-01T00:00:00Z')`;
