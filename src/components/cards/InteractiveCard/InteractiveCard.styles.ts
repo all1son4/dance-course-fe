@@ -1,6 +1,6 @@
 import { css, styled } from "styled-components";
 
-import { festiveFrost } from "@/styles/mixins/festive";
+import { festiveFrost, festiveRibbon } from "@/styles/mixins/festive";
 import { glass } from "@/styles/mixins/glass";
 import { chevronHint, gridRowReveal } from "@/styles/mixins/motion";
 
@@ -211,11 +211,13 @@ export const DividerReveal = styled.div<{ $isCollapsed?: boolean }>`
   ${({ $isCollapsed }) => gridRowReveal(!$isCollapsed, "var(--motion-slow, 320ms)")}
 `;
 
-export const Divider = styled.div<{ $isCollapsed?: boolean }>`
+export const Divider = styled.div<{ $gift?: boolean; $isCollapsed?: boolean }>`
   width: 100%;
   height: 1px;
   background: var(--card-divider-background, rgba(209, 211, 218, 1));
   margin: 26px 0;
+  --ribbon-top: 0.5px;
+  ${({ $gift }) => $gift && festiveRibbon}
   opacity: ${({ $isCollapsed }) => ($isCollapsed ? 0 : 1)};
   transition: opacity var(--motion-base, 220ms) var(--ease-standard, ease);
   transition-delay: ${({ $isCollapsed }) => ($isCollapsed ? "0ms" : "var(--motion-settle, 40ms)")};
