@@ -30,6 +30,7 @@ import {
   AdminButton,
   Badge,
   Callout,
+  EmailText,
   EmptyState,
   HandleLink,
   Muted,
@@ -566,7 +567,11 @@ export const HubWorkspace = ({
                       <tr key={period.paymentIntentId}>
                         <td data-label="Имя">
                           <CellPrimary>{period.customerName || "Без имени"}</CellPrimary>
-                          <CellSecondary>{period.customerEmail}</CellSecondary>
+                          {period.customerEmail && (
+                            <CellSecondary>
+                              <EmailText email={period.customerEmail} />
+                            </CellSecondary>
+                          )}
                           {period.instagram && (
                             <CellSecondary>
                               <HandleLink handle={period.instagram} network="instagram" />

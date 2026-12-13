@@ -1,11 +1,13 @@
 import { isUuid } from "@/lib/uuid";
 
 /*
- * How «Клиенты» names one person: by email, or, where a record has none (an access
+ * How «Клиенты» names one person: by their client record, by an email nobody's
+ * record holds (a waitlist address), or, where a record has neither (an access
  * given by hand, an answer typed in by hand), by that one record.
  */
 
 export type PersonKey =
+  | { kind: "customer"; id: string }
   | { kind: "email"; email: string }
   | { kind: "purchase"; id: string }
   | { kind: "answer"; id: string };
@@ -19,7 +21,7 @@ export const parsePersonKey = (value: unknown): PersonKey | null => {
   if (kind === "email") {
     return rest.includes("@") ? { kind, email: rest.toLowerCase() } : null;
   }
-  if (kind === "purchase" || kind === "answer") {
+  if (kind === "customer" || kind === "purchase" || kind === "answer") {
     return isUuid(rest) ? { kind, id: rest } : null;
   }
   return null;

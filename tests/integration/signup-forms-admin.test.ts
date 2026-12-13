@@ -31,6 +31,13 @@ const admin = () => import("@/db/signup-forms-admin");
 
 after(async () => {
   await client`DELETE FROM purchases WHERE payment_intent_id LIKE ${`pi_${run}_%`}`;
+  // The clients the answers of this run made (an answer puts its author in the base).
+  await client`
+    DELETE FROM customers WHERE id IN (
+      SELECT a.customer_id FROM signup_answers a JOIN signup_forms f ON f.id = a.form_id
+      WHERE f.slug LIKE ${`t${run}-%`}
+      UNION SELECT t.customer_id FROM customer_form_traces t JOIN signup_forms f ON f.id = t.form_id
+      WHERE f.slug LIKE ${`t${run}-%`})`;
   await client`DELETE FROM signup_forms WHERE slug LIKE ${`t${run}-%`}`;
   await client`DELETE FROM products WHERE code LIKE ${`t${run}-%`}`;
   await Promise.all([client.end(), applicationClient.end()]);
@@ -1014,4 +1021,108 @@ test("one purchase pays one seat: the buyer's email wins over a friend's handle"
 
   await client`DELETE FROM purchases WHERE payment_intent_id IN (${`pi_${run}_gift`}, ${`pi_${run}_present`})`;
   await client`DELETE FROM signup_forms WHERE id = ${formId}`;
+});
+
+test("a row added by hand makes a client when it names a contact, a bare name does not", async () => {
+  const { addSignupAnswerByHand } = await admin();
+  const formId = await createDraft("hand-clients");
+  const roundId = await currentRoundId(formId);
+  const row = (fields: Partial<Parameters<typeof addSignupAnswerByHand>[2]>) =>
+    addSignupAnswerByHand(formId, roundId, {
+      country: null,
+      email: null,
+      fullName: "Someone",
+      instagram: null,
+      note: "",
+      offerId: null,
+      paid: false,
+      telegram: null,
+      ...fields,
+    });
+  const clientOfAnswer = async (answerId: string) => {
+    const [found] = await client<
+      { email: string | null; id: string | null; telegram: string | null }[]
+    >`
+      SELECT c.id, c.normalized_email AS email, c.telegram_username AS telegram
+      FROM signup_answers a LEFT JOIN customers c ON c.id = a.customer_id
+      WHERE a.id = ${answerId}`;
+    return found;
+  };
+
+  const byEmail = await row({ email: `Hand.Email@${run}.test`, fullName: "By Email" });
+  const byTelegram = await row({ fullName: "By Telegram", telegram: `@hand_${run}` });
+  const bare = await row({ fullName: "Just a name" });
+  assert.ok(byEmail.ok && byTelegram.ok && bare.ok);
+
+  assert.equal((await clientOfAnswer(byEmail.answerId))?.email, `hand.email@${run}.test`);
+  const telegramClient = await clientOfAnswer(byTelegram.answerId);
+  assert.ok(telegramClient?.id);
+  assert.equal(telegramClient.email, null);
+  assert.equal(telegramClient.telegram, `@hand_${run}`);
+  assert.equal((await clientOfAnswer(bare.answerId))?.id, null);
+});
+
+test("an answer gone by its date leaves its client the form, the round, the day and «оплачено»", async () => {
+  const { deleteExpiredSignupAnswers } = await admin();
+  const formId = await createDraft("trace");
+  await client`UPDATE signup_forms SET published_at = '2026-01-01T00:00:00Z', title_ru = 'Импро' WHERE id = ${formId}`;
+  await client`DELETE FROM signup_form_rounds WHERE form_id = ${formId}`;
+  const [round] = await client<{ id: string }[]>`
+    INSERT INTO signup_form_rounds (form_id, label, is_open, opened_at, closed_at)
+    VALUES (${formId}, 'Январь', false, '2026-01-01T00:00:00Z', '2026-01-31T00:00:00Z')
+    RETURNING id`;
+  const [paidClient, unpaidClient] = await client<{ id: string }[]>`
+    INSERT INTO customers (email, normalized_email)
+    VALUES (${`trace-paid@${run}.test`}, ${`trace-paid@${run}.test`}),
+           (${`trace-unpaid@${run}.test`}, ${`trace-unpaid@${run}.test`})
+    RETURNING id`;
+  await client`
+    INSERT INTO signup_answers (form_id, round_id, source, full_name, customer_id, submitted_at, paid_marked_at)
+    VALUES (${formId}, ${round!.id}, 'admin', 'Paid', ${paidClient!.id}, '2026-01-10T10:00:00Z', '2026-01-11T10:00:00Z'),
+           (${formId}, ${round!.id}, 'admin', 'Unpaid', ${unpaidClient!.id}, '2026-01-12T10:00:00Z', NULL),
+           (${formId}, ${round!.id}, 'admin', 'Nobody', NULL, '2026-01-13T10:00:00Z', NULL)`;
+
+  const now = new Date("2027-02-01T03:00:00Z");
+  // The night also reaches other files' rounds: only this form's rows are checked.
+  await deleteExpiredSignupAnswers(now);
+  const [left] = await client<{ total: number }[]>`
+    SELECT count(*)::int AS total FROM signup_answers WHERE form_id = ${formId}`;
+  assert.equal(left?.total, 0);
+
+  const traces = await client<
+    {
+      customerId: string;
+      formTitle: string;
+      paid: boolean;
+      round: string;
+      submittedAt: Date;
+    }[]
+  >`
+    SELECT customer_id AS "customerId", form_title AS "formTitle", round_label AS round,
+      submitted_at AS "submittedAt", paid
+    FROM customer_form_traces WHERE form_id = ${formId} ORDER BY submitted_at`;
+  assert.deepEqual(
+    traces.map((trace) => ({ ...trace, submittedAt: trace.submittedAt.toISOString() })),
+    [
+      {
+        customerId: paidClient!.id,
+        formTitle: "Импро",
+        paid: true,
+        round: "Январь",
+        submittedAt: "2026-01-10T10:00:00.000Z",
+      },
+      {
+        customerId: unpaidClient!.id,
+        formTitle: "Импро",
+        paid: false,
+        round: "Январь",
+        submittedAt: "2026-01-12T10:00:00.000Z",
+      },
+    ],
+  );
+  // A second night writes nothing twice.
+  await deleteExpiredSignupAnswers(now);
+  const [count] = await client<{ total: number }[]>`
+    SELECT count(*)::int AS total FROM customer_form_traces WHERE form_id = ${formId}`;
+  assert.equal(count?.total, 2);
 });
