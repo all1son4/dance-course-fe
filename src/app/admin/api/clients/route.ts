@@ -1,7 +1,13 @@
 import { revalidateTag } from "next/cache";
 
 import { listClientBase } from "@/db/client-base";
-import { findClientsLike } from "@/db/client-similar";
+import {
+  markClientsDistinct,
+  mergeClients,
+  unmarkClientsDistinct,
+  unmergeClient,
+} from "@/db/client-merge";
+import { findClientsLike, listSimilarPairs } from "@/db/client-similar";
 import {
   addClientByHand,
   addClientMark,
@@ -37,17 +43,21 @@ const MAX_BODY_BYTES = 16 * 1024;
 const MAX_SEARCH_LENGTH = 120;
 
 type ClientsBody = {
+  a?: unknown;
   action?: unknown;
+  b?: unknown;
   confirmed?: unknown;
   contacts?: unknown;
   field?: unknown;
   id?: unknown;
   key?: unknown;
   label?: unknown;
+  main?: unknown;
   markId?: unknown;
   note?: unknown;
   reason?: unknown;
   on?: unknown;
+  other?: unknown;
   query?: unknown;
   value?: unknown;
 };
@@ -102,6 +112,25 @@ export async function POST(request: Request) {
       return jsonErrorNoStore("invalid_request_body", { status: 400 });
     }
 
+    if (body.action === "similar") {
+      return jsonNoStore(await listSimilarPairs());
+    }
+
+    if (body.action === "distinct" || body.action === "merge") {
+      const first = parsePersonKey(body.action === "merge" ? body.main : body.a);
+      const second = parsePersonKey(body.action === "merge" ? body.other : body.b);
+      if (first?.kind !== "customer" || second?.kind !== "customer") {
+        return jsonErrorNoStore("invalid_request_body", { status: 400 });
+      }
+      if (body.action === "merge")
+        return toolAnswer(await mergeClients(first.id, second.id));
+      return toolAnswer(
+        body.on === false
+          ? await unmarkClientsDistinct(first.id, second.id)
+          : await markClientsDistinct(first.id, second.id),
+      );
+    }
+
     if (body.action === "add") {
       const { contacts, errors } = parseClientContacts(body.contacts);
       if (Object.keys(errors).length) return errorWith("fields_invalid", errors, 422);
@@ -130,10 +159,12 @@ export async function POST(request: Request) {
       body.action === "contacts" ||
       body.action === "take" ||
       body.action === "mark" ||
-      body.action === "keep"
+      body.action === "keep" ||
+      body.action === "unmerge"
     ) {
       if (key.kind !== "customer")
         return jsonErrorNoStore("invalid_request_body", { status: 400 });
+      if (body.action === "unmerge") return toolAnswer(await unmergeClient(key.id));
       if (body.action === "keep") {
         const reason = parseClientKeepReason(body.reason);
         return reason

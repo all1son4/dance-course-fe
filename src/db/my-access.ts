@@ -21,6 +21,7 @@ import {
 } from "@/lib/my-access/cycles";
 import type { MyAccessNextCohort } from "@/lib/my-access/next-step";
 
+import { readClientGroups } from "./client-groups";
 import { listHubDiscountCohorts } from "./hub-discount";
 import { normalizeEmail } from "./record-values";
 import {
@@ -36,17 +37,36 @@ import {
 import type { DatabaseExecutor } from "./transaction";
 
 /*
- * Read-only queries of «Мой доступ» (HUB-D28). A customer's purchases are the ones
- * tied to the customer row or, for older rows without that tie, to the same email.
+ * Read-only queries of «Мой доступ» (HUB-D28). A person's purchases are the ones
+ * tied to any record of the person or, for older rows without that tie, to any of
+ * their emails. Records Anna joined (client base, 2026-12-12) are one person here:
+ * their purchases, cycles and stamps are shared, by whichever email the page opens.
  */
 
-const purchaseOfCustomer = (customerId: string, normalizedEmail: string) =>
+type Person = { customerIds: string[]; emails: string[] };
+
+const purchaseOfPerson = ({ customerIds, emails }: Person) =>
   or(
-    eq(purchases.customerId, customerId),
-    normalizedEmail
-      ? sql`lower(trim(${purchases.customerEmailSnapshot})) = ${normalizedEmail}`
+    customerIds.length ? inArray(purchases.customerId, customerIds) : undefined,
+    emails.length
+      ? inArray(sql`lower(trim(${purchases.customerEmailSnapshot}))`, emails)
       : undefined,
-  );
+  ) ?? sql`false`;
+
+/** Every record and email of the person a customer record belongs to. */
+const personOf = async (
+  database: DatabaseExecutor,
+  customerId: string,
+): Promise<Person> => {
+  const groups = await readClientGroups(database);
+  return {
+    customerIds: groups.membersOf(customerId),
+    emails: groups
+      .emailsOf(customerId)
+      .map((email) => normalizeEmail(email))
+      .filter(Boolean),
+  };
+};
 
 /** The customer behind an email, only if it has at least one successful purchase. */
 export async function findMyAccessCustomerIdByEmail(
@@ -63,15 +83,11 @@ export async function findMyAccessCustomerIdByEmail(
     .limit(1);
   if (!customer) return null;
 
+  const person = await personOf(database, customer.id);
   const [purchase] = await database
     .select({ id: purchases.id })
     .from(purchases)
-    .where(
-      and(
-        eq(purchases.outcome, "succeeded"),
-        purchaseOfCustomer(customer.id, normalizedEmail),
-      ),
-    )
+    .where(and(eq(purchases.outcome, "succeeded"), purchaseOfPerson(person)))
     .limit(1);
 
   return purchase ? customer.id : null;
@@ -109,11 +125,7 @@ export async function findMyAccessCustomerIdForPaymentIntent(
  */
 async function readCustomerCycles(
   database: DatabaseExecutor,
-  {
-    customerId,
-    normalizedEmail,
-    telegramUserIds,
-  }: { customerId: string; normalizedEmail: string; telegramUserIds: string[] },
+  { person, telegramUserIds }: { person: Person; telegramUserIds: string[] },
 ) {
   const [cyclePurchases, verifications, campaigns, sourceChats, cohortRows] =
     await Promise.all([
@@ -128,7 +140,7 @@ async function readCustomerCycles(
             eq(purchases.outcome, "succeeded"),
             isNotNull(purchases.onlineGroupCohortId),
             or(
-              purchaseOfCustomer(customerId, normalizedEmail),
+              purchaseOfPerson(person),
               telegramUserIds.length
                 ? inArray(purchases.telegramUserId, telegramUserIds)
                 : undefined,
@@ -231,12 +243,19 @@ export async function readMyAccessSnapshot(
   database: DatabaseExecutor,
   customerId: string,
 ): Promise<MyAccessSnapshot | null> {
-  const [customer] = await database
-    .select({ fullName: customers.fullName, normalizedEmail: customers.normalizedEmail })
+  const [own] = await database
+    .select({ id: customers.id })
     .from(customers)
     .where(eq(customers.id, customerId))
     .limit(1);
-  if (!customer) return null;
+  if (!own) return null;
+  const person = await personOf(database, customerId);
+  // The greeting uses the person's main record (the first of the group).
+  const [customer] = await database
+    .select({ fullName: customers.fullName })
+    .from(customers)
+    .where(eq(customers.id, person.customerIds[0] ?? customerId))
+    .limit(1);
 
   // The day of a purchase: its payment, else when it was recorded — admin offer links,
   // invitations waiting for their check and roster entries have no payment moment
@@ -255,12 +274,7 @@ export async function readMyAccessSnapshot(
       telegramUserId: purchases.telegramUserId,
     })
     .from(purchases)
-    .where(
-      and(
-        eq(purchases.outcome, "succeeded"),
-        purchaseOfCustomer(customerId, normalizeEmail(customer.normalizedEmail)),
-      ),
-    )
+    .where(and(eq(purchases.outcome, "succeeded"), purchaseOfPerson(person)))
     .orderBy(boughtAt);
 
   const ids = purchaseRows.map((row) => row.id);
@@ -319,11 +333,7 @@ export async function readMyAccessSnapshot(
       : Promise.resolve([]),
     // The cohorts whose members get the Hub renewal price now, by the checkout's rule.
     listHubDiscountCohorts(database, new Date()),
-    readCustomerCycles(database, {
-      customerId,
-      normalizedEmail: normalizeEmail(customer.normalizedEmail),
-      telegramUserIds,
-    }),
+    readCustomerCycles(database, { person, telegramUserIds }),
   ]);
   const now = Date.now();
   // An invite still usable: issued, not expired. Older tokens may lack the right's id
@@ -345,7 +355,7 @@ export async function readMyAccessSnapshot(
     cycleStreak: cycles.cycleStreak,
     legendCycles: cycles.legendCycles,
     freshman: hasFreshmanAchievement(purchaseRows, new Date(now)),
-    customerFullName: customer.fullName,
+    customerFullName: customer?.fullName ?? null,
     hubDiscountCohortIds: discountCohorts.map((cohort) => cohort.id),
     purchases: purchaseRows.map((row) => ({
       boughtAt: row.boughtAt,

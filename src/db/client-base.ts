@@ -1,4 +1,4 @@
-import { isNull, sql } from "drizzle-orm";
+import { sql } from "drizzle-orm";
 
 import {
   type ClientFacts,
@@ -18,6 +18,7 @@ import { getAdminPurchaseLine } from "@/lib/sellable-products-localization";
 import { DAY_MS } from "@/lib/time";
 
 import { getDatabase } from "./client";
+import { buildClientGroups } from "./client-groups";
 import { type ClientMark, listClientMarks } from "./client-tools";
 import { customerMarkLinks, customers } from "./schema";
 
@@ -31,6 +32,8 @@ export type ClientListRow = {
   buyer: boolean;
   /** Without a purchase: the day the nightly cleanup erases them (owner, 2026-12-12). */
   deletesOnIso: string | null;
+  /** Addresses of records joined to this person beyond the shown one. */
+  otherEmails: string[];
   /** Anna's reason when she kept them one more year. */
   keptReason: string | null;
   /** Their day comes within the month: listed in «Скоро удалятся». */
@@ -73,10 +76,13 @@ export async function listClientBase(now = new Date()): Promise<ClientList> {
       instagram: customers.instagramUsername,
       keptReason: customers.keptReason,
       keptUntil: customers.keptUntil,
+      mergedIntoId: customers.mergedIntoId,
       telegram: customers.telegramUsername,
     })
-    .from(customers)
-    .where(isNull(customers.mergedIntoId));
+    .from(customers);
+  // A person is a main record with the records joined to it (client-groups.ts).
+  const groups = buildClientGroups(people);
+  const recordById = new Map(people.map((person) => [person.id, person]));
 
   const purchaseRows = await db.execute<{
     at: Date;
@@ -142,12 +148,29 @@ export async function listClientBase(now = new Date()): Promise<ClientList> {
   const marksOf = byCustomer(markLinks);
   const filters = new Map<string, string>();
 
-  const clients = people.map((person): ClientListRow => {
-    const bought = purchasesOf.get(person.id) ?? [];
-    const answered = formsOf.get(person.id) ?? [];
+  const roots = people.filter((person) => groups.rootOf(person.id) === person.id);
+  const clients = roots.map((person): ClientListRow => {
+    const members = groups.membersOf(person.id);
+    const ofGroup = <T>(map: Map<string, T[]>) =>
+      members.flatMap((id) => map.get(id) ?? []);
+    const bought = ofGroup(purchasesOf);
+    const answered = ofGroup(formsOf);
+    const records = members.flatMap((id) => recordById.get(id) ?? []);
+    // The person came in with their first record; Anna's keep holds to its latest day.
+    const createdAt = new Date(
+      Math.min(...records.map((row) => row.createdAt.getTime())),
+    );
+    const kept = records
+      .filter((row) => row.keptUntil !== null)
+      .sort((a, b) => b.keptUntil!.getTime() - a.keptUntil!.getTime())[0];
+    const keptUntil = kept?.keptUntil ?? null;
+    const other = (field: "instagram" | "telegram" | "country") =>
+      person[field]?.trim() ||
+      members.map((id) => recordById.get(id)?.[field]?.trim()).find(Boolean) ||
+      null;
     const facts: ClientFacts = {
-      addedByHand: person.addedByHand,
-      createdAt: person.createdAt,
+      addedByHand: records.every((row) => row.addedByHand),
+      createdAt,
       forms: answered.map((row) => ({
         at: new Date(row.at),
         formId: row.form_id,
@@ -173,23 +196,25 @@ export async function listClientBase(now = new Date()): Promise<ClientList> {
     const newestName = [...bought, ...answered]
       .filter((row) => row.name && row.name !== ERASED_PERSON_NAME)
       .sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime())[0]?.name;
-    const telegram = handle(person.telegram);
+    const telegram = handle(other("telegram"));
+    const emails = groups.emailsOf(person.id);
 
     const buyer = isBuyer(facts);
     const activity = lastActivityOf(facts);
-    const deletesOn = buyer ? null : keptUntilOf(activity, person.keptUntil);
+    const deletesOn = buyer ? null : keptUntilOf(activity, keptUntil);
     return {
       buyer,
       deletesOnIso: deletesOn?.toISOString() ?? null,
       soon: deletesOn !== null && deletesOn.getTime() <= soonHorizon,
-      keptReason: buyer ? null : person.keptReason,
-      country: person.country?.trim() || null,
-      email: person.email,
+      keptReason: buyer ? null : (kept?.keptReason ?? null),
+      country: other("country"),
+      email: person.email ?? emails[0] ?? null,
+      otherEmails: emails.filter((email) => email !== (person.email ?? emails[0])),
       filters: options.map((option) => option.key),
-      instagram: handle(person.instagram),
+      instagram: handle(other("instagram")),
       key: `customer:${person.id}`,
       lastActivityIso: activity.at.toISOString(),
-      markIds: (marksOf.get(person.id) ?? []).map((link) => link.mark_id),
+      markIds: [...new Set(ofGroup(marksOf).map((link) => link.mark_id))],
       name:
         person.fullName?.trim() ||
         newestName ||
