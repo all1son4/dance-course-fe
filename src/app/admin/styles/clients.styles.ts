@@ -69,14 +69,10 @@ export const ListHead = styled.div`
   justify-content: space-between;
   gap: 8px 16px;
 
-  p {
-    margin: 0;
+  /* A block, not a <p>: the order's menu opens inside it. */
+  [data-line] {
     color: var(--a-ink-2);
     font-size: var(--a-text-sm);
-  }
-
-  select {
-    width: auto;
   }
 `;
 
@@ -153,7 +149,7 @@ export const ClientCards = styled.div`
     display: grid;
   }
 
-  > button {
+  > article {
     display: grid;
     gap: 6px;
     min-width: 0;
@@ -161,23 +157,47 @@ export const ClientCards = styled.div`
     border: 1px solid var(--a-border);
     border-radius: var(--a-radius);
     background: var(--a-surface);
-    color: inherit;
-    font: inherit;
-    text-align: left;
     cursor: pointer;
   }
 
-  > button:hover {
+  > article:hover {
     background: var(--a-surface-sunken);
-  }
-
-  > button:focus-visible {
-    outline: none;
-    box-shadow: var(--a-focus);
   }
 
   strong {
     font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+
+  /* The name, and the country quietly on the right. */
+  [data-head] {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  [data-head] small {
+    flex-shrink: 0;
+    color: var(--a-ink-3);
+    font-size: var(--a-text-xs);
+  }
+`;
+
+/** What and when in small grey, then the thing itself. */
+export const HighlightLines = styled.span`
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+
+  small {
+    color: var(--a-ink-3);
+    font-size: var(--a-text-xs);
+  }
+
+  span {
+    color: var(--a-ink);
+    font-size: var(--a-text-sm);
     overflow-wrap: anywhere;
   }
 `;
@@ -188,10 +208,6 @@ export const CardLines = styled.span`
   color: var(--a-ink-2);
   font-size: var(--a-text-sm);
   overflow-wrap: anywhere;
-
-  [data-summary] {
-    color: var(--a-ink);
-  }
 
   small {
     color: var(--a-ink-3);
@@ -205,8 +221,73 @@ export const Handles = styled.span<{ $inline?: boolean }>`
   gap: 2px 14px;
 `;
 
-export const PlainHandle = styled.span`
-  white-space: nowrap;
+/**
+ * An email or handle that copies on a click: plain text, the hand and a quiet
+ * underline on hover, and its own small «Скопировать» tip that shows at once
+ * (the browser's title tip waits about a second and cannot be hurried).
+ */
+export const CopyTarget = styled.span`
+  position: relative;
+  width: fit-content;
+  max-width: 100%;
+  border-radius: 4px;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+  text-decoration: underline;
+  text-decoration-color: transparent;
+  text-underline-offset: 3px;
+  transition: text-decoration-color var(--a-motion-fast) var(--a-ease);
+
+  &::after {
+    content: "Скопировать";
+    position: absolute;
+    z-index: 5;
+    bottom: calc(100% + 6px);
+    left: 0;
+    padding: 4px 8px;
+    border-radius: 6px;
+    background: var(--a-ink);
+    color: var(--a-on-accent);
+    font-size: var(--a-text-xs);
+    font-weight: 600;
+    line-height: 1.3;
+    white-space: nowrap;
+    opacity: 0;
+    transform: translateY(2px);
+    pointer-events: none;
+    transition:
+      opacity var(--a-motion-fast) var(--a-ease),
+      transform var(--a-motion-fast) var(--a-ease);
+  }
+
+  &:hover {
+    text-decoration-color: var(--a-border-strong);
+  }
+
+  &:hover::after,
+  &:focus-visible::after {
+    opacity: 1;
+    transform: none;
+    transition-delay: 120ms;
+  }
+
+  &:focus-visible {
+    outline: none;
+    box-shadow: var(--a-focus);
+  }
+
+  /* No hover on a touch screen: a tap copies, the toast says so. */
+  @media (hover: none) {
+    &::after {
+      display: none;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    &::after {
+      transition: none;
+    }
+  }
 `;
 
 /** Wider tiles than usual, and the email takes two: a long address stays on one line. */
@@ -261,4 +342,103 @@ export const PlainList = styled.ul`
   margin: 0;
   padding-left: 18px;
   font-size: var(--a-text-sm);
+`;
+
+/** The order inside the sentence over the list: a word that opens a small menu. */
+export const SortRoot = styled.span`
+  position: relative;
+  display: inline-block;
+`;
+
+export const SortTrigger = styled.button`
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--a-ink);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: var(--a-border-strong);
+  text-underline-offset: 3px;
+  cursor: pointer;
+
+  svg {
+    width: 15px;
+    height: 15px;
+    transition: transform var(--a-motion-fast) var(--a-ease);
+  }
+
+  &[aria-expanded="true"] svg {
+    transform: rotate(180deg);
+  }
+
+  &:hover {
+    text-decoration-color: var(--a-ink);
+  }
+
+  &:focus-visible {
+    outline: none;
+    border-radius: 4px;
+    box-shadow: var(--a-focus);
+  }
+`;
+
+export const SortList = styled.div`
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 6px);
+  left: 0;
+  display: grid;
+  min-width: 200px;
+  padding: 6px;
+  border: 1px solid var(--a-border);
+  border-radius: var(--a-radius);
+  background: var(--a-surface);
+  box-shadow: var(--a-shadow-lg);
+
+  button {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 36px;
+    padding: 0 10px;
+    border: 0;
+    border-radius: var(--a-radius-sm);
+    background: none;
+    color: var(--a-ink);
+    font: inherit;
+    font-size: var(--a-text-sm);
+    text-align: left;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+
+  button:hover,
+  button:focus-visible {
+    outline: none;
+    background: var(--a-surface-hover);
+  }
+
+  svg {
+    width: 15px;
+    height: 15px;
+    visibility: hidden;
+  }
+
+  [aria-checked="true"] {
+    font-weight: 600;
+  }
+
+  [aria-checked="true"] svg {
+    visibility: visible;
+  }
+
+  @media (max-width: 640px) {
+    button {
+      min-height: 44px;
+    }
+  }
 `;

@@ -72,6 +72,15 @@ export const lastActivityOf = ({
   return latest(candidates) ?? { at: createdAt, what: "запись в базе" };
 };
 
+/** When the person came into the base: their first record, or the record's own day. */
+export const firstSeenOf = ({ addedByHand, createdAt, forms, purchases }: ClientFacts) =>
+  addedByHand
+    ? createdAt
+    : [...forms, ...purchases].reduce(
+        (first, item) => (item.at < first ? item.at : first),
+        createdAt,
+      );
+
 /** A buyer is anyone with a succeeded purchase, an invitation of Anna's included. */
 export const isBuyer = (facts: Pick<ClientFacts, "purchases">) =>
   facts.purchases.some((purchase) => purchase.succeeded);
@@ -88,38 +97,44 @@ export const keptUntilOf = (activity: ClientActivity, keptUntil: Date | null) =>
   return keptUntil && keptUntil > byActivity ? keptUntil : byActivity;
 };
 
-const purchaseWord = (count: number) => {
-  const tens = count % 100;
-  const ones = count % 10;
-  if (tens >= 11 && tens <= 14) return "покупок";
-  if (ones === 1) return "покупка";
-  return ones >= 2 && ones <= 4 ? "покупки" : "покупок";
-};
+/**
+ * What the list shows of a person, as facts the screen words itself: their last
+ * purchase (or Anna's invitation, when that is all they have), else their last
+ * form, else how they came into the base.
+ */
+export type ClientHighlight =
+  | { atIso: string; kind: "purchase" | "invitation"; title: string }
+  | { atIso: string; form: string; kind: "form"; round: string }
+  | { atIso: string; kind: "added" | "record" };
 
-const dayMonth = (date: Date) =>
-  new Intl.DateTimeFormat("ru-RU", {
-    day: "numeric",
-    month: "long",
-    timeZone: "Europe/Warsaw",
-    year: "numeric",
-  }).format(date);
-
-/** One line for a narrow card: purchases first, then a form, then how they came. */
-export const summaryOf = (facts: ClientFacts): string => {
+export const highlightOf = (facts: ClientFacts): ClientHighlight => {
   const paid = facts.purchases.filter((purchase) => purchase.succeeded);
   const last = latest(paid);
-  if (last && paid.every((purchase) => purchase.invitation)) {
-    return `Приглашение ${dayMonth(last.at)}: ${last.title}`;
-  }
   if (last) {
-    return `${paid.length} ${purchaseWord(paid.length)}, последняя ${dayMonth(last.at)}: ${last.title}`;
+    return {
+      atIso: last.at.toISOString(),
+      kind: paid.every((purchase) => purchase.invitation) ? "invitation" : "purchase",
+      title: last.title,
+    };
   }
   const form = latest(facts.forms);
-  if (form) return `Анкета ${form.formTitle}, набор «${form.round}»`;
-  return facts.addedByHand
-    ? `Добавлено вручную ${dayMonth(facts.createdAt)}`
-    : `В базе с ${dayMonth(facts.createdAt)}`;
+  if (form) {
+    return {
+      atIso: form.at.toISOString(),
+      form: form.formTitle,
+      kind: "form",
+      round: form.round,
+    };
+  }
+  return {
+    atIso: facts.createdAt.toISOString(),
+    kind: facts.addedByHand ? "added" : "record",
+  };
 };
+
+/** Succeeded purchases, Anna's invitations included. */
+export const purchaseCountOf = (facts: Pick<ClientFacts, "purchases">) =>
+  facts.purchases.filter((purchase) => purchase.succeeded).length;
 
 export type ClientFilterOption = { key: string; label: string };
 

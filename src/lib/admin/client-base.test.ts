@@ -4,10 +4,12 @@ import test from "node:test";
 import {
   type ClientFacts,
   filterOptionsOf,
+  firstSeenOf,
+  highlightOf,
   isBuyer,
   keptUntilOf,
   lastActivityOf,
-  summaryOf,
+  purchaseCountOf,
 } from "./client-base";
 
 const CHOREO_OFFER = "off_5DxR2mL8qJ4v";
@@ -93,9 +95,9 @@ test("a client without purchases is kept 24 months, or longer when Anna kept the
   );
 });
 
-test("the line says purchases first, then an invitation, a form or the hand entry", () => {
-  assert.equal(
-    summaryOf(
+test("the list shows the last purchase, else an invitation, a form or the arrival", () => {
+  assert.deepEqual(
+    highlightOf(
       facts({
         purchases: [
           purchase("2026-05-27T10:00:00Z"),
@@ -104,16 +106,27 @@ test("the line says purchases first, then an invitation, a form or the hand entr
         ],
       }),
     ),
-    "2 покупки, последняя 24 ноября 2026 г.: Online Group · Plus",
+    { atIso: "2026-11-24T10:00:00.000Z", kind: "purchase", title: "Online Group · Plus" },
   );
   assert.equal(
-    summaryOf(
-      facts({ purchases: [purchase("2026-08-05T10:00:00Z", { invitation: true })] }),
+    purchaseCountOf(
+      facts({
+        purchases: [
+          purchase("2026-05-27T10:00:00Z"),
+          purchase("2026-06-01T10:00:00Z", { succeeded: false }),
+        ],
+      }),
     ),
-    "Приглашение 5 августа 2026 г.: Choreo bundle",
+    1,
   );
   assert.equal(
-    summaryOf(
+    highlightOf(
+      facts({ purchases: [purchase("2026-08-05T10:00:00Z", { invitation: true })] }),
+    ).kind,
+    "invitation",
+  );
+  assert.deepEqual(
+    highlightOf(
       facts({
         forms: [
           {
@@ -125,20 +138,17 @@ test("the line says purchases first, then an invitation, a form or the hand entr
         ],
       }),
     ),
-    "Анкета Impro Room, набор «Январь»",
+    {
+      atIso: "2027-01-12T10:00:00.000Z",
+      form: "Impro Room",
+      kind: "form",
+      round: "Январь",
+    },
   );
-  assert.equal(
-    summaryOf(facts({ addedByHand: true })),
-    "Добавлено вручную 1 мая 2026 г.",
-  );
-  assert.equal(
-    summaryOf(
-      facts({
-        purchases: Array.from({ length: 11 }, () => purchase("2026-05-27T10:00:00Z")),
-      }),
-    ),
-    "11 покупок, последняя 27 мая 2026 г.: Choreo bundle",
-  );
+  assert.deepEqual(highlightOf(facts({ addedByHand: true })), {
+    atIso: "2026-05-01T10:00:00.000Z",
+    kind: "added",
+  });
 });
 
 test("filters know each cycle, each other product and each form; a failed attempt adds none", () => {
@@ -177,5 +187,27 @@ test("filters know each cycle, each other product and each form; a failed attemp
       },
       { key: "form:form-1", label: "Анкета Impro Room" },
     ],
+  );
+});
+
+test("a person came into the base with their first record, or the day Anna added them", () => {
+  assert.equal(
+    firstSeenOf(
+      facts({
+        createdAt: new Date("2026-11-01T10:00:00Z"),
+        purchases: [purchase("2026-05-27T10:00:00Z"), purchase("2026-08-01T10:00:00Z")],
+      }),
+    ).toISOString(),
+    "2026-05-27T10:00:00.000Z",
+  );
+  assert.equal(
+    firstSeenOf(
+      facts({
+        addedByHand: true,
+        createdAt: new Date("2027-02-03T10:00:00Z"),
+        purchases: [purchase("2026-05-27T10:00:00Z")],
+      }),
+    ).toISOString(),
+    "2027-02-03T10:00:00.000Z",
   );
 });

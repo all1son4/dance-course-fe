@@ -1,12 +1,21 @@
 import {
   ArrowLeft,
+  Check,
+  ChevronDown,
   CircleAlert,
   CircleCheck,
   Search,
   SlidersHorizontal,
   Trash2,
 } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  type KeyboardEvent as ReactKeyboardEvent,
+  type ReactNode,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import styled from "styled-components";
 
 import { getLocalizedCountryOptions } from "@/constants/countries";
@@ -23,13 +32,17 @@ import {
   ClientCards,
   ClientsTable,
   ClientsToolbar,
+  CopyTarget,
   FormHistory,
   Handles,
+  HighlightLines,
   ListHead,
   NameButton,
   PersonFacts,
-  PlainHandle,
   PlainList,
+  SortList,
+  SortRoot,
+  SortTrigger,
 } from "../styles/clients.styles";
 import { DangerText, DashedToggle } from "../styles/signup-forms.styles";
 import { ConfirmDialog, useToast } from "../ui/feedback";
@@ -37,6 +50,7 @@ import { Fact, Input, Select } from "../ui/forms";
 import {
   AdminButton,
   Callout,
+  EmailText,
   EmptyState,
   HandleLink,
   Meta,
@@ -112,7 +126,22 @@ const SubHeading = styled.h3`
 /* ---------- The list ---------- */
 
 type Who = "" | "buyers" | "forms";
-type Order = "recent" | "name";
+type Order = "recent" | "quiet" | "new" | "name";
+
+/** The list's orders: the menu's word and the phrase it makes over the list. */
+const ORDERS: { id: Order; label: string; phrase: string }[] = [
+  { id: "recent", label: "Были недавно", phrase: "сначала те, кто был недавно" },
+  { id: "quiet", label: "Давно не были", phrase: "сначала те, кто давно не был" },
+  { id: "new", label: "Новые в базе", phrase: "сначала новые в базе" },
+  { id: "name", label: "По имени", phrase: "по имени" },
+];
+
+const byOrder: Record<Order, (a: ClientListRow, b: ClientListRow) => number> = {
+  name: (a, b) => a.name.localeCompare(b.name, "ru"),
+  new: (a, b) => b.sinceIso.localeCompare(a.sinceIso),
+  quiet: (a, b) => a.lastActivityIso.localeCompare(b.lastActivityIso),
+  recent: (a, b) => b.lastActivityIso.localeCompare(a.lastActivityIso),
+};
 type ListFilters = {
   country: string;
   order: Order;
@@ -140,23 +169,228 @@ const matchesQuery = (client: ClientListRow, query: string) => {
     .every((word) => text.includes(word.replace(/^@+/u, "")));
 };
 
+type Facet = "who" | "product" | "country";
+
+/** Whether a client passes every filter but `skip`: a filter's own counts ignore itself. */
+const passes = (client: ClientListRow, filters: ListFilters, skip?: Facet) =>
+  matchesQuery(client, filters.query) &&
+  (skip === "who" ||
+    !filters.who ||
+    (filters.who === "buyers" ? client.buyer : !client.buyer)) &&
+  (skip === "product" || !filters.product || client.filters.includes(filters.product)) &&
+  (skip === "country" || !filters.country || client.country === filters.country);
+
 const applyFilters = (clients: ClientListRow[], filters: ListFilters) =>
-  clients
-    .filter(
-      (client) =>
-        matchesQuery(client, filters.query) &&
-        (filters.who !== "buyers" || client.buyer) &&
-        (filters.who !== "forms" || !client.buyer) &&
-        (!filters.product || client.filters.includes(filters.product)) &&
-        (!filters.country || client.country === filters.country),
-    )
-    .sort((a, b) =>
-      filters.order === "name"
-        ? a.name.localeCompare(b.name, "ru")
-        : b.lastActivityIso.localeCompare(a.lastActivityIso),
-    );
+  clients.filter((client) => passes(client, filters)).sort(byOrder[filters.order]);
+
+type FacetOption = { count: number; label: string; value: string };
+
+/**
+ * A filter's choices from the people the other filters leave, each with how many
+ * it would show (owner, 2026-12-13): no choice that finds nobody, except the one
+ * already chosen.
+ */
+const facetOptions = (
+  clients: ClientListRow[],
+  filters: ListFilters,
+  facet: Facet,
+  valuesOf: (client: ClientListRow) => string[],
+  labelOf: (value: string) => string,
+): FacetOption[] => {
+  const counts = new Map<string, number>();
+  for (const client of clients) {
+    if (!passes(client, filters, facet)) continue;
+    for (const value of valuesOf(client)) counts.set(value, (counts.get(value) ?? 0) + 1);
+  }
+  const chosen = filters[facet];
+  if (chosen && !counts.has(chosen)) counts.set(chosen, 0);
+  return [...counts]
+    .map(([value, count]) => ({ count, label: labelOf(value), value }))
+    .sort((a, b) => a.label.localeCompare(b.label, "ru"));
+};
+
+const peopleWord = (count: number) => plural(count, "человек", "человека", "человек");
+
+/**
+ * The order as a word in the sentence over the list (owner's pick, 2026-12-13): the
+ * word opens a small menu; arrows move in it, Escape and a click elsewhere close it.
+ */
+const SortMenu = ({
+  onChange,
+  value,
+}: {
+  onChange: (order: Order) => void;
+  value: Order;
+}) => {
+  const [open, setOpen] = useState(false);
+  const rootRef = useRef<HTMLSpanElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const itemRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const current = ORDERS.find((order) => order.id === value) ?? ORDERS[0]!;
+
+  useEffect(() => {
+    if (!open) return;
+    const onPointer = (event: PointerEvent) => {
+      if (event.target instanceof Node && !rootRef.current?.contains(event.target)) {
+        setOpen(false);
+      }
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      setOpen(false);
+      triggerRef.current?.focus();
+    };
+    document.addEventListener("pointerdown", onPointer);
+    document.addEventListener("keydown", onKey);
+    // The opened menu answers the press: its chosen item takes the focus.
+    itemRefs.current[ORDERS.indexOf(current)]?.focus();
+    return () => {
+      document.removeEventListener("pointerdown", onPointer);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open, current]);
+
+  const move = (event: ReactKeyboardEvent, index: number) => {
+    const delta = event.key === "ArrowDown" ? 1 : event.key === "ArrowUp" ? -1 : 0;
+    if (!delta) return;
+    event.preventDefault();
+    itemRefs.current[(index + delta + ORDERS.length) % ORDERS.length]?.focus();
+  };
+
+  return (
+    <SortRoot ref={rootRef}>
+      <SortTrigger
+        ref={triggerRef}
+        type="button"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+      >
+        {current.phrase}
+        <ChevronDown aria-hidden />
+      </SortTrigger>
+      {open && (
+        <SortList role="menu" aria-label="Порядок списка">
+          {ORDERS.map((order, index) => (
+            <button
+              key={order.id}
+              ref={(element) => {
+                itemRefs.current[index] = element;
+              }}
+              type="button"
+              role="menuitemradio"
+              aria-checked={order.id === value}
+              onKeyDown={(event) => move(event, index)}
+              onClick={() => {
+                onChange(order.id);
+                setOpen(false);
+                triggerRef.current?.focus();
+              }}
+            >
+              <Check aria-hidden />
+              {order.label}
+            </button>
+          ))}
+        </SortList>
+      )}
+    </SortRoot>
+  );
+};
+
+/** «14 сентября 2026»: the day without the «г.» tail, for short lines. */
+const shortDate = (iso: string) => formatDate(iso).replace(/\s*г\.$/u, "");
+
+/** Genitive after «из»: из 21 покупки, из 3 покупок. */
+const ofPurchases = (count: number) =>
+  count % 10 === 1 && count % 100 !== 11 ? "покупки" : "покупок";
+
+/**
+ * What the list says of a person in two lines (owner, 2026-12-13: readable at a
+ * glance, no run-on sentence): a small label of what and when, then the thing.
+ */
+const highlightLines = ({ highlight, purchases }: ClientListRow) => {
+  const when = shortDate(highlight.atIso);
+  switch (highlight.kind) {
+    case "purchase":
+      return {
+        label: `${purchases > 1 ? `Последняя из ${purchases} ${ofPurchases(purchases)}` : "Покупка"}, ${when}`,
+        value: highlight.title,
+      };
+    case "invitation":
+      return { label: `Приглашение, ${when}`, value: highlight.title };
+    case "form":
+      return {
+        label: `Анкета, ${when}`,
+        value: `${highlight.form}, набор «${highlight.round}»`,
+      };
+    case "added":
+      return { label: `В базе с ${when}`, value: "Добавлено вручную" };
+    default:
+      return { label: `В базе с ${when}`, value: "Без покупок и анкет" };
+  }
+};
+
+const Highlight = ({ client }: { client: ClientListRow }) => {
+  const { label, value } = highlightLines(client);
+  return (
+    <HighlightLines>
+      <small>{label}</small>
+      <span>{value}</span>
+    </HighlightLines>
+  );
+};
 
 /** Handles in a row are plain text: the row opens the card, the card has the links. */
+/** A text the person selected with the mouse: a click that ends a selection opens nothing. */
+const selectingText = () => Boolean(window.getSelection()?.toString());
+
+/**
+ * An email or handle in a list row (owner, 2026-12-13): a click copies it with a
+ * toast instead of opening the card, a drag selects it as usual. No button look:
+ * a quiet underline and the copy cursor on hover.
+ */
+const CopyContact = ({
+  children,
+  label,
+  text,
+}: {
+  children: ReactNode;
+  label: string;
+  text: string;
+}) => {
+  const toast = useToast();
+  const copy = async (event: { stopPropagation: () => void }) => {
+    event.stopPropagation();
+    if (selectingText()) return;
+    try {
+      await navigator.clipboard.writeText(text);
+      toast({ title: `Скопировано: ${text}`, tone: "success" });
+    } catch {
+      toast({
+        description: "Выдели текст и скопируй вручную.",
+        title: "Не удалось скопировать",
+        tone: "danger",
+      });
+    }
+  };
+  return (
+    <CopyTarget
+      role="button"
+      tabIndex={0}
+      aria-label={`${text}, скопировать ${label}`}
+      onClick={(event) => void copy(event)}
+      onKeyDown={(event) => {
+        if (event.key !== "Enter" && event.key !== " ") return;
+        event.preventDefault();
+        void copy(event);
+      }}
+    >
+      {children}
+    </CopyTarget>
+  );
+};
+
+/** Handles in a row copy on a click; the profile links live in the card. */
 const RowHandles = ({
   client,
   inline = false,
@@ -167,19 +401,25 @@ const RowHandles = ({
   client.instagram || client.telegram ? (
     <Handles $inline={inline}>
       {client.instagram && (
-        <PlainHandle>
+        <CopyContact label="ник" text={`@${client.instagram}`}>
           <NetworkIcon network="instagram" />@{client.instagram}
-        </PlainHandle>
+        </CopyContact>
       )}
       {client.telegram && (
-        <PlainHandle>
+        <CopyContact label="ник" text={`@${client.telegram}`}>
           <NetworkIcon network="telegram" />@{client.telegram}
-        </PlainHandle>
+        </CopyContact>
       )}
     </Handles>
   ) : inline ? null : (
     <Muted>Нет</Muted>
   );
+
+const RowEmail = ({ email }: { email: string }) => (
+  <CopyContact label="почту" text={email}>
+    <EmailText email={email} />
+  </CopyContact>
+);
 
 const ClientRows = ({
   clients,
@@ -187,49 +427,63 @@ const ClientRows = ({
 }: {
   clients: ClientListRow[];
   onOpen: (key: string) => void;
-}) => (
-  <>
-    <ClientsTable aria-label="Клиенты">
-      <thead>
-        <tr>
-          <th>Имя</th>
-          <th>Почта</th>
-          <th>Соцсети</th>
-        </tr>
-      </thead>
-      <tbody>
+}) => {
+  // The row opens the card, unless the click ended a selection of its text.
+  const openRow = (key: string) => {
+    if (!selectingText()) onOpen(key);
+  };
+  return (
+    <>
+      <ClientsTable aria-label="Клиенты">
+        <thead>
+          <tr>
+            <th>Имя</th>
+            <th>Почта</th>
+            <th>Соцсети</th>
+            <th>Последнее</th>
+          </tr>
+        </thead>
+        <tbody>
+          {clients.map((client) => (
+            <tr key={client.key} onClick={() => openRow(client.key)}>
+              <td>
+                <NameButton type="button" onClick={() => onOpen(client.key)}>
+                  {client.name}
+                </NameButton>
+              </td>
+              <td>
+                {client.email ? <RowEmail email={client.email} /> : <Muted>Нет</Muted>}
+              </td>
+              <td>
+                <RowHandles client={client} />
+              </td>
+              <td>
+                <Highlight client={client} />
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </ClientsTable>
+      <ClientCards>
         {clients.map((client) => (
-          <tr key={client.key} onClick={() => onOpen(client.key)}>
-            <td>
+          <article key={client.key} onClick={() => openRow(client.key)}>
+            <span data-head>
               <NameButton type="button" onClick={() => onOpen(client.key)}>
                 {client.name}
               </NameButton>
-            </td>
-            <td>{client.email ?? <Muted>Нет</Muted>}</td>
-            <td>
-              <RowHandles client={client} />
-            </td>
-          </tr>
+              {client.country && <small>{countryName(client.country)}</small>}
+            </span>
+            <Highlight client={client} />
+            <CardLines>
+              {client.email && <RowEmail email={client.email} />}
+              <RowHandles client={client} inline />
+            </CardLines>
+          </article>
         ))}
-      </tbody>
-    </ClientsTable>
-    <ClientCards>
-      {clients.map((client) => (
-        <button key={client.key} type="button" onClick={() => onOpen(client.key)}>
-          <strong>{client.name}</strong>
-          <CardLines>
-            <span data-summary>{client.summary}</span>
-            {client.country && <small>{countryName(client.country)}</small>}
-          </CardLines>
-          <CardLines>
-            {client.email && <span>{client.email}</span>}
-            <RowHandles client={client} inline />
-          </CardLines>
-        </button>
-      ))}
-    </ClientCards>
-  </>
-);
+      </ClientCards>
+    </>
+  );
+};
 
 const ClientsListPanel = ({
   busy,
@@ -251,13 +505,35 @@ const ClientsListPanel = ({
     () => (list ? applyFilters(list.clients, filters) : []),
     [list, filters],
   );
-  const countries = useMemo(
-    () =>
-      [...new Set((list?.clients ?? []).flatMap((client) => client.country ?? []))]
-        .map((code) => ({ code, name: countryName(code) ?? code }))
-        .sort((a, b) => a.name.localeCompare(b.name, "ru")),
-    [list],
-  );
+  const facets = useMemo(() => {
+    const clients = list?.clients ?? [];
+    const productLabels = new Map(
+      list?.filters.map((option) => [option.key, option.label]),
+    );
+    const who = new Map<string, number>();
+    for (const client of clients) {
+      if (!passes(client, filters, "who")) continue;
+      const key = client.buyer ? "buyers" : "forms";
+      who.set(key, (who.get(key) ?? 0) + 1);
+    }
+    return {
+      countries: facetOptions(
+        clients,
+        filters,
+        "country",
+        (client) => (client.country ? [client.country] : []),
+        (code) => countryName(code) ?? code,
+      ),
+      products: facetOptions(
+        clients,
+        filters,
+        "product",
+        (client) => client.filters,
+        (key) => productLabels.get(key) ?? key,
+      ),
+      who,
+    };
+  }, [list, filters]);
   const set = (patch: Partial<ListFilters>) => onFilters({ ...filters, ...patch });
   const narrowed = [filters.who, filters.product, filters.country].filter(Boolean).length;
   const searching = Boolean(filters.query.trim()) || narrowed > 0;
@@ -292,8 +568,8 @@ const ClientsListPanel = ({
             onChange={(event) => set({ who: event.target.value as Who })}
           >
             <option value="">Все клиенты</option>
-            <option value="buyers">Покупатели</option>
-            <option value="forms">Без покупок</option>
+            <option value="buyers">Покупатели ({facets.who.get("buyers") ?? 0})</option>
+            <option value="forms">Без покупок ({facets.who.get("forms") ?? 0})</option>
           </Select>
           <Select
             aria-label="Продукт или поток"
@@ -301,9 +577,9 @@ const ClientsListPanel = ({
             onChange={(event) => set({ product: event.target.value })}
           >
             <option value="">Любой продукт</option>
-            {list?.filters.map((option) => (
-              <option key={option.key} value={option.key}>
-                {option.label}
+            {facets.products.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label} ({option.count})
               </option>
             ))}
           </Select>
@@ -313,40 +589,36 @@ const ClientsListPanel = ({
             onChange={(event) => set({ country: event.target.value })}
           >
             <option value="">Любая страна</option>
-            {countries.map((country) => (
-              <option key={country.code} value={country.code}>
-                {country.name}
+            {facets.countries.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label} ({option.count})
               </option>
             ))}
           </Select>
         </ClientsToolbar>
 
         <ListHead>
-          <p>
-            {!list ? (
-              "Загружаю…"
-            ) : searching ? (
-              <>
-                Нашлось {shown.length} из {total}.{" "}
-                <TextButton
-                  type="button"
-                  onClick={() => onFilters({ ...NO_FILTERS, order: filters.order })}
-                >
-                  Сбросить
-                </TextButton>
-              </>
-            ) : (
-              `Всего ${total}`
-            )}
-          </p>
-          <Select
-            aria-label="Порядок"
-            value={filters.order}
-            onChange={(event) => set({ order: event.target.value as Order })}
-          >
-            <option value="recent">Сначала недавние</option>
-            <option value="name">По имени</option>
-          </Select>
+          {!list ? (
+            <div data-line>Загружаю…</div>
+          ) : (
+            <div data-line>
+              {searching
+                ? `Нашлось ${shown.length} из ${total}, `
+                : `${total} ${peopleWord(total)}, `}
+              <SortMenu value={filters.order} onChange={(order) => set({ order })} />
+              {searching && (
+                <>
+                  .{" "}
+                  <TextButton
+                    type="button"
+                    onClick={() => onFilters({ ...NO_FILTERS, order: filters.order })}
+                  >
+                    Сбросить
+                  </TextButton>
+                </>
+              )}
+            </div>
+          )}
         </ListHead>
 
         {!list ? (
@@ -492,7 +764,11 @@ const PersonDetails = ({
               label={person.emails.length > 1 ? "Почты" : "Почта"}
               value={
                 person.emails.length
-                  ? person.emails.map((email) => <div key={email}>{email}</div>)
+                  ? person.emails.map((email) => (
+                      <div key={email}>
+                        <EmailText email={email} />
+                      </div>
+                    ))
                   : "Нет"
               }
             />
