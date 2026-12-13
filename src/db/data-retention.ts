@@ -7,6 +7,9 @@ import { getDatabase } from "./client";
 /*
  * How long personal data stays once its job is done (owner decisions 2026-12-09).
  * Nothing a purchase, an invoice or the sales book stands on is removed here.
+ * Clients without a purchase (24 months after their own last action, or Anna's
+ * yearly keep) are erased by `client-retention.ts`; sign-up answers by
+ * `deleteExpiredSignupAnswers`.
  */
 
 /** Waitlist and broadcast rows: a year after their email (or exclusion). */

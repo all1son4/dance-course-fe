@@ -275,3 +275,71 @@ test("the backfill gives answers and Telegram-only invitations a client, and tie
     (error) => error === ROLLBACK,
   );
 });
+
+test("the night erases clients past their day, keeps buyers, Anna's keeps and the waitlist", async () => {
+  const { deleteExpiredClients, listSoonDeletedClients } =
+    await import("@/db/client-retention");
+  const { keepClientOneMoreYear } = await import("@/db/client-tools");
+  const now = new Date();
+  const old = "2020-01-10T10:00:00Z";
+  const trace = (customerId: string, at: string) => client`
+    INSERT INTO customer_form_traces (customer_id, form_title, round_label, submitted_at, paid)
+    VALUES (${customerId}, 'Импро', 'Январь', ${at}, false)`;
+
+  const expired = await createClient("Expired");
+  await trace(expired, old);
+  await client`
+    INSERT INTO email_campaign_leads (lead_id, campaign_key, full_name, email, normalized_email)
+    VALUES (${`lead_${run}`}, 'first-touch', ${`Expired ${run}`}, ${`Expired.${run}@example.test`},
+      ${`Expired.${run}@example.test`})`;
+  const failed = await createClient("Failed");
+  await client`
+    INSERT INTO purchases (payment_intent_id, customer_id, customer_email_snapshot,
+      customer_full_name_snapshot, amount_minor, currency, stripe_status, outcome, first_seen_at)
+    VALUES (${`pi_cb_${run}_failed`}, ${failed}, ${`failed.${run}@example.test`}, ${`Failed ${run}`},
+      5000, 'pln', 'requires_payment_method', 'failed', ${old})`;
+  const kept = await createClient("Kept");
+  await trace(kept, old);
+  assert.deepEqual(await keepClientOneMoreYear(kept, "Ждёт офлайн весной", now), {
+    ok: true,
+  });
+  const buyer = await createClient("OldBuyer");
+  await client`
+    INSERT INTO purchases (payment_intent_id, customer_id, amount_minor, currency, stripe_status,
+      outcome, succeeded_at, first_seen_at)
+    VALUES (${`pi_cb_${run}_oldbuyer`}, ${buyer}, 5000, 'pln', 'succeeded', 'succeeded', ${old}, ${old})`;
+  const soon = await createClient("Soon");
+  const almost = new Date(now);
+  almost.setUTCMonth(almost.getUTCMonth() - 24);
+  almost.setUTCDate(almost.getUTCDate() + 10);
+  await trace(soon, almost.toISOString());
+
+  const soonKeys = (await listSoonDeletedClients(now)).map((row) => row.key);
+  assert.ok(soonKeys.includes(`customer:${soon}`));
+  assert.ok(!soonKeys.includes(`customer:${kept}`));
+  assert.ok(!soonKeys.includes(`customer:${buyer}`));
+
+  await deleteExpiredClients(now);
+
+  const alive = async (id: string) =>
+    (
+      await client<
+        { total: number }[]
+      >`SELECT count(*)::int AS total FROM customers WHERE id = ${id}`
+    )[0]!.total === 1;
+  assert.equal(await alive(expired), false);
+  assert.equal(await alive(failed), false);
+  assert.equal(await alive(kept), true);
+  assert.equal(await alive(buyer), true);
+  assert.equal(await alive(soon), true);
+  // The waitlist row keeps its own consent and its own date.
+  const [lead] = await client<{ total: number }[]>`
+    SELECT count(*)::int AS total FROM email_campaign_leads WHERE lead_id = ${`lead_${run}`}`;
+  assert.equal(lead?.total, 1);
+  // A failed attempt's copy of the person is erased like on a request.
+  const [attempt] = await client<{ email: string | null; name: string }[]>`
+    SELECT customer_email_snapshot AS email, customer_full_name_snapshot AS name
+    FROM purchases WHERE payment_intent_id = ${`pi_cb_${run}_failed`}`;
+  assert.deepEqual(attempt, { email: null, name: "Данные стёрты" });
+  await client`DELETE FROM email_campaign_leads WHERE lead_id = ${`lead_${run}`}`;
+});

@@ -7,6 +7,7 @@ import {
   addClientMark,
   type ClientToolResult,
   deleteClientMark,
+  keepClientOneMoreYear,
   listClientMarks,
   renameClientMark,
   saveClientNote,
@@ -18,6 +19,7 @@ import { readPersonCard, searchPeople } from "@/db/person-data";
 import { erasePerson } from "@/db/person-erasure";
 import {
   parseClientContacts,
+  parseClientKeepReason,
   parseClientMarkLabel,
   parseClientNote,
 } from "@/lib/admin/client-input";
@@ -44,6 +46,7 @@ type ClientsBody = {
   label?: unknown;
   markId?: unknown;
   note?: unknown;
+  reason?: unknown;
   on?: unknown;
   query?: unknown;
   value?: unknown;
@@ -126,10 +129,17 @@ export async function POST(request: Request) {
       body.action === "note" ||
       body.action === "contacts" ||
       body.action === "take" ||
-      body.action === "mark"
+      body.action === "mark" ||
+      body.action === "keep"
     ) {
       if (key.kind !== "customer")
         return jsonErrorNoStore("invalid_request_body", { status: 400 });
+      if (body.action === "keep") {
+        const reason = parseClientKeepReason(body.reason);
+        return reason
+          ? toolAnswer(await keepClientOneMoreYear(key.id, reason))
+          : jsonErrorNoStore("keep_reason_required", { status: 422 });
+      }
       if (body.action === "note") {
         const note = parseClientNote(body.note);
         return note === undefined
