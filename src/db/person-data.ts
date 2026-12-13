@@ -22,6 +22,7 @@ import { getDatabase } from "./client";
 import {
   accessEntitlements,
   customerFormTraces,
+  customerMarkLinks,
   customers,
   emailCampaignLeads,
   invoices,
@@ -422,12 +423,24 @@ export type PersonCard = ErasureObstacles & {
   answers: { atIso: string; id: string; title: string }[];
   /** The client record behind the card, null for a waitlist address or a lone record. */
   client: {
+    addedByHand: boolean;
+    /** The record's own values, as Anna edits them. */
+    contacts: {
+      country: string | null;
+      email: string | null;
+      fullName: string | null;
+      instagram: string | null;
+      telegram: string | null;
+    };
     country: string | null;
     differences: PersonDifference[];
     /** A client without purchases: kept until this day, and Anna's reason if she kept them. */
     keptReason: string | null;
     keptUntilIso: string | null;
+    id: string;
     lastActivity: { atIso: string; what: string };
+    markIds: string[];
+    note: string | null;
     since: { atIso: string; how: string };
     /** Known only by a Telegram account: no email for «Мой доступ». */
     telegramOnly: boolean;
@@ -475,11 +488,13 @@ const describeClient = ({
   answers,
   customer,
   facts,
+  markIds,
   purchases: bought,
 }: {
   answers: { answer: typeof signupAnswers.$inferSelect; title: string }[];
   customer: typeof customers.$inferSelect;
   facts: ClientFacts;
+  markIds: string[];
   purchases: (typeof purchases.$inferSelect)[];
 }): NonNullable<PersonCard["client"]> => {
   const lastActivity = lastActivityOf(facts);
@@ -539,13 +554,24 @@ const describeClient = ({
 
   const buyer = isBuyer(facts);
   return {
+    addedByHand: customer.addedByHand,
+    contacts: {
+      country: customer.country?.trim() || null,
+      email: customer.normalizedEmail,
+      fullName: customer.fullName?.trim() || null,
+      instagram: customer.instagramUsername?.trim().replace(/^@+/u, "") || null,
+      telegram: customer.telegramUsername?.trim().replace(/^@+/u, "") || null,
+    },
     country: customer.country?.trim() || null,
     differences,
     keptReason: buyer ? null : customer.keptReason,
     keptUntilIso: buyer
       ? null
       : keptUntilOf(lastActivity, customer.keptUntil).toISOString(),
+    id: customer.id,
     lastActivity: { atIso: lastActivity.at.toISOString(), what: lastActivity.what },
+    markIds,
+    note: customer.note,
     since: { atIso: since.at.toISOString(), how: since.how },
     telegramOnly: !customer.normalizedEmail && Boolean(customer.telegramUserId),
   };
@@ -644,8 +670,15 @@ export const readPersonCard = async (
     })),
   ].sort((a, b) => b.atIso.localeCompare(a.atIso));
   const customer = customerRows[0] ?? null;
+  const markRows = customer
+    ? await db
+        .select({ markId: customerMarkLinks.markId })
+        .from(customerMarkLinks)
+        .where(eq(customerMarkLinks.customerId, customer.id))
+    : [];
   const client = customer
     ? describeClient({
+        markIds: markRows.map((row) => row.markId),
         answers: answerRows.map((row) => ({
           answer: row.answer,
           title: row.titleRu ?? row.titleEn,
