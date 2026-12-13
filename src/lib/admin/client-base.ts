@@ -9,6 +9,9 @@ import { getLocalizedOfferMetadataByOfferId } from "@/lib/sellable-products-loca
 /** Clients without a purchase are kept this long after their last own action. */
 export const CLIENT_RETENTION_MONTHS = 24;
 
+/** «Скоро удалятся»: the month before a client's day. */
+export const SOON_DELETED_DAYS = 30;
+
 export type ClientPurchaseFact = {
   at: Date;
   cohortId: string | null;

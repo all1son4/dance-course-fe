@@ -11,6 +11,7 @@ import { useToast } from "../ui/feedback";
 import { AdminButton, Badge } from "../ui/primitives";
 
 const VIEW_LABELS: Record<AttentionItem["view"], string> = {
+  clients: "Клиенты",
   "inspiration-hub": "Библиотека",
   "online-group": "Online Group",
   operations: "Система",

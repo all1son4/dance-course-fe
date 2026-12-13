@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 
 import { getDatabase } from "@/db/client";
+import { listSoonDeletedClients } from "@/db/client-retention";
 import { getDatabaseEnvSelection } from "@/db/env";
 import { readOperationalDatabaseStatus } from "@/db/operational-status";
 import { countOutstandingPolishTerminalSales } from "@/db/polish-terminal-sales";
@@ -29,7 +30,7 @@ const EVENT_WINDOW_DAYS = 21;
 
 /** The admin sections an attention item or event leads to. */
 export type AdminView =
-  "inspiration-hub" | "online-group" | "operations" | "purchases" | "sales";
+  "clients" | "inspiration-hub" | "online-group" | "operations" | "purchases" | "sales";
 
 export type AttentionItem = {
   id: string;
@@ -169,6 +170,7 @@ export async function getAdminOverview(now = new Date()) {
     polishNow,
     polishPrevious,
     pulse,
+    soonDeleted,
   ] = await Promise.all([
     operationsRead,
     getCohortsOverview(now),
@@ -181,10 +183,27 @@ export async function getAdminOverview(now = new Date()) {
       ? countOutstandingPolishTerminalSales(previousMonthValue)
       : Promise.resolve(0),
     getSystemPulse(now, operationsRead),
+    listSoonDeletedClients(now),
   ]);
 
   const attention: AttentionItem[] = [];
   const add = (item: AttentionItem) => attention.push(item);
+
+  // Clients without a purchase the nightly run erases within the month: Anna may
+  // keep someone one more year (owner, 2026-12-12).
+  const firstDeleted = soonDeleted[0]?.deletesOnIso;
+  if (firstDeleted) {
+    add({
+      detail: `Без покупок и без своих действий почти два года. Первый удалится ${new Intl.DateTimeFormat(
+        "ru-RU",
+        { day: "numeric", month: "long", timeZone: "Europe/Warsaw" },
+      ).format(new Date(firstDeleted))}.`,
+      id: "clients-soon-deleted",
+      severity: "warning",
+      title: `Скоро ${plural(soonDeleted.length, "удалится", "удалятся", "удалятся")} ${soonDeleted.length} ${plural(soonDeleted.length, "человек", "человека", "человек")}`,
+      view: "clients",
+    });
+  }
 
   // System: what Stripe, mail and Telegram could not finish on their own.
   const deadLetters = operations.inbox.deadLetters + operations.outbox.deadLetters;
