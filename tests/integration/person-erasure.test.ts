@@ -285,7 +285,8 @@ test("erasing a person leaves the invoice and the unsubscribe, and nothing else 
       `gone ${person.run}`,
     ]) {
       const keys = (await searchPeople(query)).map((found) => found.key);
-      assert.ok(keys.includes(`email:${person.email}`), query);
+      // A client is found by the record, whichever of their values is searched.
+      assert.ok(keys.includes(`customer:${person.customerId}`), query);
     }
     // Every kind of record starts out with the person's data in it.
     assert.deepEqual(await tablesMentioning(traces(person)), [
