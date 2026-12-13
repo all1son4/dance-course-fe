@@ -21,12 +21,14 @@ export const formatWarsawDay = (day: string) =>
  */
 export const describeInvitedPayments = ({
   invitedParticipants,
-  invitedPayments: { awaiting, gift, paidOffsite },
+  invitedPayments: { awaiting, gift, paidOffsite, paidSite },
 }: Pick<CohortOverview["facts"], "invitedParticipants" | "invitedPayments">) => {
-  const unmarked = invitedParticipants - awaiting - gift - paidOffsite;
+  const unmarked = invitedParticipants - awaiting - gift - paidOffsite - paidSite;
   if (unmarked === invitedParticipants) return "";
   const parts = [
     gift && `${gift} ${plural(gift, "подарок", "подарка", "подарков")}`,
+    paidSite &&
+      `${paidSite} ${plural(paidSite, "оплачено", "оплачены", "оплачено")} на сайте`,
     paidOffsite &&
       `${paidOffsite} ${plural(paidOffsite, "оплачено", "оплачены", "оплачено")} вне сайта`,
     awaiting && `${awaiting} ${plural(awaiting, "оплатит", "оплатят", "оплатят")} позже`,

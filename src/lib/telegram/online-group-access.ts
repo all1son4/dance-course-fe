@@ -714,7 +714,12 @@ const ensureOnlineGroupAccessForPaymentInternal = async (
 
   const purchase = await getPurchase(paymentRecord.payment_intent_id);
 
-  if (!purchase || isUnconfirmedRenewalInvitation(purchase)) {
+  // A payment for an invitation gives no invite: the invitation keeps the one access.
+  if (
+    !purchase ||
+    purchase.settlesInvitationId ||
+    isUnconfirmedRenewalInvitation(purchase)
+  ) {
     return [];
   }
 

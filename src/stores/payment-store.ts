@@ -52,6 +52,10 @@ type StripeIntentErrorCode =
   | "consent_evidence_failed"
   | "hub_discount_verification_required"
   | "invalid_customer_data"
+  | "invitation_invalid"
+  | "invitation_paid"
+  | "invitation_payment_in_progress"
+  | "invitation_unavailable"
   | "missing_client_secret"
   | "missing_secret_key"
   | "offer_changed"
@@ -84,8 +88,26 @@ export type PaymentCheckoutDraft = {
   validationLocale: PaymentValidationLocale;
 };
 
+/**
+ * The pay link of an invitation (owner, 2026-12-13): its own product and tariff,
+ * whatever the sales switches say, with the invitation's name and email filled in.
+ */
+export type CheckoutInvitation = {
+  cohortTitle: string | null;
+  email: string;
+  fullName: string;
+  /** «Мой доступ» of the invitation's person, for «already paid»; null without one. */
+  myAccessPath: string | null;
+  offerId: string;
+  productId: string;
+  /** The form; or what the link says instead: paid already, no longer valid. */
+  state: "paid" | "ready" | "unavailable";
+  token: string;
+};
+
 export type PaymentStoreInitialization = {
   currency: SupportedCheckoutCurrency;
+  invitation?: CheckoutInvitation | null;
   offerId?: string | null;
   productId?: string | null;
   renewalCampaignSlug?: string | null;
@@ -195,6 +217,8 @@ export class PaymentStore {
   stripeIntentStateRevision = 0;
   sellableProducts: SellableProduct[] = SELLABLE_PRODUCTS_LIST;
   renewalCampaignSlug = "";
+  /** Set on an invitation's pay link; its selection is fixed. */
+  invitation: CheckoutInvitation | null = null;
   /**
    * The server priced the offer differently from the screen (a campaign has just
    * ended): the page reloads its catalogue, which clears this.
@@ -225,12 +249,23 @@ export class PaymentStore {
     );
 
     if (initialization) {
+      const { invitation } = initialization;
+      this.invitation = invitation ?? null;
+
+      if (invitation) {
+        this.customerData = {
+          ...this.customerData,
+          email: invitation.email,
+          fullName: invitation.fullName,
+        };
+      }
+
       // Select against the local catalogue first; applying the authoritative
       // rows afterwards derives ready/closed/unavailable for that exact link
       // before the first server render and client hydration.
       this.configureCheckoutSelection({
-        offerId: initialization.offerId,
-        productId: initialization.productId,
+        offerId: invitation?.offerId ?? initialization.offerId,
+        productId: invitation?.productId ?? initialization.productId,
       });
       this.initializeCheckoutCurrency(initialization.currency);
       this.setRenewalCampaignSlug(initialization.renewalCampaignSlug);
@@ -393,12 +428,13 @@ export class PaymentStore {
       // A link can point at a product the authoritative catalogue no longer
       // sells. The catalogue itself is fine, so restore the default selection
       // and let the stale-link notice explain; "unavailable" would promise
-      // that retrying helps when it cannot. A renewal checkout must keep its
-      // exact target, so it still degrades to unavailable.
-      const fallbackProduct = this.renewalCampaignSlug
-        ? null
-        : (products.find((product) => product.id === DEFAULT_CHECKOUT_PRODUCT.id) ??
-          null);
+      // that retrying helps when it cannot. A renewal checkout and a pay link must
+      // keep their exact target, so they still degrade to unavailable.
+      const fallbackProduct =
+        this.renewalCampaignSlug || this.invitation
+          ? null
+          : (products.find((product) => product.id === DEFAULT_CHECKOUT_PRODUCT.id) ??
+            null);
       const fallbackOffer = fallbackProduct
         ? getDefaultProductOffer(fallbackProduct)
         : null;
@@ -418,7 +454,7 @@ export class PaymentStore {
 
     // A closed product stays in the catalogue so its title and price still render;
     // only the payment step is withheld.
-    if (!isOfferSaleOpen(nextProduct, nextOffer)) {
+    if (!this.isSaleOpenForCheckout(nextProduct, nextOffer)) {
       this.setSalesClosed();
       return;
     }
@@ -452,11 +488,14 @@ export class PaymentStore {
   }
 
   applyCheckoutDraft(draft: Partial<PaymentCheckoutDraft>) {
-    const nextProduct =
-      this.getSellableProductById(draft.selectedProductId) ?? this.selectedProduct;
-    const nextOffer =
-      this.getSellableProductOfferById(nextProduct, draft.selectedOfferId) ??
-      getDefaultProductOffer(nextProduct);
+    // A pay link pays for its own invitation, whatever the last checkout was.
+    const nextProduct = this.invitation
+      ? this.selectedProduct
+      : (this.getSellableProductById(draft.selectedProductId) ?? this.selectedProduct);
+    const nextOffer = this.invitation
+      ? this.selectedOffer
+      : (this.getSellableProductOfferById(nextProduct, draft.selectedOfferId) ??
+        getDefaultProductOffer(nextProduct));
     const nextCurrency = getResolvedCheckoutCurrency(
       draft.selectedCurrency ?? this.selectedCurrency,
     );
@@ -585,8 +624,23 @@ export class PaymentStore {
   /** A known catalogue follows the chosen offer; "loading"/"unavailable" stay as they are. */
   private syncCatalogStatus(product: SellableProduct, offer: SellableProductOffer) {
     if (this.catalogStatus === "closed" || this.catalogStatus === "ready") {
-      this.catalogStatus = isOfferSaleOpen(product, offer) ? "ready" : "closed";
+      this.catalogStatus = this.isSaleOpenForCheckout(product, offer)
+        ? "ready"
+        : "closed";
     }
+  }
+
+  /** The switches close the catalogue, never a pay link: it pays for access already given. */
+  private isSaleOpenForCheckout(product: SellableProduct, offer: SellableProductOffer) {
+    return this.invitation ? true : isOfferSaleOpen(product, offer);
+  }
+
+  /** What the server said of the pay link: paid meanwhile, or no longer valid. */
+  private setInvitationState(state: CheckoutInvitation["state"]) {
+    if (!this.invitation || this.invitation.state === state) return;
+
+    this.invitation = { ...this.invitation, state };
+    this.clearStripeIntentState(false);
   }
 
   private applyDefaultLessonLanguage() {
@@ -799,6 +853,7 @@ export class PaymentStore {
         checkoutSessionId: this.checkoutSessionId,
         customerData: this.normalizedCustomerData,
         currency,
+        ...(this.invitation ? { invitationToken: this.invitation.token } : {}),
         offerId: this.selectedOffer.id,
         productId: this.selectedProduct.id,
         renewalCampaignSlug: this.renewalCampaignSlug,
@@ -825,6 +880,13 @@ export class PaymentStore {
     customerKey: string,
   ) {
     runInAction(() => {
+      // A pay link keeps one open payment: the server has just closed the one of
+      // the other currency, so it must not be mounted again on a switch back.
+      if (this.invitation) {
+        this.stripeClientSecrets = {};
+        this.stripePaymentIntentIds = {};
+        this.stripeIntentCustomerKeys = {};
+      }
       this.stripeClientSecrets = {
         ...this.stripeClientSecrets,
         [currency]: data.clientSecret ?? "",
@@ -877,7 +939,14 @@ export class PaymentStore {
       // A tab opened before the switch was flipped still believes the catalogue
       // is ready. The server just said otherwise, so settle into the closed
       // state instead of leaving a live-looking form behind an error line.
-      if (errorCode === "sales_closed") {
+      if (errorCode === "invitation_paid") {
+        this.setInvitationState("paid");
+      } else if (
+        errorCode === "invitation_invalid" ||
+        errorCode === "invitation_unavailable"
+      ) {
+        this.setInvitationState("unavailable");
+      } else if (errorCode === "sales_closed") {
         this.setSalesClosed();
       } else if (
         errorCode === "catalog_unavailable" ||
@@ -959,12 +1028,18 @@ export class PaymentStore {
 
   resetCheckoutForm({ cancelActiveIntents = true } = {}) {
     const previousCheckoutSessionId = this.checkoutSessionId;
-    const defaultProduct = this.defaultProduct;
-    const defaultOffer = getDefaultProductOffer(defaultProduct);
+    // A pay link starts over on its own invitation, never on the default product.
+    const { invitation } = this;
+    const defaultProduct = invitation ? this.selectedProduct : this.defaultProduct;
+    const defaultOffer = invitation
+      ? this.selectedOffer
+      : getDefaultProductOffer(defaultProduct);
 
     this.clearStripeIntentState(cancelActiveIntents, previousCheckoutSessionId);
     this.checkoutSessionId = createCheckoutSessionId();
-    this.customerData = normalizePaymentCustomerDataDraft();
+    this.customerData = normalizePaymentCustomerDataDraft(
+      invitation ? { email: invitation.email, fullName: invitation.fullName } : {},
+    );
     this.customerErrors = {};
     this.lessonLanguageChosen = false;
     this.touchedFields = {};
@@ -1081,7 +1156,7 @@ export class PaymentStore {
   private get customerSchema() {
     return getPaymentCustomerSchema(
       this.validationLocale,
-      getPaymentContactField(this.renewalCampaignSlug),
+      getPaymentContactField(this.renewalCampaignSlug, Boolean(this.invitation)),
     );
   }
 

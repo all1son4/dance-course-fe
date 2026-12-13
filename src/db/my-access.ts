@@ -99,11 +99,27 @@ export async function findMyAccessCustomerIdForPaymentIntent(
   paymentIntentId: string,
 ): Promise<string | null> {
   const [purchase] = await database
-    .select({ customerId: purchases.customerId, email: purchases.customerEmailSnapshot })
+    .select({
+      customerId: purchases.customerId,
+      email: purchases.customerEmailSnapshot,
+      settlesInvitationId: purchases.settlesInvitationId,
+    })
     .from(purchases)
     .where(eq(purchases.paymentIntentId, paymentIntentId))
     .limit(1);
   if (!purchase) return null;
+
+  // A payment for an invitation leads to the page of the invitation's person, where
+  // its access is, even when the payment was made under another address.
+  if (purchase.settlesInvitationId) {
+    const [invitation] = await database
+      .select({ customerId: purchases.customerId })
+      .from(purchases)
+      .where(eq(purchases.id, purchase.settlesInvitationId))
+      .limit(1);
+    if (invitation?.customerId) return invitation.customerId;
+  }
+
   if (purchase.customerId) return purchase.customerId;
 
   const normalizedEmail = normalizeEmail(purchase.email);
@@ -274,7 +290,15 @@ export async function readMyAccessSnapshot(
       telegramUserId: purchases.telegramUserId,
     })
     .from(purchases)
-    .where(and(eq(purchases.outcome, "succeeded"), purchaseOfPerson(person)))
+    .where(
+      and(
+        eq(purchases.outcome, "succeeded"),
+        purchaseOfPerson(person),
+        // A payment for an invitation is no purchase of its own here: the invitation
+        // is the card, its date and its step; it now reads «paid on the site».
+        isNull(purchases.settlesInvitationId),
+      ),
+    )
     .orderBy(boughtAt);
 
   const ids = purchaseRows.map((row) => row.id);

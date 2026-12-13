@@ -83,3 +83,15 @@ test("an invitation paid past the site is a paid purchase, a gift or an unpaid o
   };
   assert.equal(hasFreshmanAchievement([longAgo, purchase("2026-11-22")], now), false);
 });
+
+test("an invitation paid through its pay link counts as paid, like one paid past the site", () => {
+  const invitation = (invitationPayment: "awaiting" | "paid_site" | "paid_offsite") => ({
+    ...purchase("2026-10-01", 0),
+    cohortId: "cohort-3",
+    invitationPayment,
+  });
+
+  assert.equal(hasFreshmanAchievement([invitation("awaiting")], now), false);
+  assert.equal(hasFreshmanAchievement([invitation("paid_site")], now), true);
+  assert.equal(hasFreshmanAchievement([invitation("paid_offsite")], now), true);
+});

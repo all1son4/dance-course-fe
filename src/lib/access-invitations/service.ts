@@ -67,6 +67,7 @@ import {
 } from "@/lib/telegram/online-group-membership";
 import { DAY_MS } from "@/lib/time";
 
+import { closeInvitationCheckoutInStripe } from "./checkout";
 import { buildInvitationUrl } from "./link";
 import { isInvitationPayment } from "./payment";
 
@@ -464,10 +465,24 @@ export async function recheckInvitationMembership(
 export async function revokeAccessInvitation(
   purchaseId: string,
 ): Promise<
-  "revoked" | "not_found" | "already_revoked" | "already_used" | "telegram_failed"
+  | "revoked"
+  | "not_found"
+  | "already_revoked"
+  | "already_used"
+  | "paid"
+  | "payment_in_progress"
+  | "telegram_failed"
 > {
   const check = await checkInvitationRevocation(purchaseId);
   if (!check.revocable) return check.reason;
+
+  // A payment through the pay link already at the bank keeps the invitation: ask
+  // before the Telegram links are gone, not after.
+  const openIntentId = (await readAccessInvitation(purchaseId))
+    ?.invitationPaymentIntentId;
+  if (openIntentId && (await closeInvitationCheckoutInStripe(openIntentId)) === "busy") {
+    return "payment_in_progress";
+  }
 
   try {
     for (const invite of check.issuedInvites) {
@@ -478,7 +493,10 @@ export async function revokeAccessInvitation(
     return "telegram_failed";
   }
 
-  return markInvitationRevokedInDatabase({ purchaseId });
+  return markInvitationRevokedInDatabase({
+    closeCheckout: closeInvitationCheckoutInStripe,
+    purchaseId,
+  });
 }
 
 /* ---------- What a person has: email, page ---------- */
