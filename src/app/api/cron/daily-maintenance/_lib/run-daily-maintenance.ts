@@ -1,3 +1,4 @@
+import { deleteExpiredClients } from "@/db/client-retention";
 import { pruneExpiredPersonalData } from "@/db/data-retention";
 import {
   deleteOldNightlyRuns,
@@ -30,6 +31,7 @@ import { revokeExpiredOnlineGroupHubAccess } from "@/lib/telegram/online-group-h
 const ACCESS_REVOCATION_BUDGET_MS = 120_000;
 
 export const dailyMaintenanceSteps = {
+  deleteExpiredClients,
   deleteExpiredSignupAnswers,
   deleteOldNightlyRuns,
   deleteOldOperationalEvents,
@@ -122,6 +124,18 @@ export async function runDailyMaintenance(
     logSafeError("Daily maintenance: failed to delete expired sign-up answers", error);
     signupAnswersError = "delete_expired_signup_answers_failed";
     failedSteps.push("signup_answers");
+  }
+
+  // Clients without a purchase: 24 months after their own last action, or the
+  // day Anna kept them to. After the answers, so their form lines are written.
+  let clientsError: string | null = null;
+  let clientsDeleted: number | null = null;
+  try {
+    clientsDeleted = await steps.deleteExpiredClients(now);
+  } catch (error) {
+    logSafeError("Daily maintenance: failed to delete expired clients", error);
+    clientsError = "delete_expired_clients_failed";
+    failedSteps.push("clients");
   }
 
   // Each sweep keeps its own result when the other one fails.
@@ -342,6 +356,8 @@ export async function runDailyMaintenance(
       oldEventsDeleted,
       signupAnswersError,
       signupAnswersDeleted,
+      clientsError,
+      clientsDeleted,
       polishTerminalReminderError,
       polishTerminalReminderResult,
       failedSteps,

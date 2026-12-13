@@ -15,6 +15,7 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode,
   useEffect,
+  useId,
   useMemo,
   useRef,
   useState,
@@ -55,7 +56,7 @@ import {
   WorkspaceSecondary,
 } from "../styles/workspace-shared.styles";
 import { ConfirmDialog, useToast } from "../ui/feedback";
-import { Fact, Input, Select } from "../ui/forms";
+import { Fact, Field, Input, Select } from "../ui/forms";
 import {
   AdminButton,
   Callout,
@@ -67,11 +68,12 @@ import {
   NetworkIcon,
   Panel,
   Row,
+  SegmentedTabs,
   Skeleton,
   Stack,
   TextButton,
 } from "../ui/primitives";
-import { CellPrimary, DataTable, TableScroller } from "../ui/table";
+import { CellPrimary, CellSecondary, DataTable, TableScroller } from "../ui/table";
 import {
   ContactsDialog,
   type ContactsDraft,
@@ -737,6 +739,108 @@ const ClientsListPanel = ({
   );
 };
 
+/* ---------- Soon deleted ---------- */
+
+/**
+ * «Скоро удалятся» (owner, 2026-12-12): clients without a purchase whose day comes
+ * within the month. Anna keeps someone one more year, with a reason.
+ */
+const SoonDeletedPanel = ({
+  busy,
+  clients,
+  onKeep,
+  onOpen,
+}: {
+  busy: boolean;
+  clients: ClientListRow[];
+  onKeep: (client: ClientListRow, reason: string) => Promise<boolean>;
+  onOpen: (key: string) => void;
+}) => {
+  const reasonId = useId();
+  const [keeping, setKeeping] = useState<ClientListRow | null>(null);
+  const [reason, setReason] = useState("");
+  return (
+    <Panel
+      title="Скоро удалятся"
+      description="Эти люди ничего не покупали, и почти два года от них не было ни анкет, ни других действий. Ночная чистка удалит каждого в указанный день вместе с историей анкет, заметкой и метками. Оставь тех, кто ещё нужен: срок сдвинется на год."
+    >
+      {clients.length === 0 ? (
+        <Meta>В ближайший месяц никто не удалится.</Meta>
+      ) : (
+        <TableScroller>
+          <DataTable aria-label="Скоро удалятся">
+            <thead>
+              <tr>
+                <th>Имя</th>
+                <th>Последнее</th>
+                <th>Удалится</th>
+                <th aria-label="Действия" />
+              </tr>
+            </thead>
+            <tbody>
+              {clients.map((client) => (
+                <tr key={client.key}>
+                  <td data-label="Имя">
+                    <NameButton type="button" onClick={() => onOpen(client.key)}>
+                      {client.name}
+                    </NameButton>
+                    {client.email && <CellSecondary>{client.email}</CellSecondary>}
+                  </td>
+                  <td data-label="Последнее">
+                    <Highlight client={client} />
+                  </td>
+                  <td data-label="Удалится" data-nowrap>
+                    {shortDate(client.deletesOnIso ?? "")}
+                  </td>
+                  <td data-actions>
+                    <AdminButton
+                      size="sm"
+                      disabled={busy}
+                      onClick={() => {
+                        setReason("");
+                        setKeeping(client);
+                      }}
+                    >
+                      Оставить ещё на год
+                    </AdminButton>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </DataTable>
+        </TableScroller>
+      )}
+      <ConfirmDialog
+        open={Boolean(keeping)}
+        busy={busy}
+        title={`Оставить ${keeping?.name ?? ""} ещё на год?`}
+        description="Срок сдвинется на год от сегодняшнего дня. Причина останется в карточке."
+        confirmLabel="Оставить"
+        confirmDisabled={!reason.trim()}
+        onCancel={() => setKeeping(null)}
+        onConfirm={() => {
+          if (!keeping) return;
+          void onKeep(keeping, reason.trim()).then((done) => done && setKeeping(null));
+        }}
+      >
+        <Field
+          htmlFor={reasonId}
+          label="Зачем оставить"
+          hint="Например: ждёт офлайн-группу весной."
+        >
+          <Input
+            id={reasonId}
+            value={reason}
+            maxLength={200}
+            autoComplete="off"
+            onChange={(event) => setReason(event.target.value)}
+          />
+        </Field>
+      </ConfirmDialog>
+    </Panel>
+  );
+};
+
 /* ---------- The card ---------- */
 
 /** Why the data cannot be erased yet, and from which day it can. */
@@ -1169,6 +1273,7 @@ export const ClientsWorkspace = ({ onUnauthorized }: ClientsWorkspaceProps) => {
   const [toolBusy, setToolBusy] = useState(false);
   const [contacts, setContacts] = useState<ContactsState | null>(null);
   const [deletingMark, setDeletingMark] = useState<ClientMark | null>(null);
+  const [tab, setTab] = useState<"all" | "soon">("all");
   const sequence = useRef(0);
   const listScroll = useRef(0);
 
@@ -1326,6 +1431,19 @@ export const ClientsWorkspace = ({ onUnauthorized }: ClientsWorkspaceProps) => {
       void refresh();
     }
   };
+
+  const keep = async (client: ClientListRow, reason: string) => {
+    const result = await tool<object>(
+      { action: "keep", key: client.key, reason },
+      `${client.name} останется ещё на год`,
+    );
+    if (result.ok) void loadList();
+    return result.ok;
+  };
+
+  const soon = (list?.clients ?? [])
+    .filter((client) => client.soon)
+    .sort((a, b) => (a.deletesOnIso ?? "").localeCompare(b.deletesOnIso ?? ""));
 
   const markAction = async (body: Record<string, unknown>, done: string) => {
     const result = await tool<object>({ action: "marks", ...body }, done);
@@ -1487,31 +1605,49 @@ export const ClientsWorkspace = ({ onUnauthorized }: ClientsWorkspaceProps) => {
           </PlainList>
         </Callout>
       )}
-      <ClientsListPanel
-        busy={busy !== ""}
-        extras={extras}
-        filters={filters}
-        list={list}
-        onAdd={() =>
-          setContacts({
-            error: null,
-            fieldErrors: {},
-            initial: {
-              country: "",
-              email: "",
-              fullName: "",
-              instagram: "",
-              telegram: "",
-            },
-            key: null,
-            mode: "add",
-            similar: [],
-          })
-        }
-        onFilters={setFilters}
-        onMarksSettings={() => setMarksOpen(true)}
-        onOpen={(key) => void open(key)}
+      <SegmentedTabs
+        label="Списки клиентов"
+        value={tab}
+        onChange={setTab}
+        items={[
+          { id: "all", label: "Все" },
+          { count: soon.length, id: "soon", label: "Скоро удалятся" },
+        ]}
       />
+      {tab === "soon" ? (
+        <SoonDeletedPanel
+          busy={toolBusy}
+          clients={soon}
+          onKeep={keep}
+          onOpen={(key) => void open(key)}
+        />
+      ) : (
+        <ClientsListPanel
+          busy={busy !== ""}
+          extras={extras}
+          filters={filters}
+          list={list}
+          onAdd={() =>
+            setContacts({
+              error: null,
+              fieldErrors: {},
+              initial: {
+                country: "",
+                email: "",
+                fullName: "",
+                instagram: "",
+                telegram: "",
+              },
+              key: null,
+              mode: "add",
+              similar: [],
+            })
+          }
+          onFilters={setFilters}
+          onMarksSettings={() => setMarksOpen(true)}
+          onOpen={(key) => void open(key)}
+        />
+      )}
     </Stack>
   );
 };
