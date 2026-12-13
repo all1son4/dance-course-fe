@@ -27,6 +27,7 @@ const fakeSteps = (overrides: Partial<DailyMaintenanceSteps> = {}) => {
       return value;
     };
   const steps: DailyMaintenanceSteps = {
+    deleteExpiredClients: done("clients", 0),
     deleteExpiredSignupAnswers: done("signup_answers", 0),
     deleteOldNightlyRuns: done("old_runs", 0),
     deleteOldOperationalEvents: done("old_events", 0),

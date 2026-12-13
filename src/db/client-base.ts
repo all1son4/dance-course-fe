@@ -8,11 +8,14 @@ import {
   firstSeenOf,
   highlightOf,
   isBuyer,
+  keptUntilOf,
   lastActivityOf,
   purchaseCountOf,
+  SOON_DELETED_DAYS,
 } from "@/lib/admin/client-base";
 import { ERASED_PERSON_NAME } from "@/lib/admin/person-key";
 import { getAdminPurchaseLine } from "@/lib/sellable-products-localization";
+import { DAY_MS } from "@/lib/time";
 
 import { getDatabase } from "./client";
 import { type ClientMark, listClientMarks } from "./client-tools";
@@ -26,6 +29,12 @@ import { customerMarkLinks, customers } from "./schema";
 
 export type ClientListRow = {
   buyer: boolean;
+  /** Without a purchase: the day the nightly cleanup erases them (owner, 2026-12-12). */
+  deletesOnIso: string | null;
+  /** Anna's reason when she kept them one more year. */
+  keptReason: string | null;
+  /** Their day comes within the month: listed in «Скоро удалятся». */
+  soon: boolean;
   country: string | null;
   email: string | null;
   filters: string[];
@@ -50,7 +59,8 @@ export type ClientList = {
 
 const handle = (value: string | null) => value?.trim().replace(/^@+/u, "") || null;
 
-export async function listClientBase(): Promise<ClientList> {
+export async function listClientBase(now = new Date()): Promise<ClientList> {
+  const soonHorizon = now.getTime() + SOON_DELETED_DAYS * DAY_MS;
   const db = getDatabase();
   const people = await db
     .select({
@@ -61,6 +71,8 @@ export async function listClientBase(): Promise<ClientList> {
       fullName: customers.fullName,
       id: customers.id,
       instagram: customers.instagramUsername,
+      keptReason: customers.keptReason,
+      keptUntil: customers.keptUntil,
       telegram: customers.telegramUsername,
     })
     .from(customers)
@@ -163,14 +175,20 @@ export async function listClientBase(): Promise<ClientList> {
       .sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime())[0]?.name;
     const telegram = handle(person.telegram);
 
+    const buyer = isBuyer(facts);
+    const activity = lastActivityOf(facts);
+    const deletesOn = buyer ? null : keptUntilOf(activity, person.keptUntil);
     return {
-      buyer: isBuyer(facts),
+      buyer,
+      deletesOnIso: deletesOn?.toISOString() ?? null,
+      soon: deletesOn !== null && deletesOn.getTime() <= soonHorizon,
+      keptReason: buyer ? null : person.keptReason,
       country: person.country?.trim() || null,
       email: person.email,
       filters: options.map((option) => option.key),
       instagram: handle(person.instagram),
       key: `customer:${person.id}`,
-      lastActivityIso: lastActivityOf(facts).at.toISOString(),
+      lastActivityIso: activity.at.toISOString(),
       markIds: (marksOf.get(person.id) ?? []).map((link) => link.mark_id),
       name:
         person.fullName?.trim() ||
