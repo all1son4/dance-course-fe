@@ -19,6 +19,7 @@ import { getAdminPurchaseLine } from "@/lib/sellable-products-localization";
 import { DAY_MS } from "@/lib/time";
 
 import { getDatabase } from "./client";
+import { readClientGroups } from "./client-groups";
 import {
   accessEntitlements,
   customerFormTraces,
@@ -185,6 +186,18 @@ export const collectPersonRecords = async (
     .select({ customerId: purchases.customerId })
     .from(purchases)
     .where(anyOf(within(purchaseEmail, keyEmails), within(purchases.id, keyPurchases)));
+  const found = await db
+    .select({ id: customers.id })
+    .from(customers)
+    .where(
+      anyOf(
+        within(emailOf(sql`${customers.normalizedEmail}`), keyEmails),
+        within(customers.id, unique(named.map((row) => row.customerId))),
+        within(customers.id, keyCustomers),
+      ),
+    );
+  // Records Anna joined are one person: every record of the group comes along.
+  const groups = await readClientGroups(db);
   const people = await db
     .select({
       email: emailOf(sql`${customers.normalizedEmail}`),
@@ -194,9 +207,7 @@ export const collectPersonRecords = async (
     .from(customers)
     .where(
       anyOf(
-        within(emailOf(sql`${customers.normalizedEmail}`), keyEmails),
-        within(customers.id, unique(named.map((row) => row.customerId))),
-        within(customers.id, keyCustomers),
+        within(customers.id, unique(found.flatMap((row) => groups.membersOf(row.id)))),
       ),
     );
   const customerIds = people.map((row) => row.id);
@@ -439,6 +450,8 @@ export type PersonCard = ErasureObstacles & {
     keptUntilIso: string | null;
     id: string;
     lastActivity: { atIso: string; what: string };
+    /** Records joined to this person (the main record is the card itself). */
+    linked: { email: string | null; key: string; name: string; purchases: number }[];
     markIds: string[];
     note: string | null;
     since: { atIso: string; how: string };
@@ -488,12 +501,14 @@ const describeClient = ({
   answers,
   customer,
   facts,
+  linked,
   markIds,
   purchases: bought,
 }: {
   answers: { answer: typeof signupAnswers.$inferSelect; title: string }[];
   customer: typeof customers.$inferSelect;
   facts: ClientFacts;
+  linked: NonNullable<PersonCard["client"]>["linked"];
   markIds: string[];
   purchases: (typeof purchases.$inferSelect)[];
 }): NonNullable<PersonCard["client"]> => {
@@ -503,7 +518,7 @@ const describeClient = ({
   )[0];
   const firstForm = [...facts.forms].sort((a, b) => a.at.getTime() - b.at.getTime())[0];
   const since = customer.addedByHand
-    ? { at: customer.createdAt, how: "добавлено вручную" }
+    ? { at: facts.createdAt, how: "добавлено вручную" }
     : firstPurchase && (!firstForm || firstPurchase.at <= firstForm.at)
       ? {
           at: firstPurchase.at,
@@ -511,7 +526,7 @@ const describeClient = ({
         }
       : firstForm
         ? { at: firstForm.at, how: "из анкеты" }
-        : { at: customer.createdAt, how: "запись в базе" };
+        : { at: facts.createdAt, how: "запись в базе" };
 
   const sources = [
     ...answers.map(({ answer, title }) => ({
@@ -570,11 +585,19 @@ const describeClient = ({
       : keptUntilOf(lastActivity, customer.keptUntil).toISOString(),
     id: customer.id,
     lastActivity: { atIso: lastActivity.at.toISOString(), what: lastActivity.what },
+    linked,
     markIds,
     note: customer.note,
     since: { atIso: since.at.toISOString(), how: since.how },
     telegramOnly: !customer.normalizedEmail && Boolean(customer.telegramUserId),
   };
+};
+
+const keptOf = (rows: { keptReason: string | null; keptUntil: Date | null }[]) => {
+  const kept = rows
+    .filter((row) => row.keptUntil !== null)
+    .sort((a, b) => b.keptUntil!.getTime() - a.keptUntil!.getTime())[0];
+  return { keptReason: kept?.keptReason ?? null, keptUntil: kept?.keptUntil ?? null };
 };
 
 /** The person's card in the admin, or null when the site keeps nothing about them. */
@@ -669,24 +692,48 @@ export const readPersonCard = async (
       round: trace.roundLabel,
     })),
   ].sort((a, b) => b.atIso.localeCompare(a.atIso));
-  const customer = customerRows[0] ?? null;
-  const markRows = customer
+  const groups = await readClientGroups(db);
+  const rootId = records.customerIds[0] ? groups.rootOf(records.customerIds[0]) : null;
+  const customer =
+    customerRows.find((row) => row.id === rootId) ?? customerRows[0] ?? null;
+  const markRows = records.customerIds.length
     ? await db
-        .select({ markId: customerMarkLinks.markId })
+        .selectDistinct({ markId: customerMarkLinks.markId })
         .from(customerMarkLinks)
-        .where(eq(customerMarkLinks.customerId, customer.id))
+        .where(inArray(customerMarkLinks.customerId, records.customerIds))
     : [];
+  // A joined person came in with their first record; Anna's latest keep holds.
+  const handAdded = customerRows.every((row) => row.addedByHand);
+  const firstRecordAt = new Date(
+    Math.min(...customerRows.map((row) => row.createdAt.getTime())),
+  );
+  const linked = customerRows
+    .filter((row) => row.id !== customer?.id)
+    .map((row) => ({
+      email: row.normalizedEmail,
+      key: `customer:${row.id}`,
+      name: row.fullName?.trim() || row.normalizedEmail || "Без имени",
+      purchases: bought.filter(
+        (purchase) =>
+          purchase.outcome === "succeeded" &&
+          (purchase.customerId === row.id ||
+            (row.normalizedEmail !== null &&
+              purchase.customerEmailSnapshot?.trim().toLowerCase() ===
+                row.normalizedEmail)),
+      ).length,
+    }));
   const client = customer
     ? describeClient({
+        linked,
         markIds: markRows.map((row) => row.markId),
         answers: answerRows.map((row) => ({
           answer: row.answer,
           title: row.titleRu ?? row.titleEn,
         })),
-        customer,
+        customer: { ...customer, ...keptOf(customerRows), addedByHand: handAdded },
         facts: {
-          addedByHand: customer.addedByHand,
-          createdAt: customer.createdAt,
+          addedByHand: handAdded,
+          createdAt: firstRecordAt,
           forms: forms.map((line) => ({
             at: new Date(line.atIso),
             formId: null,

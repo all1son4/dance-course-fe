@@ -68,6 +68,9 @@ test("the same name in any order, with a short form of the first name", () => {
   assert.equal(sameName("Kowalska Anna", "Anna Kowalska"), true);
   assert.equal(sameName("Zofia Lewandowska", "Зофья Левандовская"), true);
   assert.equal(sameName("Kasia Wiśniewska", "Katarzyna Wiśniewska"), true);
+  // Typed without the Polish marks.
+  assert.equal(sameName("Kasia Wiśniewska", "Katarzyna Wisniewska"), true);
+  assert.equal(sameName("Małgorzata Żak", "Malgorzata Zak"), true);
   assert.equal(sameName("Olena Shevchenko", "Елена Шевченко"), true);
 });
 

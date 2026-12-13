@@ -24,6 +24,7 @@ import styled from "styled-components";
 
 import { getLocalizedCountryOptions } from "@/constants/countries";
 import type { ClientList, ClientListRow } from "@/db/client-base";
+import type { SimilarPairView } from "@/db/client-similar";
 import type { ClientMark } from "@/db/client-tools";
 import type { PersonCard, PersonSearchResult } from "@/db/person-data";
 import { erasableFrom, type PersonAccess } from "@/lib/admin/person-access";
@@ -74,6 +75,7 @@ import {
   TextButton,
 } from "../ui/primitives";
 import { CellPrimary, CellSecondary, DataTable, TableScroller } from "../ui/table";
+import { CardSimilar, LinkedRecords, MergeDialog, SimilarPanel } from "./client-merge";
 import {
   ContactsDialog,
   type ContactsDraft,
@@ -87,6 +89,8 @@ import {
 type ClientsWorkspaceProps = { onUnauthorized: () => void };
 
 const ERROR_TEXTS: Record<string, string> = {
+  already_merged: "Эти записи уже один человек.",
+  not_merged: "Эта запись уже отдельная.",
   mark_exists: "Такая метка уже есть.",
   mark_label_invalid: "Название метки: от 1 до 40 знаков.",
   text_too_long: "Слишком длинная заметка: до 4000 знаков.",
@@ -181,7 +185,13 @@ const NO_FILTERS: ListFilters = {
 };
 
 const matchesQuery = (client: ClientListRow, query: string) => {
-  const text = [client.name, client.email, client.instagram, client.telegram]
+  const text = [
+    client.name,
+    client.email,
+    ...client.otherEmails,
+    client.instagram,
+    client.telegram,
+  ]
     .filter(Boolean)
     .join(" ")
     .toLowerCase();
@@ -438,10 +448,13 @@ const RowHandles = ({
     <Muted>Нет</Muted>
   );
 
-const RowEmail = ({ email }: { email: string }) => (
-  <CopyContact label="почту" text={email}>
-    <EmailText email={email} />
-  </CopyContact>
+const RowEmail = ({ email, more = 0 }: { email: string; more?: number }) => (
+  <span>
+    <CopyContact label="почту" text={email}>
+      <EmailText email={email} />
+    </CopyContact>
+    {more > 0 && <Muted> и ещё {more}</Muted>}
+  </span>
 );
 
 const ClientRows = ({
@@ -480,7 +493,11 @@ const ClientRows = ({
                 </Stack>
               </td>
               <td>
-                {client.email ? <RowEmail email={client.email} /> : <Muted>Нет</Muted>}
+                {client.email ? (
+                  <RowEmail email={client.email} more={client.otherEmails.length} />
+                ) : (
+                  <Muted>Нет</Muted>
+                )}
               </td>
               <td>
                 <RowHandles client={client} />
@@ -504,7 +521,9 @@ const ClientRows = ({
             <MarkChips ids={client.markIds} marks={marks} />
             <Highlight client={client} />
             <CardLines>
-              {client.email && <RowEmail email={client.email} />}
+              {client.email && (
+                <RowEmail email={client.email} more={client.otherEmails.length} />
+              )}
               <RowHandles client={client} inline />
             </CardLines>
           </article>
@@ -873,8 +892,14 @@ const TAKE_FIELD = {
   Страна: "country",
 } as const;
 
+type LinkedRecord = NonNullable<PersonCard["client"]>["linked"][number];
+
 type ClientTools = {
   marks: ClientMark[];
+  onCompare: (pair: SimilarPairView) => void;
+  onDistinct: (pair: SimilarPairView, on: boolean) => void;
+  onUnmerge: (record: LinkedRecord) => void;
+  similar: SimilarPairView[];
   onEdit: () => void;
   onMarksSettings: () => void;
   onSaveNote: (note: string) => void;
@@ -1127,6 +1152,9 @@ const PersonDetails = ({
           Сотрутся имя, почта, ники, адрес, Telegram, анкеты с их историей и рассылки. От
           покупок останутся инвойс, дата, сумма, продукт и страна: их нужно хранить для
           бухгалтерии.
+          {person.client?.linked.length
+            ? " Объединённые записи сотрутся вместе с этой: это один человек."
+            : ""}
         </Meta>
         {blocked && <BlockedCallout person={person} />}
         <Row>
@@ -1163,6 +1191,16 @@ const PersonDetails = ({
             {historyPanels}
           </WorkspacePrimary>
           <WorkspaceSecondary>
+            <CardSimilar
+              busy={tools.toolBusy}
+              pairs={tools.similar.filter(
+                (pair) => pair.a.key === person.key || pair.b.key === person.key,
+              )}
+              selfKey={person.key}
+              onCompare={tools.onCompare}
+              onDistinct={tools.onDistinct}
+              onOpen={onOpen}
+            />
             <Panel
               title="Метки"
               pinActions
@@ -1187,6 +1225,11 @@ const PersonDetails = ({
                 onSave={tools.onSaveNote}
               />
             </Panel>
+            <LinkedRecords
+              busy={tools.toolBusy}
+              linked={client.linked}
+              onUnmerge={tools.onUnmerge}
+            />
             {erasePanel}
           </WorkspaceSecondary>
         </WorkspaceGrid>
@@ -1273,7 +1316,17 @@ export const ClientsWorkspace = ({ onUnauthorized }: ClientsWorkspaceProps) => {
   const [toolBusy, setToolBusy] = useState(false);
   const [contacts, setContacts] = useState<ContactsState | null>(null);
   const [deletingMark, setDeletingMark] = useState<ClientMark | null>(null);
-  const [tab, setTab] = useState<"all" | "soon">("all");
+  const [tab, setTab] = useState<"all" | "similar" | "soon">("all");
+  const [similar, setSimilar] = useState<{
+    dismissed: SimilarPairView[];
+    pairs: SimilarPairView[];
+  }>({ dismissed: [], pairs: [] });
+  const [merging, setMerging] = useState<{
+    left: PersonCard;
+    pair: SimilarPairView;
+    right: PersonCard;
+  } | null>(null);
+  const [unmerging, setUnmerging] = useState<LinkedRecord | null>(null);
   const sequence = useRef(0);
   const listScroll = useRef(0);
 
@@ -1286,7 +1339,18 @@ export const ClientsWorkspace = ({ onUnauthorized }: ClientsWorkspaceProps) => {
     return result;
   };
 
+  const loadSimilar = async () => {
+    const result = await request<{
+      dismissed: SimilarPairView[];
+      pairs: SimilarPairView[];
+    }>({
+      action: "similar",
+    });
+    if (result.ok) setSimilar(result.data);
+  };
+
   const loadList = async () => {
+    void loadSimilar();
     const result = await request<ClientList>({ action: "list" });
     if (result.ok) {
       setList(result.data);
@@ -1451,8 +1515,49 @@ export const ClientsWorkspace = ({ onUnauthorized }: ClientsWorkspaceProps) => {
     return result.ok;
   };
 
+  const compare = async (pair: SimilarPairView) => {
+    setToolBusy(true);
+    const [left, right] = await Promise.all(
+      [pair.a.key, pair.b.key].map((key) =>
+        request<{ marks: ClientMark[]; person: PersonCard }>({ action: "read", key }),
+      ),
+    );
+    setToolBusy(false);
+    if (left?.ok && right?.ok) {
+      setMerging({ left: left.data.person, pair, right: right.data.person });
+    } else {
+      toast({
+        title: errorText(left?.errorCode ?? right?.errorCode ?? ""),
+        tone: "danger",
+      });
+    }
+  };
+
+  const distinct = async (pair: SimilarPairView, on: boolean) => {
+    const result = await tool(
+      { a: pair.a.key, action: "distinct", b: pair.b.key, on },
+      on ? "Отмечено, что это разные люди" : "Пара снова в похожих",
+    );
+    if (result.ok) void loadSimilar();
+  };
+
+  const merge = async (mainKey: string, otherKey: string) => {
+    const result = await tool(
+      { action: "merge", main: mainKey, other: otherKey },
+      "Записи объединены",
+    );
+    if (!result.ok) return;
+    setMerging(null);
+    void loadList();
+    void open(mainKey);
+  };
+
   const tools: ClientTools = {
     marks,
+    onCompare: (pair) => void compare(pair),
+    onDistinct: (pair, on) => void distinct(pair, on),
+    onUnmerge: (record) => setUnmerging(record),
+    similar: similar.pairs,
     onEdit: () => {
       const own = person?.client;
       if (!own) return;
@@ -1554,6 +1659,32 @@ export const ClientsWorkspace = ({ onUnauthorized }: ClientsWorkspaceProps) => {
         }
         onDelete={(mark) => setDeletingMark(mark)}
       />
+      {merging && (
+        <MergeDialog
+          busy={toolBusy}
+          left={merging.left}
+          pair={merging.pair}
+          right={merging.right}
+          onClose={() => setMerging(null)}
+          onMerge={(mainKey, otherKey) => void merge(mainKey, otherKey)}
+        />
+      )}
+      <ConfirmDialog
+        open={Boolean(unmerging)}
+        busy={toolBusy}
+        title={`Разъединить ${unmerging?.email ?? unmerging?.name ?? ""}?`}
+        description="Эта запись снова станет отдельным человеком со своими покупками и анкетами. «Мой доступ» по её почте покажет только её покупки, рассылка снова пойдёт на её адрес отдельно."
+        confirmLabel="Разъединить"
+        onCancel={() => setUnmerging(null)}
+        onConfirm={() => {
+          const record = unmerging;
+          setUnmerging(null);
+          if (!record) return;
+          void tool({ action: "unmerge", key: record.key }, "Записи разъединены").then(
+            (result) => result.ok && void refresh(),
+          );
+        }}
+      />
       <ConfirmDialog
         open={Boolean(deletingMark)}
         busy={toolBusy}
@@ -1612,9 +1743,19 @@ export const ClientsWorkspace = ({ onUnauthorized }: ClientsWorkspaceProps) => {
         items={[
           { id: "all", label: "Все" },
           { count: soon.length, id: "soon", label: "Скоро удалятся" },
+          { count: similar.pairs.length, id: "similar", label: "Похожие записи" },
         ]}
       />
-      {tab === "soon" ? (
+      {tab === "similar" ? (
+        <SimilarPanel
+          busy={toolBusy}
+          dismissed={similar.dismissed}
+          pairs={similar.pairs}
+          onCompare={(pair) => void compare(pair)}
+          onDistinct={(pair, on) => void distinct(pair, on)}
+          onOpen={(key) => void open(key)}
+        />
+      ) : tab === "soon" ? (
         <SoonDeletedPanel
           busy={toolBusy}
           clients={soon}

@@ -6,7 +6,9 @@ import {
 } from "@/constants/sellable-products";
 
 import { getDatabase } from "./client";
+import { type ClientGroups, readClientGroups } from "./client-groups";
 import {
+  customers,
   emailCampaignLeads,
   onlineGroupCohorts,
   purchaseSideEffects,
@@ -98,7 +100,7 @@ export async function listCohortInviteAudience({
   now?: Date;
   previousCohortId: string | null;
 }): Promise<CohortInviteAudienceRow[]> {
-  const rows = await getDatabase().execute<CohortInviteAudienceRow>(sql`
+  const rows = await getDatabase().execute<AudienceRowWithDate>(sql`
     WITH buyer_purchases AS (
       SELECT
         lower(btrim(purchase.customer_email_snapshot)) AS email,
@@ -115,6 +117,7 @@ export async function listCohortInviteAudience({
     buyers AS (
       SELECT DISTINCT ON (email)
         email,
+        paid_at,
         checkout_locale AS locale,
         (
           SELECT owned.customer_id
@@ -151,6 +154,7 @@ export async function listCohortInviteAudience({
     )
     SELECT
       buyer.customer_id AS "customerId",
+      buyer.paid_at AS "lastPaidAt",
       buyer.email,
       buyer.full_name AS "fullName",
       nullif(btrim(coalesce(buyer.locale, '')), '') AS locale,
@@ -187,8 +191,74 @@ export async function listCohortInviteAudience({
     ORDER BY buyer.email
   `);
 
-  return [...rows];
+  return onePerPerson(
+    [...rows],
+    await readClientGroups(getDatabase()),
+    await emailOwners(),
+  );
 }
+
+type AudienceRowWithDate = CohortInviteAudienceRow & { lastPaidAt: Date | string };
+
+/** Which customer record holds each address. */
+const emailOwners = async () =>
+  new Map(
+    (
+      await getDatabase()
+        .select({ email: customers.normalizedEmail, id: customers.id })
+        .from(customers)
+    ).flatMap((row) => (row.email ? [[row.email, row.id] as const] : [])),
+  );
+
+const CAMPAIGN_ORDER = [
+  "sent",
+  "sending",
+  "pending",
+  "failed",
+  "excluded",
+  "blocked",
+] as const;
+
+/**
+ * One letter per person (owner, 2026-12-12): addresses of records Anna joined
+ * become one row — the address of the newest purchase, paid and Hub facts over
+ * all of them, unsubscribed if any of them unsubscribed, and already handled in
+ * this campaign if any of them was. Addresses of different people stay apart.
+ */
+export const onePerPerson = (
+  rows: AudienceRowWithDate[],
+  groups: Pick<ClientGroups, "rootOf">,
+  owners: Map<string, string>,
+): CohortInviteAudienceRow[] => {
+  const people = new Map<string, AudienceRowWithDate[]>();
+  for (const row of rows) {
+    const owner = owners.get(row.email);
+    const key = owner ? `customer:${groups.rootOf(owner)}` : `email:${row.email}`;
+    people.set(key, [...(people.get(key) ?? []), row]);
+  }
+  return [...people.values()]
+    .map((group) => {
+      const newest = [...group].sort(
+        (a, b) => new Date(b.lastPaidAt).getTime() - new Date(a.lastPaidAt).getTime(),
+      )[0]!;
+      const status = CAMPAIGN_ORDER.find((value) =>
+        group.some((member) => member.campaignStatus === value),
+      );
+      return {
+        customerId: newest.customerId,
+        email: newest.email,
+        fullName: newest.fullName,
+        locale: newest.locale,
+        blocked: group.some((member) => member.blocked),
+        campaignStatus: status ?? null,
+        hubActive: group.some((member) => member.hubActive),
+        paidCurrentCohort: group.some((member) => member.paidCurrentCohort),
+        paidPreviousCohort: group.some((member) => member.paidPreviousCohort),
+        standaloneHubActive: group.some((member) => member.standaloneHubActive),
+      };
+    })
+    .sort((a, b) => a.email.localeCompare(b.email));
+};
 
 /**
  * The active, unexpired renewal campaigns into this cohort for members of the
