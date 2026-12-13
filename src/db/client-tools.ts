@@ -170,6 +170,26 @@ export async function addClientByHand(
   }
 }
 
+/**
+ * «Оставить ещё на год» (owner's idea, 2026-12-12): kept a year from today, for the
+ * reason Anna gives. Her keep is weaker than the person's own action, so it needs
+ * one; a later own action of the person counts from that day again.
+ */
+export async function keepClientOneMoreYear(
+  customerId: string,
+  reason: string,
+  now = new Date(),
+): Promise<ClientToolResult> {
+  const keptUntil = new Date(now);
+  keptUntil.setUTCFullYear(keptUntil.getUTCFullYear() + 1);
+  const rows = await getDatabase()
+    .update(customers)
+    .set({ keptReason: reason, keptUntil, updatedAt: now })
+    .where(eq(customers.id, customerId))
+    .returning({ id: customers.id });
+  return rows.length ? { ok: true } : refuse("not_found");
+}
+
 /* ---------- Marks ---------- */
 
 export type ClientMark = { id: string; label: string; position: number };

@@ -33,7 +33,16 @@ import {
 
 export type EraseResult = "blocked" | "erased" | "not_found";
 
-export const erasePerson = (key: PersonKey, now = new Date()): Promise<EraseResult> =>
+/**
+ * `keepMailingList`: the nightly client cleanup (24 months without a purchase or an
+ * own action) erases the client, not their waitlist or mailing rows, which keep
+ * their own consent and their own retention rule.
+ */
+export const erasePerson = (
+  key: PersonKey,
+  now = new Date(),
+  { keepMailingList = false }: { keepMailingList?: boolean } = {},
+): Promise<EraseResult> =>
   getDatabase().transaction(async (tx) => {
     const records = await collectPersonRecords(tx, key);
     if (!isKnownPerson(records)) return "not_found";
@@ -136,7 +145,7 @@ export const erasePerson = (key: PersonKey, now = new Date()): Promise<EraseResu
       ...(purchaseIds.length
         ? [inArray(purchaseSideEffects.purchaseId, purchaseIds)]
         : []),
-      ...(emails.length
+      ...(emails.length && !keepMailingList
         ? [
             and(
               eq(purchaseSideEffects.kind, "campaign_email_delivery"),
@@ -167,7 +176,7 @@ export const erasePerson = (key: PersonKey, now = new Date()): Promise<EraseResu
     if (answerIds.length) {
       await tx.delete(signupAnswers).where(inArray(signupAnswers.id, answerIds));
     }
-    if (leadIds.length) {
+    if (leadIds.length && !keepMailingList) {
       await tx
         .delete(emailCampaignLeads)
         .where(
