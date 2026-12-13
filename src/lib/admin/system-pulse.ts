@@ -192,6 +192,7 @@ const NIGHTLY_STEP_NAMES: Record<string, string> = {
   personal_data: "удаление личных данных по сроку хранения",
   polish_reminder: "напоминание о кассе",
   signup_answers: "удаление старых ответов форм",
+  clients: "удаление клиентов без покупок по сроку",
   spent_links: "стирание использованных ссылок",
   stripe_reconciliation: "сверка оплат со Stripe",
 };
