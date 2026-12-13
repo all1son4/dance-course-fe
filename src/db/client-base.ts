@@ -15,7 +15,8 @@ import { ERASED_PERSON_NAME } from "@/lib/admin/person-key";
 import { getAdminPurchaseLine } from "@/lib/sellable-products-localization";
 
 import { getDatabase } from "./client";
-import { customers } from "./schema";
+import { type ClientMark, listClientMarks } from "./client-tools";
+import { customerMarkLinks, customers } from "./schema";
 
 /*
  * «Клиенты»: the whole base at once — a few hundred people, filtered and sorted in
@@ -31,6 +32,7 @@ export type ClientListRow = {
   instagram: string | null;
   key: string;
   lastActivityIso: string;
+  markIds: string[];
   name: string;
   /** What the list says of them: the last purchase, invitation, form or arrival. */
   highlight: ClientHighlight;
@@ -40,7 +42,11 @@ export type ClientListRow = {
   telegram: string | null;
 };
 
-export type ClientList = { clients: ClientListRow[]; filters: ClientFilterOption[] };
+export type ClientList = {
+  clients: ClientListRow[];
+  filters: ClientFilterOption[];
+  marks: ClientMark[];
+};
 
 const handle = (value: string | null) => value?.trim().replace(/^@+/u, "") || null;
 
@@ -103,6 +109,16 @@ export async function listClientBase(): Promise<ClientList> {
     FROM customer_form_traces t
   `);
 
+  const [marks, markLinks] = await Promise.all([
+    listClientMarks(),
+    db
+      .select({
+        customer_id: customerMarkLinks.customerId,
+        mark_id: customerMarkLinks.markId,
+      })
+      .from(customerMarkLinks),
+  ]);
+
   const byCustomer = <T extends { customer_id: string }>(rows: T[]) => {
     const map = new Map<string, T[]>();
     for (const row of rows)
@@ -111,6 +127,7 @@ export async function listClientBase(): Promise<ClientList> {
   };
   const purchasesOf = byCustomer([...purchaseRows]);
   const formsOf = byCustomer([...formRows]);
+  const marksOf = byCustomer(markLinks);
   const filters = new Map<string, string>();
 
   const clients = people.map((person): ClientListRow => {
@@ -154,6 +171,7 @@ export async function listClientBase(): Promise<ClientList> {
       instagram: handle(person.instagram),
       key: `customer:${person.id}`,
       lastActivityIso: lastActivityOf(facts).at.toISOString(),
+      markIds: (marksOf.get(person.id) ?? []).map((link) => link.mark_id),
       name:
         person.fullName?.trim() ||
         newestName ||
@@ -169,6 +187,7 @@ export async function listClientBase(): Promise<ClientList> {
 
   return {
     clients: clients.sort((a, b) => b.lastActivityIso.localeCompare(a.lastActivityIso)),
+    marks,
     filters: [...filters]
       .map(([key, label]) => ({ key, label }))
       .sort((a, b) => a.label.localeCompare(b.label, "ru")),

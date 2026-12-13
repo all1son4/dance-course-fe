@@ -4,9 +4,12 @@ import {
   ChevronDown,
   CircleAlert,
   CircleCheck,
+  Pencil,
   Search,
+  Settings2,
   SlidersHorizontal,
   Trash2,
+  UserRoundPlus,
 } from "lucide-react";
 import {
   type KeyboardEvent as ReactKeyboardEvent,
@@ -20,6 +23,7 @@ import styled from "styled-components";
 
 import { getLocalizedCountryOptions } from "@/constants/countries";
 import type { ClientList, ClientListRow } from "@/db/client-base";
+import type { ClientMark } from "@/db/client-tools";
 import type { PersonCard, PersonSearchResult } from "@/db/person-data";
 import { erasableFrom, type PersonAccess } from "@/lib/admin/person-access";
 import { personConfirmationText } from "@/lib/admin/person-key";
@@ -45,6 +49,11 @@ import {
   SortTrigger,
 } from "../styles/clients.styles";
 import { DangerText, DashedToggle } from "../styles/signup-forms.styles";
+import {
+  WorkspaceGrid,
+  WorkspacePrimary,
+  WorkspaceSecondary,
+} from "../styles/workspace-shared.styles";
 import { ConfirmDialog, useToast } from "../ui/feedback";
 import { Fact, Input, Select } from "../ui/forms";
 import {
@@ -63,10 +72,22 @@ import {
   TextButton,
 } from "../ui/primitives";
 import { CellPrimary, DataTable, TableScroller } from "../ui/table";
+import {
+  ContactsDialog,
+  type ContactsDraft,
+  MarkChips,
+  MarksDialog,
+  MarkTicks,
+  NoteEditor,
+  type SimilarClientView,
+} from "./client-tools";
 
 type ClientsWorkspaceProps = { onUnauthorized: () => void };
 
 const ERROR_TEXTS: Record<string, string> = {
+  mark_exists: "Такая метка уже есть.",
+  mark_label_invalid: "Название метки: от 1 до 40 знаков.",
+  text_too_long: "Слишком длинная заметка: до 4000 знаков.",
   blocked: "Стереть пока нельзя: доступ ещё идёт или оплата свежая.",
   network_error: "Нет связи. Проверь интернет и повтори.",
   not_found: "Сайт больше ничего не хранит об этом человеке.",
@@ -423,9 +444,11 @@ const RowEmail = ({ email }: { email: string }) => (
 
 const ClientRows = ({
   clients,
+  marks,
   onOpen,
 }: {
   clients: ClientListRow[];
+  marks: ClientMark[];
   onOpen: (key: string) => void;
 }) => {
   // The row opens the card, unless the click ended a selection of its text.
@@ -447,9 +470,12 @@ const ClientRows = ({
           {clients.map((client) => (
             <tr key={client.key} onClick={() => openRow(client.key)}>
               <td>
-                <NameButton type="button" onClick={() => onOpen(client.key)}>
-                  {client.name}
-                </NameButton>
+                <Stack $gap={4}>
+                  <NameButton type="button" onClick={() => onOpen(client.key)}>
+                    {client.name}
+                  </NameButton>
+                  <MarkChips ids={client.markIds} marks={marks} />
+                </Stack>
               </td>
               <td>
                 {client.email ? <RowEmail email={client.email} /> : <Muted>Нет</Muted>}
@@ -473,6 +499,7 @@ const ClientRows = ({
               </NameButton>
               {client.country && <small>{countryName(client.country)}</small>}
             </span>
+            <MarkChips ids={client.markIds} marks={marks} />
             <Highlight client={client} />
             <CardLines>
               {client.email && <RowEmail email={client.email} />}
@@ -490,14 +517,18 @@ const ClientsListPanel = ({
   extras,
   filters,
   list,
+  onAdd,
   onFilters,
+  onMarksSettings,
   onOpen,
 }: {
   busy: boolean;
   extras: PersonSearchResult[];
   filters: ListFilters;
   list: ClientList | null;
+  onAdd: () => void;
   onFilters: (filters: ListFilters) => void;
+  onMarksSettings: () => void;
   onOpen: (key: string) => void;
 }) => {
   const [filtersOpen, setFiltersOpen] = useState(false);
@@ -540,7 +571,23 @@ const ClientsListPanel = ({
   const total = list?.clients.length ?? 0;
 
   return (
-    <Panel title="Все клиенты">
+    <Panel
+      title="Все клиенты"
+      actions={
+        <>
+          <AdminButton icon={<Settings2 aria-hidden />} onClick={onMarksSettings}>
+            Метки
+          </AdminButton>
+          <AdminButton
+            variant="primary"
+            icon={<UserRoundPlus aria-hidden />}
+            onClick={onAdd}
+          >
+            Добавить человека
+          </AdminButton>
+        </>
+      }
+    >
       <Stack $gap={14}>
         <ClientsToolbar role="search" data-open={filtersOpen ? "" : undefined}>
           <div data-search>
@@ -628,7 +675,7 @@ const ClientsListPanel = ({
             <Skeleton $height={44} />
           </Stack>
         ) : shown.length ? (
-          <ClientRows clients={shown} onOpen={onOpen} />
+          <ClientRows clients={shown} marks={list.marks} onOpen={onOpen} />
         ) : (
           <EmptyState
             icon={<Search aria-hidden />}
@@ -715,6 +762,23 @@ const BlockedCallout = ({ person }: { person: PersonCard }) => {
   );
 };
 
+const TAKE_FIELD = {
+  Instagram: "instagram",
+  Telegram: "telegram",
+  Имя: "fullName",
+  Страна: "country",
+} as const;
+
+type ClientTools = {
+  marks: ClientMark[];
+  onEdit: () => void;
+  onMarksSettings: () => void;
+  onSaveNote: (note: string) => void;
+  onTake: (field: (typeof TAKE_FIELD)[keyof typeof TAKE_FIELD], value: string) => void;
+  onToggleMark: (markId: string, on: boolean) => void;
+  toolBusy: boolean;
+};
+
 const PersonDetails = ({
   busy,
   erasing,
@@ -722,6 +786,7 @@ const PersonDetails = ({
   onErase,
   onOpen,
   person,
+  tools,
 }: {
   busy: boolean;
   erasing: boolean;
@@ -729,6 +794,7 @@ const PersonDetails = ({
   onErase: () => Promise<void>;
   onOpen: (key: string) => void;
   person: PersonCard;
+  tools: ClientTools;
 }) => {
   const [confirming, setConfirming] = useState(false);
   const blocked =
@@ -737,154 +803,157 @@ const PersonDetails = ({
   const paidCount = person.purchases.filter((purchase) => purchase.paid).length;
   const { client } = person;
 
-  return (
-    <Stack $gap={16}>
-      <Row>
-        <AdminButton
-          size="sm"
-          icon={<ArrowLeft aria-hidden />}
-          disabled={erasing}
-          onClick={onBack}
-        >
-          К списку
-        </AdminButton>
-      </Row>
-
-      <Panel
-        title={personTitle(person)}
-        description={
-          client
-            ? `В базе с ${formatDate(client.since.atIso)}, ${client.since.how}`
-            : undefined
-        }
-      >
-        <Stack $gap={16}>
-          <PersonFacts>
+  const contactsPanel = (
+    <Panel
+      title={personTitle(person)}
+      description={
+        client
+          ? `В базе с ${formatDate(client.since.atIso)}, ${client.since.how}`
+          : undefined
+      }
+      pinActions
+      actions={
+        client ? (
+          <AdminButton
+            size="sm"
+            icon={<Pencil aria-hidden />}
+            disabled={tools.toolBusy}
+            onClick={tools.onEdit}
+          >
+            Изменить
+          </AdminButton>
+        ) : undefined
+      }
+    >
+      <Stack $gap={16}>
+        <PersonFacts>
+          <Fact
+            label={person.emails.length > 1 ? "Почты" : "Почта"}
+            value={
+              person.emails.length
+                ? person.emails.map((email) => (
+                    <div key={email}>
+                      <EmailText email={email} />
+                    </div>
+                  ))
+                : "Нет"
+            }
+          />
+          <Fact
+            label="Соцсети"
+            value={
+              person.instagram.length + person.telegram.length ? (
+                <Handles>
+                  {person.instagram.map((handle) => (
+                    <HandleLink key={`i:${handle}`} handle={handle} network="instagram" />
+                  ))}
+                  {person.telegram.map((handle) => (
+                    <HandleLink key={`t:${handle}`} handle={handle} network="telegram" />
+                  ))}
+                </Handles>
+              ) : (
+                "Нет"
+              )
+            }
+          />
+          {client && <Fact label="Страна" value={countryName(client.country) ?? "Нет"} />}
+          {/* A client's other names are listed among the differences instead. */}
+          {!client && person.names.length > 1 && (
+            <Fact label="Имена" value={person.names.join(", ")} />
+          )}
+          {client && (
             <Fact
-              label={person.emails.length > 1 ? "Почты" : "Почта"}
+              label="Последнее действие"
               value={
-                person.emails.length
-                  ? person.emails.map((email) => (
-                      <div key={email}>
-                        <EmailText email={email} />
-                      </div>
-                    ))
+                <>
+                  {formatDate(client.lastActivity.atIso)}
+                  <small>{client.lastActivity.what}</small>
+                </>
+              }
+            />
+          )}
+          {client?.keptUntilIso && (
+            <Fact
+              label="Хранится до"
+              value={
+                <>
+                  {formatDate(client.keptUntilIso)}
+                  {client.keptReason && (
+                    <small>Оставлено на год: {client.keptReason}</small>
+                  )}
+                </>
+              }
+            />
+          )}
+          <Fact
+            label="Рассылки"
+            value={
+              person.unsubscribed
+                ? "Есть отписка"
+                : person.mailings > 0
+                  ? `${person.mailings} ${plural(person.mailings, "запись", "записи", "записей")}`
                   : "Нет"
-              }
-            />
-            <Fact
-              label="Соцсети"
-              value={
-                person.instagram.length + person.telegram.length ? (
-                  <Handles>
-                    {person.instagram.map((handle) => (
-                      <HandleLink
-                        key={`i:${handle}`}
-                        handle={handle}
-                        network="instagram"
-                      />
-                    ))}
-                    {person.telegram.map((handle) => (
-                      <HandleLink
-                        key={`t:${handle}`}
-                        handle={handle}
-                        network="telegram"
-                      />
-                    ))}
-                  </Handles>
-                ) : (
-                  "Нет"
-                )
-              }
-            />
-            {client && (
-              <Fact label="Страна" value={countryName(client.country) ?? "Нет"} />
-            )}
-            {/* A client's other names are listed among the differences instead. */}
-            {!client && person.names.length > 1 && (
-              <Fact label="Имена" value={person.names.join(", ")} />
-            )}
-            {client && (
-              <Fact
-                label="Последнее действие"
-                value={
-                  <>
-                    {formatDate(client.lastActivity.atIso)}
-                    <small>{client.lastActivity.what}</small>
-                  </>
-                }
-              />
-            )}
-            {client?.keptUntilIso && (
-              <Fact
-                label="Хранится до"
-                value={
-                  <>
-                    {formatDate(client.keptUntilIso)}
-                    {client.keptReason && (
-                      <small>Оставлено на год: {client.keptReason}</small>
-                    )}
-                  </>
-                }
-              />
-            )}
-            <Fact
-              label="Рассылки"
-              value={
-                person.unsubscribed
-                  ? "Есть отписка"
-                  : person.mailings > 0
-                    ? `${person.mailings} ${plural(person.mailings, "запись", "записи", "записей")}`
-                    : "Нет"
-              }
-            />
-          </PersonFacts>
+            }
+          />
+        </PersonFacts>
 
-          {client?.telegramOnly && (
-            <Callout tone="info" title="Известен только по Telegram">
-              Доступ выдан по старому приглашению без почты. «Мой доступ» этому человеку
-              недоступен, пока у него нет почты.
-            </Callout>
-          )}
+        {client?.telegramOnly && (
+          <Callout tone="info" title="Известен только по Telegram">
+            Доступ выдан по старому приглашению без почты. «Мой доступ» этому человеку
+            недоступен, пока у него нет почты.
+          </Callout>
+        )}
 
-          {client && client.differences.length > 0 && (
-            <Callout tone="info" title="В анкетах и оплатах другие данные">
-              <PlainList>
-                {client.differences.map((difference) => (
-                  <li key={`${difference.label}:${difference.value}`}>
-                    {difference.label}:{" "}
-                    {difference.label === "Страна"
-                      ? countryName(difference.value)
-                      : difference.value}{" "}
-                    <Muted>({difference.source})</Muted>
-                  </li>
-                ))}
-              </PlainList>
-            </Callout>
-          )}
+        {client && client.differences.length > 0 && (
+          <Callout tone="info" title="В анкетах и оплатах другие данные">
+            <PlainList>
+              {client.differences.map((difference) => (
+                <li key={`${difference.label}:${difference.value}`}>
+                  {difference.label}:{" "}
+                  {difference.label === "Страна"
+                    ? countryName(difference.value)
+                    : difference.value}{" "}
+                  <Muted>({difference.source})</Muted>{" "}
+                  <TextButton
+                    type="button"
+                    disabled={tools.toolBusy}
+                    onClick={() =>
+                      tools.onTake(TAKE_FIELD[difference.label], difference.value)
+                    }
+                  >
+                    Взять это
+                  </TextButton>
+                </li>
+              ))}
+            </PlainList>
+          </Callout>
+        )}
 
-          {person.sameTelegram.length > 0 && (
-            <Callout tone="info" title="Тот же Telegram на другой почте">
-              Это может быть тот же человек или кто-то, кому подарили доступ. Вместе не
-              стирается, открой и проверь:
-              <PlainList>
-                {person.sameTelegram.map((other) => (
-                  <li key={other.key}>
-                    <TextButton
-                      type="button"
-                      disabled={busy}
-                      onClick={() => onOpen(other.key)}
-                    >
-                      {other.label}
-                    </TextButton>
-                  </li>
-                ))}
-              </PlainList>
-            </Callout>
-          )}
-        </Stack>
-      </Panel>
+        {person.sameTelegram.length > 0 && (
+          <Callout tone="info" title="Тот же Telegram на другой почте">
+            Это может быть тот же человек или кто-то, кому подарили доступ. Вместе не
+            стирается, открой и проверь:
+            <PlainList>
+              {person.sameTelegram.map((other) => (
+                <li key={other.key}>
+                  <TextButton
+                    type="button"
+                    disabled={busy}
+                    onClick={() => onOpen(other.key)}
+                  >
+                    {other.label}
+                  </TextButton>
+                </li>
+              ))}
+            </PlainList>
+          </Callout>
+        )}
+      </Stack>
+    </Panel>
+  );
 
+  const historyPanels = (
+    <>
       {person.purchases.length > 0 && (
         <Panel title="Покупки">
           <TableScroller>
@@ -944,27 +1013,86 @@ const PersonDetails = ({
           </FormHistory>
         </Panel>
       )}
+    </>
+  );
 
-      <Panel title="Удаление по просьбе">
-        <Stack $gap={12}>
-          <Meta>
-            Сотрутся имя, почта, ники, адрес, Telegram, анкеты с их историей и рассылки.
-            От покупок останутся инвойс, дата, сумма, продукт и страна: их нужно хранить
-            для бухгалтерии.
-          </Meta>
-          {blocked && <BlockedCallout person={person} />}
-          <Row>
-            <EraseButton
-              type="button"
-              disabled={blocked || busy}
-              onClick={() => setConfirming(true)}
+  const erasePanel = (
+    <Panel title="Удаление по просьбе">
+      <Stack $gap={12}>
+        <Meta>
+          Сотрутся имя, почта, ники, адрес, Telegram, анкеты с их историей и рассылки. От
+          покупок останутся инвойс, дата, сумма, продукт и страна: их нужно хранить для
+          бухгалтерии.
+        </Meta>
+        {blocked && <BlockedCallout person={person} />}
+        <Row>
+          <EraseButton
+            type="button"
+            disabled={blocked || busy}
+            onClick={() => setConfirming(true)}
+          >
+            <Trash2 aria-hidden />
+            Стереть данные
+          </EraseButton>
+        </Row>
+      </Stack>
+    </Panel>
+  );
+
+  return (
+    <Stack $gap={16}>
+      <Row>
+        <AdminButton
+          size="sm"
+          icon={<ArrowLeft aria-hidden />}
+          disabled={erasing}
+          onClick={onBack}
+        >
+          К списку
+        </AdminButton>
+      </Row>
+
+      {client ? (
+        <WorkspaceGrid>
+          <WorkspacePrimary>
+            {contactsPanel}
+            {historyPanels}
+          </WorkspacePrimary>
+          <WorkspaceSecondary>
+            <Panel
+              title="Метки"
+              pinActions
+              actions={
+                <AdminButton size="sm" variant="ghost" onClick={tools.onMarksSettings}>
+                  Настроить
+                </AdminButton>
+              }
             >
-              <Trash2 aria-hidden />
-              Стереть данные
-            </EraseButton>
-          </Row>
-        </Stack>
-      </Panel>
+              <MarkTicks
+                busy={tools.toolBusy}
+                ids={client.markIds}
+                marks={tools.marks}
+                onToggle={tools.onToggleMark}
+              />
+            </Panel>
+            <Panel title="Заметка">
+              <NoteEditor
+                key={client.note ?? ""}
+                busy={tools.toolBusy}
+                note={client.note}
+                onSave={tools.onSaveNote}
+              />
+            </Panel>
+            {erasePanel}
+          </WorkspaceSecondary>
+        </WorkspaceGrid>
+      ) : (
+        <>
+          {contactsPanel}
+          {historyPanels}
+          {erasePanel}
+        </>
+      )}
 
       <ConfirmDialog
         busy={erasing}
@@ -1015,6 +1143,18 @@ const PersonDetails = ({
 
 const SEARCH_DELAY_MS = 400;
 
+/** Problems the contacts dialog shows itself, not as a toast. */
+const CONTACT_ERRORS = new Set(["contact_required", "email_taken", "fields_invalid"]);
+
+type ContactsState = {
+  error: { code: string; holder?: { key: string; name: string } } | null;
+  fieldErrors: Record<string, string>;
+  initial: ContactsDraft;
+  key: string | null;
+  mode: "add" | "edit";
+  similar: SimilarClientView[];
+};
+
 /** «Клиенты»: the client base, a person's card, and erasure at their request. */
 export const ClientsWorkspace = ({ onUnauthorized }: ClientsWorkspaceProps) => {
   const toast = useToast();
@@ -1024,10 +1164,15 @@ export const ClientsWorkspace = ({ onUnauthorized }: ClientsWorkspaceProps) => {
   const [person, setPerson] = useState<PersonCard | null>(null);
   const [erased, setErased] = useState(false);
   const [busy, setBusy] = useState<"" | "erase" | "read">("");
+  const [marks, setMarks] = useState<ClientMark[]>([]);
+  const [marksOpen, setMarksOpen] = useState(false);
+  const [toolBusy, setToolBusy] = useState(false);
+  const [contacts, setContacts] = useState<ContactsState | null>(null);
+  const [deletingMark, setDeletingMark] = useState<ClientMark | null>(null);
   const sequence = useRef(0);
   const listScroll = useRef(0);
 
-  const request = async <T,>(body: Record<string, string>) => {
+  const request = async <T,>(body: Record<string, unknown>) => {
     const result = await requestAdminJson<T>(ADMIN_API_ENDPOINTS.clients, {
       body,
       method: "POST",
@@ -1038,8 +1183,10 @@ export const ClientsWorkspace = ({ onUnauthorized }: ClientsWorkspaceProps) => {
 
   const loadList = async () => {
     const result = await request<ClientList>({ action: "list" });
-    if (result.ok) setList(result.data);
-    else if (!result.unauthorized)
+    if (result.ok) {
+      setList(result.data);
+      setMarks(result.data.marks);
+    } else if (!result.unauthorized)
       toast({ title: errorText(result.errorCode), tone: "danger" });
   };
 
@@ -1074,7 +1221,7 @@ export const ClientsWorkspace = ({ onUnauthorized }: ClientsWorkspaceProps) => {
   // Only the latest answer may fill the screen; a failure is a toast.
   const send = async <T,>(
     kind: "erase" | "read",
-    body: Record<string, string>,
+    body: Record<string, unknown>,
   ): Promise<T | null> => {
     const current = ++sequence.current;
     setBusy(kind);
@@ -1089,11 +1236,155 @@ export const ClientsWorkspace = ({ onUnauthorized }: ClientsWorkspaceProps) => {
 
   const open = async (key: string) => {
     if (!person) listScroll.current = window.scrollY;
-    const data = await send<{ person: PersonCard }>("read", { key });
+    const data = await send<{ marks: ClientMark[]; person: PersonCard }>("read", { key });
     if (!data) return;
     setErased(false);
+    setMarks(data.marks);
     setPerson(data.person);
     window.scrollTo({ top: 0 });
+  };
+
+  /* ---------- Anna's tools ---------- */
+
+  /** One tool call: a toast for its result; field problems go back to the dialog. */
+  const tool = async <T,>(body: Record<string, unknown>, done?: string) => {
+    setToolBusy(true);
+    const result = await request<T & { details?: Record<string, string> }>(body);
+    setToolBusy(false);
+    if (result.ok && done) toast({ title: done, tone: "success" });
+    if (!result.ok && !result.unauthorized && !CONTACT_ERRORS.has(result.errorCode)) {
+      toast({ title: errorText(result.errorCode), tone: "danger" });
+    }
+    return result;
+  };
+
+  /** The card and the list after a change, read again so both say the same. */
+  const refresh = async (key = person?.key) => {
+    if (key) {
+      const data = await request<{ marks: ClientMark[]; person: PersonCard }>({
+        action: "read",
+        key,
+      });
+      if (data.ok) {
+        setMarks(data.data.marks);
+        setPerson(data.data.person);
+      }
+    }
+    void loadList();
+  };
+
+  const draftBody = (draft: ContactsDraft) => ({
+    country: draft.country,
+    email: draft.email,
+    fullName: draft.fullName,
+    instagram: draft.instagram,
+    telegram: draft.telegram,
+  });
+
+  const saveContacts = async (draft: ContactsDraft, confirmed: boolean) => {
+    if (!contacts) return;
+    const result = await tool<{ key?: string; similar?: SimilarClientView[] }>(
+      contacts.mode === "add"
+        ? { action: "add", confirmed, contacts: draftBody(draft) }
+        : { action: "contacts", contacts: draftBody(draft), key: contacts.key },
+    );
+    if (result.ok && result.data.similar) {
+      setContacts({
+        ...contacts,
+        error: null,
+        fieldErrors: {},
+        similar: result.data.similar,
+      });
+      return;
+    }
+    if (!result.ok) {
+      const details = (result.data.details ?? {}) as Record<string, string>;
+      setContacts({
+        ...contacts,
+        error:
+          result.errorCode === "fields_invalid"
+            ? null
+            : {
+                code: result.errorCode,
+                holder: details.key
+                  ? { key: details.key, name: details.name ?? "" }
+                  : undefined,
+              },
+        fieldErrors: result.errorCode === "fields_invalid" ? details : {},
+      });
+      return;
+    }
+    toast({
+      title: contacts.mode === "add" ? "Человек добавлен" : "Контакты сохранены",
+      tone: "success",
+    });
+    setContacts(null);
+    if (contacts.mode === "add" && result.data.key) {
+      void loadList();
+      void open(result.data.key);
+    } else {
+      void refresh();
+    }
+  };
+
+  const markAction = async (body: Record<string, unknown>, done: string) => {
+    const result = await tool<object>({ action: "marks", ...body }, done);
+    if (result.ok) void refresh();
+    return result.ok;
+  };
+
+  const tools: ClientTools = {
+    marks,
+    onEdit: () => {
+      const own = person?.client;
+      if (!own) return;
+      setContacts({
+        error: null,
+        fieldErrors: {},
+        initial: {
+          country: own.contacts.country ?? "",
+          email: own.contacts.email ?? "",
+          fullName: own.contacts.fullName ?? "",
+          instagram: own.contacts.instagram ? `@${own.contacts.instagram}` : "",
+          telegram: own.contacts.telegram ? `@${own.contacts.telegram}` : "",
+        },
+        key: person.key,
+        mode: "edit",
+        similar: [],
+      });
+    },
+    onMarksSettings: () => setMarksOpen(true),
+    onSaveNote: (note) => {
+      if (!person) return;
+      void tool({ action: "note", key: person.key, note }, "Заметка сохранена").then(
+        (result) => result.ok && void refresh(),
+      );
+    },
+    onTake: (field, value) => {
+      if (!person) return;
+      void tool(
+        { action: "take", field, key: person.key, value },
+        "Взято в карточку",
+      ).then((result) => result.ok && void refresh());
+    },
+    onToggleMark: (markId, on) => {
+      if (!person?.client) return;
+      const client = person.client;
+      // The tick changes at once; a failure puts it back.
+      setPerson({
+        ...person,
+        client: {
+          ...client,
+          markIds: on
+            ? [...client.markIds, markId]
+            : client.markIds.filter((id) => id !== markId),
+        },
+      });
+      void tool({ action: "mark", key: person.key, markId, on }).then((result) =>
+        result.ok ? void loadList() : void refresh(),
+      );
+    },
+    toolBusy,
   };
 
   const back = () => {
@@ -1114,22 +1405,75 @@ export const ClientsWorkspace = ({ onUnauthorized }: ClientsWorkspaceProps) => {
     void loadList();
   };
 
+  const dialogs = (
+    <>
+      {contacts && (
+        <ContactsDialog
+          key={`${contacts.mode}:${contacts.key ?? ""}`}
+          open
+          busy={toolBusy}
+          error={contacts.error}
+          fieldErrors={contacts.fieldErrors}
+          initial={contacts.initial}
+          mode={contacts.mode}
+          similar={contacts.similar}
+          onClose={() => setContacts(null)}
+          onOpenClient={(key) => {
+            setContacts(null);
+            void open(key);
+          }}
+          onSave={(draft, confirmed) => void saveContacts(draft, confirmed)}
+        />
+      )}
+      <MarksDialog
+        open={marksOpen}
+        busy={toolBusy}
+        marks={marks}
+        onClose={() => setMarksOpen(false)}
+        onAdd={(label) => markAction({ label }, "Метка добавлена")}
+        onRename={(mark, label) =>
+          void markAction({ id: mark.id, label }, "Метка переименована")
+        }
+        onDelete={(mark) => setDeletingMark(mark)}
+      />
+      <ConfirmDialog
+        open={Boolean(deletingMark)}
+        busy={toolBusy}
+        tone="danger"
+        title={`Удалить метку «${deletingMark?.label ?? ""}»?`}
+        description="Она снимется со всех, у кого стоит."
+        confirmLabel="Удалить"
+        onCancel={() => setDeletingMark(null)}
+        onConfirm={() => {
+          const mark = deletingMark;
+          setDeletingMark(null);
+          if (mark) void markAction({ id: mark.id, label: null }, "Метка удалена");
+        }}
+      />
+    </>
+  );
+
   if (person) {
     return (
-      <PersonDetails
-        key={person.key}
-        busy={busy !== ""}
-        erasing={busy === "erase"}
-        onBack={back}
-        onErase={erase}
-        onOpen={(key) => void open(key)}
-        person={person}
-      />
+      <>
+        <PersonDetails
+          key={person.key}
+          busy={busy !== ""}
+          erasing={busy === "erase"}
+          onBack={back}
+          onErase={erase}
+          onOpen={(key) => void open(key)}
+          person={person}
+          tools={tools}
+        />
+        {dialogs}
+      </>
     );
   }
 
   return (
     <Stack $gap={16}>
+      {dialogs}
       {erased && (
         <Callout
           tone="success"
@@ -1148,7 +1492,24 @@ export const ClientsWorkspace = ({ onUnauthorized }: ClientsWorkspaceProps) => {
         extras={extras}
         filters={filters}
         list={list}
+        onAdd={() =>
+          setContacts({
+            error: null,
+            fieldErrors: {},
+            initial: {
+              country: "",
+              email: "",
+              fullName: "",
+              instagram: "",
+              telegram: "",
+            },
+            key: null,
+            mode: "add",
+            similar: [],
+          })
+        }
         onFilters={setFilters}
+        onMarksSettings={() => setMarksOpen(true)}
         onOpen={(key) => void open(key)}
       />
     </Stack>

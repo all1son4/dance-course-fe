@@ -1,20 +1,64 @@
 import { revalidateTag } from "next/cache";
 
 import { listClientBase } from "@/db/client-base";
+import { findClientsLike } from "@/db/client-similar";
+import {
+  addClientByHand,
+  addClientMark,
+  type ClientToolResult,
+  deleteClientMark,
+  listClientMarks,
+  renameClientMark,
+  saveClientNote,
+  setClientMark,
+  takeClientValue,
+  updateClientContacts,
+} from "@/db/client-tools";
 import { readPersonCard, searchPeople } from "@/db/person-data";
 import { erasePerson } from "@/db/person-erasure";
+import {
+  parseClientContacts,
+  parseClientMarkLabel,
+  parseClientNote,
+} from "@/lib/admin/client-input";
 import { parsePersonKey } from "@/lib/admin/person-key";
 import { readAdminWrite } from "@/lib/admin/route-guard";
 import { jsonErrorNoStore, jsonNoStore } from "@/lib/http-security";
 import { logSafeError } from "@/lib/safe-error-log";
 import { SIGNUP_FORMS_CACHE_TAG } from "@/lib/signup-forms/public-links";
+import { isUuid } from "@/lib/uuid";
 
 export const runtime = "nodejs";
 
-const MAX_BODY_BYTES = 4 * 1024;
+// A note of 4000 Cyrillic letters is 8 KB of UTF-8.
+const MAX_BODY_BYTES = 16 * 1024;
 const MAX_SEARCH_LENGTH = 120;
 
-type ClientsBody = { action?: unknown; key?: unknown; query?: unknown };
+type ClientsBody = {
+  action?: unknown;
+  confirmed?: unknown;
+  contacts?: unknown;
+  field?: unknown;
+  id?: unknown;
+  key?: unknown;
+  label?: unknown;
+  markId?: unknown;
+  note?: unknown;
+  on?: unknown;
+  query?: unknown;
+  value?: unknown;
+};
+
+const TAKE_FIELDS = new Set(["country", "fullName", "instagram", "telegram"]);
+
+/** The answer to one of Anna's tools: done, or why not (a field error, a taken email). */
+const errorWith = (errorCode: string, details: object | undefined, status: number) =>
+  jsonNoStore({ errorCode, ...(details ? { details } : {}) }, { status });
+
+const toolAnswer = (result: ClientToolResult<object>) =>
+  result.ok
+    ? jsonNoStore(result)
+    : errorWith(result.error, result.details, result.error === "not_found" ? 404 : 422);
 
 /** «Клиенты». Always a POST: an email never ends up in an address or a request log. */
 export async function POST(request: Request) {
@@ -38,13 +82,100 @@ export async function POST(request: Request) {
       });
     }
 
+    if (body.action === "marks") {
+      if (typeof body.label === "string" && typeof body.id !== "string") {
+        const label = parseClientMarkLabel(body.label);
+        return label
+          ? toolAnswer(await addClientMark(label))
+          : jsonErrorNoStore("mark_label_invalid", { status: 422 });
+      }
+      if (typeof body.id === "string" && isUuid(body.id)) {
+        if (body.label === null) return toolAnswer(await deleteClientMark(body.id));
+        const label = parseClientMarkLabel(body.label);
+        return label
+          ? toolAnswer(await renameClientMark(body.id, label))
+          : jsonErrorNoStore("mark_label_invalid", { status: 422 });
+      }
+      return jsonErrorNoStore("invalid_request_body", { status: 400 });
+    }
+
+    if (body.action === "add") {
+      const { contacts, errors } = parseClientContacts(body.contacts);
+      if (Object.keys(errors).length) return errorWith("fields_invalid", errors, 422);
+      // Before the first save Anna sees who may already be this person; the same
+      // address is refused by the save itself, with its holder.
+      if (body.confirmed !== true) {
+        const similar = (
+          await findClientsLike({
+            emails: contacts.email ? [contacts.email] : [],
+            instagram: contacts.instagram,
+            name: contacts.fullName,
+            telegram: contacts.telegram,
+            telegramUserId: null,
+          })
+        ).filter((client) => !contacts.email || client.email !== contacts.email);
+        if (similar.length) return jsonNoStore({ similar });
+      }
+      return toolAnswer(await addClientByHand(contacts));
+    }
+
     const key = parsePersonKey(body.key);
     if (!key) return jsonErrorNoStore("invalid_request_body", { status: 400 });
 
+    if (
+      body.action === "note" ||
+      body.action === "contacts" ||
+      body.action === "take" ||
+      body.action === "mark"
+    ) {
+      if (key.kind !== "customer")
+        return jsonErrorNoStore("invalid_request_body", { status: 400 });
+      if (body.action === "note") {
+        const note = parseClientNote(body.note);
+        return note === undefined
+          ? jsonErrorNoStore("text_too_long", { status: 422 })
+          : toolAnswer(await saveClientNote(key.id, note ?? ""));
+      }
+      if (body.action === "contacts") {
+        const { contacts, errors } = parseClientContacts(body.contacts);
+        return Object.keys(errors).length
+          ? errorWith("fields_invalid", errors, 422)
+          : toolAnswer(await updateClientContacts(key.id, contacts));
+      }
+      if (body.action === "take") {
+        const field =
+          typeof body.field === "string" && TAKE_FIELDS.has(body.field)
+            ? body.field
+            : null;
+        const { contacts, errors } = parseClientContacts({
+          fullName: field === "fullName" ? body.value : "x",
+          [field ?? "none"]: body.value,
+        });
+        const value = field ? contacts[field as keyof typeof contacts] : null;
+        return !field || !value || errors[field as keyof typeof errors]
+          ? jsonErrorNoStore("invalid_request_body", { status: 400 })
+          : toolAnswer(
+              await takeClientValue(
+                key.id,
+                field as "country" | "fullName" | "instagram" | "telegram",
+                value,
+              ),
+            );
+      }
+      return typeof body.markId === "string" &&
+        isUuid(body.markId) &&
+        typeof body.on === "boolean"
+        ? toolAnswer(await setClientMark(key.id, body.markId, body.on))
+        : jsonErrorNoStore("invalid_request_body", { status: 400 });
+    }
+
     if (body.action === "read") {
-      const person = await readPersonCard(key, String(body.key));
+      const [person, marks] = await Promise.all([
+        readPersonCard(key, String(body.key)),
+        listClientMarks(),
+      ]);
       return person
-        ? jsonNoStore({ person })
+        ? jsonNoStore({ marks, person })
         : jsonErrorNoStore("not_found", { status: 404 });
     }
 

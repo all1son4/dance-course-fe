@@ -64,3 +64,41 @@ test("two events of one new buyer at the same moment leave one customer", async 
     await client`DELETE FROM customers WHERE normalized_email = ${email}`;
   }
 });
+
+// The client base (owner, 2026-12-12): a payment fills only empty fields, so a
+// name or country Anna corrected stays; the purchase keeps what was typed.
+test("a payment of a known client fills only empty fields of the record", async () => {
+  const run = randomUUID().slice(0, 8);
+  const email = `fill-${run}@example.test`;
+  const paymentIntentId = `pi_customer_fill_${run}`;
+  const [known] = await client<{ id: string }[]>`
+    INSERT INTO customers (email, normalized_email, full_name, country)
+    VALUES (${email}, ${email}, 'Анна Ковальская', '') RETURNING id`;
+
+  try {
+    await projectPayment({
+      ...createEmptyPaymentRecord(),
+      amount: "5000",
+      currency: "pln",
+      customer_country: "PL",
+      customer_email: email,
+      customer_full_name: "Ania K.",
+      first_seen_at: "2026-12-09T10:00:00.000Z",
+      outcome: "succeeded",
+      payment_intent_id: paymentIntentId,
+      status: "succeeded",
+      updated_at: "2026-12-09T10:00:00.000Z",
+    });
+
+    const [row] = await client<{ country: string; fullName: string }[]>`
+      SELECT full_name AS "fullName", country FROM customers WHERE id = ${known!.id}`;
+    assert.deepEqual(row, { country: "PL", fullName: "Анна Ковальская" });
+    const [purchase] = await client<{ customerId: string; name: string }[]>`
+      SELECT customer_id AS "customerId", customer_full_name_snapshot AS name
+      FROM purchases WHERE payment_intent_id = ${paymentIntentId}`;
+    assert.deepEqual(purchase, { customerId: known!.id, name: "Ania K." });
+  } finally {
+    await client`DELETE FROM purchases WHERE payment_intent_id = ${paymentIntentId}`;
+    await client`DELETE FROM customers WHERE normalized_email = ${email}`;
+  }
+});
