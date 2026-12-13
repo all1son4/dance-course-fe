@@ -1,6 +1,12 @@
 import { desc, eq, inArray, or, type SQL, sql } from "drizzle-orm";
 
 import {
+  type ClientFacts,
+  isBuyer,
+  keptUntilOf,
+  lastActivityOf,
+} from "@/lib/admin/client-base";
+import {
   ACCESS_END_MARGIN_MS,
   type PersonAccess,
   toPersonAccesses,
@@ -15,6 +21,7 @@ import { DAY_MS } from "@/lib/time";
 import { getDatabase } from "./client";
 import {
   accessEntitlements,
+  customerFormTraces,
   customers,
   emailCampaignLeads,
   invoices,
@@ -26,12 +33,15 @@ import {
   telegramAccessTokens,
   telegramUserBindings,
 } from "./schema";
+import { signupAnswerIsPaid } from "./signup-forms";
 import type { DatabaseTransaction } from "./transaction";
 
 /*
- * «Клиенты»: finds a person and everything the site keeps about them. A person is an
- * email with the records tied to it. The same Telegram account on another email is
- * shown, never merged: it may be a friend the access was bought for.
+ * «Клиенты»: finds a person and everything the site keeps about them. A person is a
+ * client record with the records tied to it (by the record, or by its email for
+ * older rows); an email nobody's record holds is a person of its own. The same
+ * Telegram account on another email is shown, never merged: it may be a friend the
+ * access was bought for.
  */
 
 type Executor = ReturnType<typeof getDatabase> | DatabaseTransaction;
@@ -70,18 +80,19 @@ export const searchPeople = async (query: string): Promise<PersonSearchResult[]>
     name: string | null;
   }>(sql`
     WITH mentions AS (
-      SELECT 'email:' || lower(btrim(c.normalized_email)) AS key,
+      SELECT 'customer:' || c.id AS key,
         lower(btrim(c.normalized_email)) AS email, c.full_name AS name,
-        concat_ws(' ', c.normalized_email, c.full_name, c.instagram_username, c.telegram_username) AS words,
+        concat_ws(' ', c.normalized_email, c.full_name, c.instagram_username, c.telegram_username, c.telegram_user_id) AS words,
         'customer' AS source, c.updated_at AS seen
       FROM customers c
-      WHERE btrim(coalesce(c.normalized_email, '')) <> ''
       UNION ALL
-      SELECT coalesce('email:' || p.email, 'purchase:' || p.id), p.email, p.name,
+      SELECT coalesce('customer:' || p.customer_id, 'email:' || p.email, 'purchase:' || p.id), p.email, p.name,
         concat_ws(' ', p.email, p.name, p.instagram, p.telegram, p.telegram_user_id, b.words),
         'purchase', p.seen
       FROM (
         SELECT p.id, p.telegram_user_id, p.created_at AS seen,
+          coalesce(p.customer_id, (SELECT k.id FROM customers k
+            WHERE k.normalized_email = lower(btrim(p.customer_email_snapshot)))) AS customer_id,
           lower(coalesce(nullif(btrim(p.customer_email_snapshot), ''), nullif(btrim(c.normalized_email), ''))) AS email,
           nullif(btrim(p.customer_full_name_snapshot), '') AS name,
           p.customer_instagram_username_snapshot AS instagram,
@@ -95,10 +106,11 @@ export const searchPeople = async (query: string): Promise<PersonSearchResult[]>
         FROM telegram_user_bindings b WHERE b.purchase_id = p.id
       ) b ON true
       UNION ALL
-      SELECT coalesce('email:' || a.email, 'answer:' || a.id), a.email, a.name,
+      SELECT coalesce('customer:' || a.customer_id, 'email:' || a.email, 'answer:' || a.id), a.email, a.name,
         concat_ws(' ', a.email, a.name, a.instagram, a.telegram), 'answer', a.seen
       FROM (
-        SELECT a.id, a.submitted_at AS seen,
+        SELECT a.id, a.submitted_at AS seen, coalesce(a.customer_id, (SELECT k.id FROM customers k
+            WHERE k.normalized_email = lower(btrim(a.normalized_email)))) AS customer_id,
           lower(coalesce(nullif(btrim(a.normalized_email), ''), nullif(btrim(c.normalized_email), ''))) AS email,
           a.full_name AS name, a.instagram_username AS instagram, a.telegram_username AS telegram
         FROM signup_answers a
@@ -106,9 +118,11 @@ export const searchPeople = async (query: string): Promise<PersonSearchResult[]>
       ) a
       UNION ALL
       -- A bare unsubscribe is what an erasure leaves behind: not a person to find.
-      SELECT 'email:' || l.normalized_email, l.normalized_email, nullif(btrim(l.full_name), ''),
+      SELECT coalesce('customer:' || k.id, 'email:' || l.normalized_email), l.normalized_email,
+        nullif(btrim(l.full_name), ''),
         concat_ws(' ', l.normalized_email, l.full_name, l.social_contact), 'lead', l.created_at
       FROM email_campaign_leads l
+      LEFT JOIN customers k ON k.normalized_email = l.normalized_email
       WHERE l.email_send_status <> 'blocked'
         OR btrim(l.full_name) <> '' OR btrim(l.social_contact) <> ''
     )
@@ -161,6 +175,7 @@ export const collectPersonRecords = async (
   key: PersonKey,
 ): Promise<PersonRecords> => {
   const keyEmails = key.kind === "email" ? [key.email] : [];
+  const keyCustomers = key.kind === "customer" ? [key.id] : [];
   const keyPurchases = key.kind === "purchase" ? [key.id] : [];
   const keyAnswers = key.kind === "answer" ? [key.id] : [];
   const purchaseEmail = emailOf(purchases.customerEmailSnapshot);
@@ -170,12 +185,17 @@ export const collectPersonRecords = async (
     .from(purchases)
     .where(anyOf(within(purchaseEmail, keyEmails), within(purchases.id, keyPurchases)));
   const people = await db
-    .select({ email: emailOf(sql`${customers.normalizedEmail}`), id: customers.id })
+    .select({
+      email: emailOf(sql`${customers.normalizedEmail}`),
+      id: customers.id,
+      telegramUserId: customers.telegramUserId,
+    })
     .from(customers)
     .where(
       anyOf(
         within(emailOf(sql`${customers.normalizedEmail}`), keyEmails),
         within(customers.id, unique(named.map((row) => row.customerId))),
+        within(customers.id, keyCustomers),
       ),
     );
   const customerIds = people.map((row) => row.id);
@@ -232,6 +252,7 @@ export const collectPersonRecords = async (
     leadIds: leads.map((row) => row.id),
     purchaseIds,
     telegramUserIds: unique([
+      ...people.map((row) => row.telegramUserId),
       ...bought.map((row) => row.telegramUserId),
       ...accounts.map((row) => row.id),
     ]),
@@ -381,8 +402,37 @@ export const findErasureObstacles = async (
   };
 };
 
+export type PersonDifference = {
+  label: "Имя" | "Instagram" | "Telegram" | "Страна";
+  /** Where the value came from: «анкета Impro Room от 12 января 2027 г.», say. */
+  source: string;
+  value: string;
+};
+
+export type PersonFormLine = {
+  atIso: string;
+  form: string;
+  paid: boolean;
+  /** Its answers are gone (12 months after the round): only this line stays. */
+  removedIso: string | null;
+  round: string;
+};
+
 export type PersonCard = ErasureObstacles & {
   answers: { atIso: string; id: string; title: string }[];
+  /** The client record behind the card, null for a waitlist address or a lone record. */
+  client: {
+    country: string | null;
+    differences: PersonDifference[];
+    /** A client without purchases: kept until this day, and Anna's reason if she kept them. */
+    keptReason: string | null;
+    keptUntilIso: string | null;
+    lastActivity: { atIso: string; what: string };
+    since: { atIso: string; how: string };
+    /** Known only by a Telegram account: no email for «Мой доступ». */
+    telegramOnly: boolean;
+  } | null;
+  forms: PersonFormLine[];
   emails: string[];
   instagram: string[];
   key: string;
@@ -402,6 +452,104 @@ export type PersonCard = ErasureObstacles & {
 };
 
 const handle = (value: string | null) => value?.trim().replace(/^@+/u, "") ?? "";
+
+const sameValue = (a: string, b: string) =>
+  a.trim().replace(/^@+/u, "").toLowerCase() ===
+  b.trim().replace(/^@+/u, "").toLowerCase();
+
+const dayOf = (date: Date) =>
+  new Intl.DateTimeFormat("ru-RU", {
+    day: "numeric",
+    month: "long",
+    timeZone: "Europe/Warsaw",
+    year: "numeric",
+  }).format(date);
+
+/**
+ * The client's own facts on the card: since when and how they came, their last
+ * own action, how long they are kept without a purchase, and what forms and
+ * payments said differently from the record (owner: a form or a payment only
+ * fills empty fields; a difference is shown and Anna settles it).
+ */
+const describeClient = ({
+  answers,
+  customer,
+  facts,
+  purchases: bought,
+}: {
+  answers: { answer: typeof signupAnswers.$inferSelect; title: string }[];
+  customer: typeof customers.$inferSelect;
+  facts: ClientFacts;
+  purchases: (typeof purchases.$inferSelect)[];
+}): NonNullable<PersonCard["client"]> => {
+  const lastActivity = lastActivityOf(facts);
+  const firstPurchase = [...facts.purchases].sort(
+    (a, b) => a.at.getTime() - b.at.getTime(),
+  )[0];
+  const firstForm = [...facts.forms].sort((a, b) => a.at.getTime() - b.at.getTime())[0];
+  const since = customer.addedByHand
+    ? { at: customer.createdAt, how: "добавлено вручную" }
+    : firstPurchase && (!firstForm || firstPurchase.at <= firstForm.at)
+      ? {
+          at: firstPurchase.at,
+          how: firstPurchase.invitation ? "по приглашению" : "с первой покупки",
+        }
+      : firstForm
+        ? { at: firstForm.at, how: "из анкеты" }
+        : { at: customer.createdAt, how: "запись в базе" };
+
+  const sources = [
+    ...answers.map(({ answer, title }) => ({
+      at: answer.submittedAt,
+      country: answer.country,
+      instagram: answer.instagramUsername,
+      name: answer.fullName,
+      source: `анкета ${title} от ${dayOf(answer.submittedAt)}`,
+      telegram: answer.telegramUsername,
+    })),
+    ...bought
+      .filter((purchase) => purchase.customerFullNameSnapshot !== ERASED_PERSON_NAME)
+      .map((purchase) => ({
+        at: purchase.succeededAt ?? purchase.firstSeenAt,
+        country: purchase.customerCountrySnapshot,
+        instagram: purchase.customerInstagramUsernameSnapshot,
+        name: purchase.customerFullNameSnapshot,
+        source: `${purchase.source === "admin_offer_link" ? "приглашение" : "оплата"} от ${dayOf(purchase.succeededAt ?? purchase.firstSeenAt)}`,
+        telegram: purchase.customerTelegramUsernameSnapshot,
+      })),
+  ].sort((a, b) => b.at.getTime() - a.at.getTime());
+  const fields = [
+    ["Имя", customer.fullName, "name"],
+    ["Instagram", customer.instagramUsername, "instagram"],
+    ["Telegram", customer.telegramUsername, "telegram"],
+    ["Страна", customer.country, "country"],
+  ] as const;
+  const differences: PersonDifference[] = [];
+  for (const [label, own, field] of fields) {
+    const seen = new Set<string>();
+    for (const source of sources) {
+      const value = source[field]?.trim();
+      if (!value || (own?.trim() && sameValue(own, value))) continue;
+      const known = value.replace(/^@+/u, "").toLowerCase();
+      if (seen.has(known)) continue;
+      seen.add(known);
+      differences.push({ label, source: source.source, value });
+    }
+  }
+
+  const buyer = isBuyer(facts);
+  return {
+    country: customer.country?.trim() || null,
+    differences,
+    keptReason: buyer ? null : customer.keptReason,
+    keptUntilIso: buyer
+      ? null
+      : keptUntilOf(lastActivity, customer.keptUntil).toISOString(),
+    lastActivity: { atIso: lastActivity.at.toISOString(), what: lastActivity.what },
+    since: { atIso: since.at.toISOString(), how: since.how },
+    telegramOnly: !customer.normalizedEmail && Boolean(customer.telegramUserId),
+  };
+};
 
 /** The person's card in the admin, or null when the site keeps nothing about them. */
 export const readPersonCard = async (
@@ -430,6 +578,11 @@ export const readPersonCard = async (
   const answerRows = await db
     .select({
       answer: signupAnswers,
+      round: {
+        archivedAt: signupFormRounds.archivedAt,
+        openedAt: signupFormRounds.openedAt,
+        productId: signupForms.productId,
+      },
       roundLabel: signupFormRounds.label,
       titleEn: signupForms.titleEn,
       titleRu: signupForms.titleRu,
@@ -453,8 +606,73 @@ export const readPersonCard = async (
       { key: other, label },
     ]),
   );
+  // «Оплачено» is read live per round, the way the answers table reads it.
+  const paidAnswers = new Set<string>();
+  for (const row of answerRows) {
+    const [paid] = await db
+      .select({ paid: signupAnswerIsPaid(row.round) })
+      .from(signupAnswers)
+      .where(eq(signupAnswers.id, row.answer.id));
+    if (paid?.paid) paidAnswers.add(row.answer.id);
+  }
+  const traceRows = await db
+    .select()
+    .from(customerFormTraces)
+    .where(anyOf(within(customerFormTraces.customerId, records.customerIds)))
+    .orderBy(desc(customerFormTraces.submittedAt));
   const answers = answerRows.map((row) => row.answer);
   const bought = purchaseRows.map((row) => row.purchase);
+  const purchaseTitle = (purchase: (typeof bought)[number]) =>
+    (purchase.offerExternalId ? getAdminPurchaseLine(purchase.offerExternalId) : null) ??
+    purchase.purchaseItemSnapshot ??
+    purchase.productTitleSnapshot ??
+    "Без названия";
+  const forms: PersonFormLine[] = [
+    ...answerRows.map((row) => ({
+      atIso: row.answer.submittedAt.toISOString(),
+      form: row.titleRu ?? row.titleEn,
+      paid: paidAnswers.has(row.answer.id),
+      removedIso: null,
+      round: row.roundLabel,
+    })),
+    ...traceRows.map((trace) => ({
+      atIso: trace.submittedAt.toISOString(),
+      form: trace.formTitle,
+      paid: trace.paid,
+      removedIso: trace.removedAt.toISOString(),
+      round: trace.roundLabel,
+    })),
+  ].sort((a, b) => b.atIso.localeCompare(a.atIso));
+  const customer = customerRows[0] ?? null;
+  const client = customer
+    ? describeClient({
+        answers: answerRows.map((row) => ({
+          answer: row.answer,
+          title: row.titleRu ?? row.titleEn,
+        })),
+        customer,
+        facts: {
+          addedByHand: customer.addedByHand,
+          createdAt: customer.createdAt,
+          forms: forms.map((line) => ({
+            at: new Date(line.atIso),
+            formId: null,
+            formTitle: line.form,
+            round: line.round,
+          })),
+          purchases: bought.map((purchase) => ({
+            at: purchase.succeededAt ?? purchase.firstSeenAt,
+            cohortId: purchase.onlineGroupCohortId,
+            cohortTitle: null,
+            invitation: purchase.source === "admin_offer_link",
+            offerExternalId: purchase.offerExternalId,
+            succeeded: purchase.outcome === "succeeded",
+            title: purchaseTitle(purchase),
+          })),
+        },
+        purchases: bought,
+      })
+    : null;
 
   return {
     ...obstacles,
@@ -463,7 +681,9 @@ export const readPersonCard = async (
       id: row.answer.id,
       title: `${row.titleRu ?? row.titleEn}, набор «${row.roundLabel}»`,
     })),
+    client,
     emails: records.emails,
+    forms,
     instagram: unique([
       ...customerRows.map((row) => handle(row.instagramUsername)),
       ...bought.map((row) => handle(row.customerInstagramUsernameSnapshot)),
@@ -483,13 +703,7 @@ export const readPersonCard = async (
       id: purchase.id,
       invoiceNumber: invoiceNumber ?? "",
       paid: purchase.outcome === "succeeded",
-      title:
-        (purchase.offerExternalId
-          ? getAdminPurchaseLine(purchase.offerExternalId)
-          : null) ??
-        purchase.purchaseItemSnapshot ??
-        purchase.productTitleSnapshot ??
-        "Без названия",
+      title: purchaseTitle(purchase),
     })),
     sameTelegram: [...sameTelegram.values()],
     telegram: unique([

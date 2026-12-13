@@ -25,6 +25,7 @@ import {
   AdminButton,
   Badge,
   Callout,
+  EmailText,
   EmptyState,
   HandleLink,
   Muted,
@@ -572,7 +573,9 @@ export const PurchasesWorkspace = ({
                             {purchase.customerName || "Без имени"}
                           </CellPrimary>
                           {purchase.customerEmail && (
-                            <CellSecondary>{purchase.customerEmail}</CellSecondary>
+                            <CellSecondary>
+                              <EmailText email={purchase.customerEmail} />
+                            </CellSecondary>
                           )}
                           {purchase.customerInstagram && (
                             <CellSecondary>

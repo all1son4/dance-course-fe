@@ -20,8 +20,12 @@ export const CHECKOUT_CONSENT_SOURCE = "internal-checkout";
 // v3 (2026-12-10): sign-up forms, messages to past participants about the next cohorts
 // (legitimate interest, opt-out in every email), the renewal Telegram check, recipients
 // by category and the retention periods of 2026-12-09; the cookie policy lists the
-// sign-up form draft. Checkouts and form answers record this version from now on.
-export const CHECKOUT_PRIVACY_POLICY_VERSION = "privacy-policy-v3";
+// sign-up form draft.
+// v4 (2026-12-12): the participant base — who is in it, what it keeps (Anna's notes
+// without health data, form history after the answer is gone, linked records), 24
+// months for people without a purchase and Anna's yearly keep with a stated reason.
+// Checkouts and form answers record this version from now on.
+export const CHECKOUT_PRIVACY_POLICY_VERSION = "privacy-policy-v4";
 export const CHECKOUT_AGREEMENT_VERSIONS = {
   digitalContentAgreement: "digital-content-agreement-v2",
   immediateAccessConsent: "immediate-access-consent-v2",

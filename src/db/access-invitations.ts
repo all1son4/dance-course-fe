@@ -9,6 +9,7 @@ import {
 import type { InvitationPayment } from "@/lib/access-invitations/payment";
 
 import { getDatabase } from "./client";
+import { lockCustomerEmail } from "./client-from-answer";
 import {
   hasActiveStandaloneHub,
   listHubDiscountCohorts,
@@ -175,11 +176,12 @@ async function ensureInvitationCustomer(
   { email, fullName, now }: { email: string; fullName: string; now: Date },
 ): Promise<string> {
   const normalizedEmail = normalizeEmail(email);
+  // One customer per address: a payment of the same new address waits its turn.
+  await lockCustomerEmail(tx, normalizedEmail);
   const [existing] = await tx
     .select({ id: customers.id, fullName: customers.fullName })
     .from(customers)
     .where(eq(customers.normalizedEmail, normalizedEmail))
-    .orderBy(customers.createdAt)
     .limit(1);
 
   if (existing) {

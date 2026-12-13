@@ -83,7 +83,7 @@ export const ADMIN_FEATURE_COPY: Record<AdminFeatureId, { description: string }>
   },
   clients: {
     description:
-      "Что сайт хранит о человеке: покупки, анкеты и рассылки. Здесь же можно стереть данные по просьбе.",
+      "Покупатели, записавшиеся через анкеты и приглашённые: контакты и история каждого. Здесь же удаление данных по просьбе.",
   },
   "inspiration-hub": {
     description:

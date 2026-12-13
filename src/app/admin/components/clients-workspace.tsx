@@ -1,7 +1,25 @@
-import { ArrowLeft, CircleAlert, CircleCheck, Search, Trash2 } from "lucide-react";
-import { type FormEvent, useRef, useState } from "react";
+import {
+  ArrowLeft,
+  Check,
+  ChevronDown,
+  CircleAlert,
+  CircleCheck,
+  Search,
+  SlidersHorizontal,
+  Trash2,
+} from "lucide-react";
+import {
+  type KeyboardEvent as ReactKeyboardEvent,
+  type ReactNode,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import styled from "styled-components";
 
+import { getLocalizedCountryOptions } from "@/constants/countries";
+import type { ClientList, ClientListRow } from "@/db/client-base";
 import type { PersonCard, PersonSearchResult } from "@/db/person-data";
 import { erasableFrom, type PersonAccess } from "@/lib/admin/person-access";
 import { personConfirmationText } from "@/lib/admin/person-key";
@@ -9,42 +27,44 @@ import { personConfirmationText } from "@/lib/admin/person-key";
 import { ADMIN_API_ENDPOINTS, RATE_LIMITED_STATUS_TEXT } from "../lib/admin.constants";
 import { formatDate, plural } from "../lib/admin.utils";
 import { requestAdminJson } from "../lib/admin-request";
-import { SearchForm } from "../styles/workspace-shared.styles";
+import {
+  CardLines,
+  ClientCards,
+  ClientsTable,
+  ClientsToolbar,
+  CopyTarget,
+  FormHistory,
+  Handles,
+  HighlightLines,
+  ListHead,
+  NameButton,
+  PersonFacts,
+  PlainList,
+  SortList,
+  SortRoot,
+  SortTrigger,
+} from "../styles/clients.styles";
+import { DangerText, DashedToggle } from "../styles/signup-forms.styles";
 import { ConfirmDialog, useToast } from "../ui/feedback";
-import { Fact, FactGrid, Input } from "../ui/forms";
+import { Fact, Input, Select } from "../ui/forms";
 import {
   AdminButton,
   Callout,
+  EmailText,
   EmptyState,
   HandleLink,
+  Meta,
   Muted,
+  NetworkIcon,
   Panel,
   Row,
+  Skeleton,
   Stack,
   TextButton,
 } from "../ui/primitives";
 import { CellPrimary, DataTable, TableScroller } from "../ui/table";
 
 type ClientsWorkspaceProps = { onUnauthorized: () => void };
-
-const SubHeading = styled.h3`
-  margin: 0;
-  font-size: var(--a-text);
-  font-weight: 650;
-`;
-
-/* Wider tiles than usual: an email fits on one line. */
-const PersonFacts = styled(FactGrid)`
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
-`;
-
-const PlainList = styled.ul`
-  display: grid;
-  gap: 4px;
-  margin: 0;
-  padding-left: 18px;
-  font-size: var(--a-text-sm);
-`;
 
 const ERROR_TEXTS: Record<string, string> = {
   blocked: "Стереть пока нельзя: доступ ещё идёт или оплата свежая.",
@@ -63,8 +83,18 @@ const OUTSIDE_PLACES = [
   "Google Таблицы и Формы: старые списки, анкеты и скачанные отчёты",
 ];
 
-const personTitle = (person: { emails: string[]; names: string[] }) =>
-  person.names[0] ?? person.emails[0] ?? "Без имени";
+const COUNTRY_NAMES = new Map(
+  getLocalizedCountryOptions("ru").map((country) => [country.value, country.label]),
+);
+const countryName = (code: string | null) =>
+  code ? (COUNTRY_NAMES.get(code.toUpperCase()) ?? code) : null;
+
+/** As the list names them: the name, else the Telegram handle, else the email. */
+const personTitle = (person: { emails: string[]; names: string[]; telegram: string[] }) =>
+  person.names[0] ??
+  (person.telegram[0] ? `@${person.telegram[0]}` : null) ??
+  person.emails[0] ??
+  "Без имени";
 
 const describeResult = ({ hasAnswer, hasPurchase }: PersonSearchResult) =>
   [hasPurchase && "покупки", hasAnswer && "анкеты"].filter(Boolean).join(" и ") ||
@@ -74,6 +104,593 @@ const describeBlock = (access: PersonAccess) =>
   access.endsAtIso
     ? `${access.title}: доступ до ${formatDate(access.endsAtIso)}`
     : `${access.title}: доступ ещё идёт, дата окончания пока неизвестна`;
+
+/** Deletion is red text, not a filled button (admin rule). */
+const EraseButton = styled(DangerText)`
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+
+  svg {
+    width: 15px;
+    height: 15px;
+  }
+`;
+
+const SubHeading = styled.h3`
+  margin: 0;
+  font-size: var(--a-text);
+  font-weight: 650;
+`;
+
+/* ---------- The list ---------- */
+
+type Who = "" | "buyers" | "forms";
+type Order = "recent" | "quiet" | "new" | "name";
+
+/** The list's orders: the menu's word and the phrase it makes over the list. */
+const ORDERS: { id: Order; label: string; phrase: string }[] = [
+  { id: "recent", label: "Были недавно", phrase: "сначала те, кто был недавно" },
+  { id: "quiet", label: "Давно не были", phrase: "сначала те, кто давно не был" },
+  { id: "new", label: "Новые в базе", phrase: "сначала новые в базе" },
+  { id: "name", label: "По имени", phrase: "по имени" },
+];
+
+const byOrder: Record<Order, (a: ClientListRow, b: ClientListRow) => number> = {
+  name: (a, b) => a.name.localeCompare(b.name, "ru"),
+  new: (a, b) => b.sinceIso.localeCompare(a.sinceIso),
+  quiet: (a, b) => a.lastActivityIso.localeCompare(b.lastActivityIso),
+  recent: (a, b) => b.lastActivityIso.localeCompare(a.lastActivityIso),
+};
+type ListFilters = {
+  country: string;
+  order: Order;
+  product: string;
+  query: string;
+  who: Who;
+};
+const NO_FILTERS: ListFilters = {
+  country: "",
+  order: "recent",
+  product: "",
+  query: "",
+  who: "",
+};
+
+const matchesQuery = (client: ClientListRow, query: string) => {
+  const text = [client.name, client.email, client.instagram, client.telegram]
+    .filter(Boolean)
+    .join(" ")
+    .toLowerCase();
+  return query
+    .toLowerCase()
+    .split(/\s+/u)
+    .filter(Boolean)
+    .every((word) => text.includes(word.replace(/^@+/u, "")));
+};
+
+type Facet = "who" | "product" | "country";
+
+/** Whether a client passes every filter but `skip`: a filter's own counts ignore itself. */
+const passes = (client: ClientListRow, filters: ListFilters, skip?: Facet) =>
+  matchesQuery(client, filters.query) &&
+  (skip === "who" ||
+    !filters.who ||
+    (filters.who === "buyers" ? client.buyer : !client.buyer)) &&
+  (skip === "product" || !filters.product || client.filters.includes(filters.product)) &&
+  (skip === "country" || !filters.country || client.country === filters.country);
+
+const applyFilters = (clients: ClientListRow[], filters: ListFilters) =>
+  clients.filter((client) => passes(client, filters)).sort(byOrder[filters.order]);
+
+type FacetOption = { count: number; label: string; value: string };
+
+/**
+ * A filter's choices from the people the other filters leave, each with how many
+ * it would show (owner, 2026-12-13): no choice that finds nobody, except the one
+ * already chosen.
+ */
+const facetOptions = (
+  clients: ClientListRow[],
+  filters: ListFilters,
+  facet: Facet,
+  valuesOf: (client: ClientListRow) => string[],
+  labelOf: (value: string) => string,
+): FacetOption[] => {
+  const counts = new Map<string, number>();
+  for (const client of clients) {
+    if (!passes(client, filters, facet)) continue;
+    for (const value of valuesOf(client)) counts.set(value, (counts.get(value) ?? 0) + 1);
+  }
+  const chosen = filters[facet];
+  if (chosen && !counts.has(chosen)) counts.set(chosen, 0);
+  return [...counts]
+    .map(([value, count]) => ({ count, label: labelOf(value), value }))
+    .sort((a, b) => a.label.localeCompare(b.label, "ru"));
+};
+
+const peopleWord = (count: number) => plural(count, "человек", "человека", "человек");
+
+/**
+ * The order as a word in the sentence over the list (owner's pick, 2026-12-13): the
+ * word opens a small menu; arrows move in it, Escape and a click elsewhere close it.
+ */
+const SortMenu = ({
+  onChange,
+  value,
+}: {
+  onChange: (order: Order) => void;
+  value: Order;
+}) => {
+  const [open, setOpen] = useState(false);
+  const rootRef = useRef<HTMLSpanElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const itemRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const current = ORDERS.find((order) => order.id === value) ?? ORDERS[0]!;
+
+  useEffect(() => {
+    if (!open) return;
+    const onPointer = (event: PointerEvent) => {
+      if (event.target instanceof Node && !rootRef.current?.contains(event.target)) {
+        setOpen(false);
+      }
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      setOpen(false);
+      triggerRef.current?.focus();
+    };
+    document.addEventListener("pointerdown", onPointer);
+    document.addEventListener("keydown", onKey);
+    // The opened menu answers the press: its chosen item takes the focus.
+    itemRefs.current[ORDERS.indexOf(current)]?.focus();
+    return () => {
+      document.removeEventListener("pointerdown", onPointer);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open, current]);
+
+  const move = (event: ReactKeyboardEvent, index: number) => {
+    const delta = event.key === "ArrowDown" ? 1 : event.key === "ArrowUp" ? -1 : 0;
+    if (!delta) return;
+    event.preventDefault();
+    itemRefs.current[(index + delta + ORDERS.length) % ORDERS.length]?.focus();
+  };
+
+  return (
+    <SortRoot ref={rootRef}>
+      <SortTrigger
+        ref={triggerRef}
+        type="button"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+      >
+        {current.phrase}
+        <ChevronDown aria-hidden />
+      </SortTrigger>
+      {open && (
+        <SortList role="menu" aria-label="Порядок списка">
+          {ORDERS.map((order, index) => (
+            <button
+              key={order.id}
+              ref={(element) => {
+                itemRefs.current[index] = element;
+              }}
+              type="button"
+              role="menuitemradio"
+              aria-checked={order.id === value}
+              onKeyDown={(event) => move(event, index)}
+              onClick={() => {
+                onChange(order.id);
+                setOpen(false);
+                triggerRef.current?.focus();
+              }}
+            >
+              <Check aria-hidden />
+              {order.label}
+            </button>
+          ))}
+        </SortList>
+      )}
+    </SortRoot>
+  );
+};
+
+/** «14 сентября 2026»: the day without the «г.» tail, for short lines. */
+const shortDate = (iso: string) => formatDate(iso).replace(/\s*г\.$/u, "");
+
+/** Genitive after «из»: из 21 покупки, из 3 покупок. */
+const ofPurchases = (count: number) =>
+  count % 10 === 1 && count % 100 !== 11 ? "покупки" : "покупок";
+
+/**
+ * What the list says of a person in two lines (owner, 2026-12-13: readable at a
+ * glance, no run-on sentence): a small label of what and when, then the thing.
+ */
+const highlightLines = ({ highlight, purchases }: ClientListRow) => {
+  const when = shortDate(highlight.atIso);
+  switch (highlight.kind) {
+    case "purchase":
+      return {
+        label: `${purchases > 1 ? `Последняя из ${purchases} ${ofPurchases(purchases)}` : "Покупка"}, ${when}`,
+        value: highlight.title,
+      };
+    case "invitation":
+      return { label: `Приглашение, ${when}`, value: highlight.title };
+    case "form":
+      return {
+        label: `Анкета, ${when}`,
+        value: `${highlight.form}, набор «${highlight.round}»`,
+      };
+    case "added":
+      return { label: `В базе с ${when}`, value: "Добавлено вручную" };
+    default:
+      return { label: `В базе с ${when}`, value: "Без покупок и анкет" };
+  }
+};
+
+const Highlight = ({ client }: { client: ClientListRow }) => {
+  const { label, value } = highlightLines(client);
+  return (
+    <HighlightLines>
+      <small>{label}</small>
+      <span>{value}</span>
+    </HighlightLines>
+  );
+};
+
+/** Handles in a row are plain text: the row opens the card, the card has the links. */
+/** A text the person selected with the mouse: a click that ends a selection opens nothing. */
+const selectingText = () => Boolean(window.getSelection()?.toString());
+
+/**
+ * An email or handle in a list row (owner, 2026-12-13): a click copies it with a
+ * toast instead of opening the card, a drag selects it as usual. No button look:
+ * a quiet underline and the copy cursor on hover.
+ */
+const CopyContact = ({
+  children,
+  label,
+  text,
+}: {
+  children: ReactNode;
+  label: string;
+  text: string;
+}) => {
+  const toast = useToast();
+  const copy = async (event: { stopPropagation: () => void }) => {
+    event.stopPropagation();
+    if (selectingText()) return;
+    try {
+      await navigator.clipboard.writeText(text);
+      toast({ title: `Скопировано: ${text}`, tone: "success" });
+    } catch {
+      toast({
+        description: "Выдели текст и скопируй вручную.",
+        title: "Не удалось скопировать",
+        tone: "danger",
+      });
+    }
+  };
+  return (
+    <CopyTarget
+      role="button"
+      tabIndex={0}
+      aria-label={`${text}, скопировать ${label}`}
+      onClick={(event) => void copy(event)}
+      onKeyDown={(event) => {
+        if (event.key !== "Enter" && event.key !== " ") return;
+        event.preventDefault();
+        void copy(event);
+      }}
+    >
+      {children}
+    </CopyTarget>
+  );
+};
+
+/** Handles in a row copy on a click; the profile links live in the card. */
+const RowHandles = ({
+  client,
+  inline = false,
+}: {
+  client: ClientListRow;
+  inline?: boolean;
+}) =>
+  client.instagram || client.telegram ? (
+    <Handles $inline={inline}>
+      {client.instagram && (
+        <CopyContact label="ник" text={`@${client.instagram}`}>
+          <NetworkIcon network="instagram" />@{client.instagram}
+        </CopyContact>
+      )}
+      {client.telegram && (
+        <CopyContact label="ник" text={`@${client.telegram}`}>
+          <NetworkIcon network="telegram" />@{client.telegram}
+        </CopyContact>
+      )}
+    </Handles>
+  ) : inline ? null : (
+    <Muted>Нет</Muted>
+  );
+
+const RowEmail = ({ email }: { email: string }) => (
+  <CopyContact label="почту" text={email}>
+    <EmailText email={email} />
+  </CopyContact>
+);
+
+const ClientRows = ({
+  clients,
+  onOpen,
+}: {
+  clients: ClientListRow[];
+  onOpen: (key: string) => void;
+}) => {
+  // The row opens the card, unless the click ended a selection of its text.
+  const openRow = (key: string) => {
+    if (!selectingText()) onOpen(key);
+  };
+  return (
+    <>
+      <ClientsTable aria-label="Клиенты">
+        <thead>
+          <tr>
+            <th>Имя</th>
+            <th>Почта</th>
+            <th>Соцсети</th>
+            <th>Последнее</th>
+          </tr>
+        </thead>
+        <tbody>
+          {clients.map((client) => (
+            <tr key={client.key} onClick={() => openRow(client.key)}>
+              <td>
+                <NameButton type="button" onClick={() => onOpen(client.key)}>
+                  {client.name}
+                </NameButton>
+              </td>
+              <td>
+                {client.email ? <RowEmail email={client.email} /> : <Muted>Нет</Muted>}
+              </td>
+              <td>
+                <RowHandles client={client} />
+              </td>
+              <td>
+                <Highlight client={client} />
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </ClientsTable>
+      <ClientCards>
+        {clients.map((client) => (
+          <article key={client.key} onClick={() => openRow(client.key)}>
+            <span data-head>
+              <NameButton type="button" onClick={() => onOpen(client.key)}>
+                {client.name}
+              </NameButton>
+              {client.country && <small>{countryName(client.country)}</small>}
+            </span>
+            <Highlight client={client} />
+            <CardLines>
+              {client.email && <RowEmail email={client.email} />}
+              <RowHandles client={client} inline />
+            </CardLines>
+          </article>
+        ))}
+      </ClientCards>
+    </>
+  );
+};
+
+const ClientsListPanel = ({
+  busy,
+  extras,
+  filters,
+  list,
+  onFilters,
+  onOpen,
+}: {
+  busy: boolean;
+  extras: PersonSearchResult[];
+  filters: ListFilters;
+  list: ClientList | null;
+  onFilters: (filters: ListFilters) => void;
+  onOpen: (key: string) => void;
+}) => {
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const shown = useMemo(
+    () => (list ? applyFilters(list.clients, filters) : []),
+    [list, filters],
+  );
+  const facets = useMemo(() => {
+    const clients = list?.clients ?? [];
+    const productLabels = new Map(
+      list?.filters.map((option) => [option.key, option.label]),
+    );
+    const who = new Map<string, number>();
+    for (const client of clients) {
+      if (!passes(client, filters, "who")) continue;
+      const key = client.buyer ? "buyers" : "forms";
+      who.set(key, (who.get(key) ?? 0) + 1);
+    }
+    return {
+      countries: facetOptions(
+        clients,
+        filters,
+        "country",
+        (client) => (client.country ? [client.country] : []),
+        (code) => countryName(code) ?? code,
+      ),
+      products: facetOptions(
+        clients,
+        filters,
+        "product",
+        (client) => client.filters,
+        (key) => productLabels.get(key) ?? key,
+      ),
+      who,
+    };
+  }, [list, filters]);
+  const set = (patch: Partial<ListFilters>) => onFilters({ ...filters, ...patch });
+  const narrowed = [filters.who, filters.product, filters.country].filter(Boolean).length;
+  const searching = Boolean(filters.query.trim()) || narrowed > 0;
+  const total = list?.clients.length ?? 0;
+
+  return (
+    <Panel title="Все клиенты">
+      <Stack $gap={14}>
+        <ClientsToolbar role="search" data-open={filtersOpen ? "" : undefined}>
+          <div data-search>
+            <Search aria-hidden />
+            <Input
+              type="search"
+              aria-label="Поиск по клиентам"
+              placeholder="Имя, почта, Instagram или Telegram"
+              value={filters.query}
+              onChange={(event) => set({ query: event.target.value })}
+            />
+          </div>
+          <DashedToggle
+            type="button"
+            data-filters
+            aria-pressed={filtersOpen || narrowed > 0}
+            onClick={() => setFiltersOpen(!filtersOpen)}
+          >
+            <SlidersHorizontal aria-hidden />
+            Фильтры{narrowed ? ` (${narrowed})` : ""}
+          </DashedToggle>
+          <Select
+            aria-label="Кто"
+            value={filters.who}
+            onChange={(event) => set({ who: event.target.value as Who })}
+          >
+            <option value="">Все клиенты</option>
+            <option value="buyers">Покупатели ({facets.who.get("buyers") ?? 0})</option>
+            <option value="forms">Без покупок ({facets.who.get("forms") ?? 0})</option>
+          </Select>
+          <Select
+            aria-label="Продукт или поток"
+            value={filters.product}
+            onChange={(event) => set({ product: event.target.value })}
+          >
+            <option value="">Любой продукт</option>
+            {facets.products.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label} ({option.count})
+              </option>
+            ))}
+          </Select>
+          <Select
+            aria-label="Страна"
+            value={filters.country}
+            onChange={(event) => set({ country: event.target.value })}
+          >
+            <option value="">Любая страна</option>
+            {facets.countries.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label} ({option.count})
+              </option>
+            ))}
+          </Select>
+        </ClientsToolbar>
+
+        <ListHead>
+          {!list ? (
+            <div data-line>Загружаю…</div>
+          ) : (
+            <div data-line>
+              {searching
+                ? `Нашлось ${shown.length} из ${total}, `
+                : `${total} ${peopleWord(total)}, `}
+              <SortMenu value={filters.order} onChange={(order) => set({ order })} />
+              {searching && (
+                <>
+                  .{" "}
+                  <TextButton
+                    type="button"
+                    onClick={() => onFilters({ ...NO_FILTERS, order: filters.order })}
+                  >
+                    Сбросить
+                  </TextButton>
+                </>
+              )}
+            </div>
+          )}
+        </ListHead>
+
+        {!list ? (
+          <Stack $gap={8} aria-hidden>
+            <Skeleton $height={44} />
+            <Skeleton $height={44} />
+            <Skeleton $height={44} />
+          </Stack>
+        ) : shown.length ? (
+          <ClientRows clients={shown} onOpen={onOpen} />
+        ) : (
+          <EmptyState
+            icon={<Search aria-hidden />}
+            title="В базе никого не нашлось"
+            text="Попробуй почту или ник без лишних слов, или сбрось фильтры."
+            action={
+              <AdminButton
+                disabled={busy}
+                onClick={() => onFilters({ ...NO_FILTERS, order: filters.order })}
+              >
+                Сбросить фильтры
+              </AdminButton>
+            }
+          />
+        )}
+
+        {extras.length > 0 && (
+          <Stack $gap={8}>
+            <SubHeading>Вне базы</SubHeading>
+            <Meta>
+              Адреса из рассылок и записи без контактов: их тоже можно открыть и стереть.
+            </Meta>
+            <TableScroller>
+              <DataTable aria-label="Найдено вне базы">
+                <thead>
+                  <tr>
+                    <th>Имя</th>
+                    <th>Почта</th>
+                    <th>Что есть</th>
+                    <th aria-label="Действия" />
+                  </tr>
+                </thead>
+                <tbody>
+                  {extras.map((found) => (
+                    <tr key={found.key}>
+                      <td data-label="Имя">
+                        <CellPrimary>{found.name || "Без имени"}</CellPrimary>
+                      </td>
+                      <td data-label="Почта">{found.email || "Нет"}</td>
+                      <td data-label="Что есть">{describeResult(found)}</td>
+                      <td data-actions>
+                        <AdminButton
+                          size="sm"
+                          disabled={busy}
+                          onClick={() => onOpen(found.key)}
+                        >
+                          Открыть
+                        </AdminButton>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </DataTable>
+            </TableScroller>
+          </Stack>
+        )}
+      </Stack>
+    </Panel>
+  );
+};
+
+/* ---------- The card ---------- */
 
 /** Why the data cannot be erased yet, and from which day it can. */
 const BlockedCallout = ({ person }: { person: PersonCard }) => {
@@ -118,44 +735,97 @@ const PersonDetails = ({
     Boolean(person.recentPaymentUntil) || person.accesses.some((access) => access.blocks);
   const lostAccesses = person.accesses.filter((access) => !access.blocks);
   const paidCount = person.purchases.filter((purchase) => purchase.paid).length;
+  const { client } = person;
 
   return (
     <Stack $gap={16}>
+      <Row>
+        <AdminButton
+          size="sm"
+          icon={<ArrowLeft aria-hidden />}
+          disabled={erasing}
+          onClick={onBack}
+        >
+          К списку
+        </AdminButton>
+      </Row>
+
       <Panel
         title={personTitle(person)}
-        pinActions
-        actions={
-          <AdminButton
-            size="sm"
-            icon={<ArrowLeft aria-hidden />}
-            disabled={erasing}
-            onClick={onBack}
-          >
-            К поиску
-          </AdminButton>
+        description={
+          client
+            ? `В базе с ${formatDate(client.since.atIso)}, ${client.since.how}`
+            : undefined
         }
       >
-        <Stack $gap={18}>
+        <Stack $gap={16}>
           <PersonFacts>
-            <Fact label="Почта" value={person.emails.join(", ") || "Нет"} />
-            {person.names.length > 1 && (
+            <Fact
+              label={person.emails.length > 1 ? "Почты" : "Почта"}
+              value={
+                person.emails.length
+                  ? person.emails.map((email) => (
+                      <div key={email}>
+                        <EmailText email={email} />
+                      </div>
+                    ))
+                  : "Нет"
+              }
+            />
+            <Fact
+              label="Соцсети"
+              value={
+                person.instagram.length + person.telegram.length ? (
+                  <Handles>
+                    {person.instagram.map((handle) => (
+                      <HandleLink
+                        key={`i:${handle}`}
+                        handle={handle}
+                        network="instagram"
+                      />
+                    ))}
+                    {person.telegram.map((handle) => (
+                      <HandleLink
+                        key={`t:${handle}`}
+                        handle={handle}
+                        network="telegram"
+                      />
+                    ))}
+                  </Handles>
+                ) : (
+                  "Нет"
+                )
+              }
+            />
+            {client && (
+              <Fact label="Страна" value={countryName(client.country) ?? "Нет"} />
+            )}
+            {/* A client's other names are listed among the differences instead. */}
+            {!client && person.names.length > 1 && (
               <Fact label="Имена" value={person.names.join(", ")} />
             )}
-            {person.instagram.length + person.telegram.length > 0 && (
+            {client && (
               <Fact
-                label="Соцсети"
-                value={[
-                  ...person.instagram.map((handle) => (
-                    <div key={`i:${handle}`}>
-                      <HandleLink handle={handle} network="instagram" />
-                    </div>
-                  )),
-                  ...person.telegram.map((handle) => (
-                    <div key={`t:${handle}`}>
-                      <HandleLink handle={handle} network="telegram" />
-                    </div>
-                  )),
-                ]}
+                label="Последнее действие"
+                value={
+                  <>
+                    {formatDate(client.lastActivity.atIso)}
+                    <small>{client.lastActivity.what}</small>
+                  </>
+                }
+              />
+            )}
+            {client?.keptUntilIso && (
+              <Fact
+                label="Хранится до"
+                value={
+                  <>
+                    {formatDate(client.keptUntilIso)}
+                    {client.keptReason && (
+                      <small>Оставлено на год: {client.keptReason}</small>
+                    )}
+                  </>
+                }
               />
             )}
             <Fact
@@ -170,52 +840,27 @@ const PersonDetails = ({
             />
           </PersonFacts>
 
-          {person.purchases.length > 0 && (
-            <Stack $gap={8}>
-              <SubHeading>Покупки</SubHeading>
-              <TableScroller>
-                <DataTable aria-label="Покупки человека">
-                  <thead>
-                    <tr>
-                      <th>Дата</th>
-                      <th>Покупка</th>
-                      <th data-num>Сумма</th>
-                      <th>Инвойс</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {person.purchases.map((purchase) => (
-                      <tr key={purchase.id}>
-                        <td data-label="Дата" data-nowrap>
-                          {formatDate(purchase.atIso)}
-                        </td>
-                        <td data-label="Покупка">
-                          <CellPrimary>{purchase.title}</CellPrimary>
-                          {!purchase.paid && <Muted>Оплата не прошла</Muted>}
-                        </td>
-                        <td data-label="Сумма" data-num>
-                          {purchase.amountLabel}
-                        </td>
-                        <td data-label="Инвойс">{purchase.invoiceNumber || "Нет"}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </DataTable>
-              </TableScroller>
-            </Stack>
+          {client?.telegramOnly && (
+            <Callout tone="info" title="Известен только по Telegram">
+              Доступ выдан по старому приглашению без почты. «Мой доступ» этому человеку
+              недоступен, пока у него нет почты.
+            </Callout>
           )}
 
-          {person.answers.length > 0 && (
-            <Stack $gap={8}>
-              <SubHeading>Анкеты</SubHeading>
+          {client && client.differences.length > 0 && (
+            <Callout tone="info" title="В анкетах и оплатах другие данные">
               <PlainList>
-                {person.answers.map((answer) => (
-                  <li key={answer.id}>
-                    {answer.title}, {formatDate(answer.atIso)}
+                {client.differences.map((difference) => (
+                  <li key={`${difference.label}:${difference.value}`}>
+                    {difference.label}:{" "}
+                    {difference.label === "Страна"
+                      ? countryName(difference.value)
+                      : difference.value}{" "}
+                    <Muted>({difference.source})</Muted>
                   </li>
                 ))}
               </PlainList>
-            </Stack>
+            </Callout>
           )}
 
           {person.sameTelegram.length > 0 && (
@@ -240,21 +885,83 @@ const PersonDetails = ({
         </Stack>
       </Panel>
 
-      <Panel
-        title="Удаление данных по просьбе"
-        description="Сотрутся имя, почта, ники, адрес, Telegram, анкеты и рассылки. От покупок останутся инвойс, дата, сумма, продукт и страна: их нужно хранить для бухгалтерии."
-      >
-        <Stack $gap={14}>
+      {person.purchases.length > 0 && (
+        <Panel title="Покупки">
+          <TableScroller>
+            <DataTable aria-label="Покупки человека">
+              <thead>
+                <tr>
+                  <th>Дата</th>
+                  <th>Покупка</th>
+                  <th data-num>Сумма</th>
+                  <th>Инвойс</th>
+                </tr>
+              </thead>
+              <tbody>
+                {person.purchases.map((purchase) => (
+                  <tr key={purchase.id}>
+                    <td data-label="Дата" data-nowrap>
+                      {formatDate(purchase.atIso)}
+                    </td>
+                    <td data-label="Покупка">
+                      <CellPrimary>{purchase.title}</CellPrimary>
+                      {!purchase.paid && <Muted>Оплата не прошла</Muted>}
+                    </td>
+                    <td data-label="Сумма" data-num>
+                      {purchase.amountLabel}
+                    </td>
+                    <td data-label="Инвойс">{purchase.invoiceNumber || "Нет"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </DataTable>
+          </TableScroller>
+        </Panel>
+      )}
+
+      {person.forms.length > 0 && (
+        <Panel title="Анкеты">
+          <FormHistory>
+            {person.forms.map((line) => (
+              <li
+                key={`${line.atIso}:${line.form}`}
+                data-removed={line.removedIso ? "" : undefined}
+              >
+                <strong>
+                  {line.form}, набор «{line.round}»
+                </strong>
+                <span>
+                  Отправлена {formatDate(line.atIso)},{" "}
+                  {line.paid ? "оплачено" : "не оплачено"}
+                </span>
+                {line.removedIso && (
+                  <small>
+                    Ответы удалены {formatDate(line.removedIso)}, осталась эта строка
+                  </small>
+                )}
+              </li>
+            ))}
+          </FormHistory>
+        </Panel>
+      )}
+
+      <Panel title="Удаление по просьбе">
+        <Stack $gap={12}>
+          <Meta>
+            Сотрутся имя, почта, ники, адрес, Telegram, анкеты с их историей и рассылки.
+            От покупок останутся инвойс, дата, сумма, продукт и страна: их нужно хранить
+            для бухгалтерии.
+          </Meta>
           {blocked && <BlockedCallout person={person} />}
           <Row>
-            <AdminButton
-              variant="danger"
-              icon={<Trash2 aria-hidden />}
+            <EraseButton
+              type="button"
               disabled={blocked || busy}
               onClick={() => setConfirming(true)}
             >
+              <Trash2 aria-hidden />
               Стереть данные
-            </AdminButton>
+            </EraseButton>
           </Row>
         </Stack>
       </Panel>
@@ -277,11 +984,11 @@ const PersonDetails = ({
               останется «Данные стёрты»
             </li>
           )}
-          {person.answers.length > 0 && (
+          {person.forms.length > 0 && (
             <li>
-              {person.answers.length}{" "}
-              {plural(person.answers.length, "анкета", "анкеты", "анкет")} удалится
-              целиком
+              {person.forms.length}{" "}
+              {plural(person.forms.length, "анкета", "анкеты", "анкет")} удалится вместе с
+              историей
             </li>
           )}
           {person.unsubscribed && (
@@ -304,46 +1011,95 @@ const PersonDetails = ({
   );
 };
 
-/** «Клиенты»: find a person, see what the site keeps, erase it at their request. */
+/* ---------- The section ---------- */
+
+const SEARCH_DELAY_MS = 400;
+
+/** «Клиенты»: the client base, a person's card, and erasure at their request. */
 export const ClientsWorkspace = ({ onUnauthorized }: ClientsWorkspaceProps) => {
   const toast = useToast();
-  const [query, setQuery] = useState("");
-  const [people, setPeople] = useState<PersonSearchResult[] | null>(null);
+  const [list, setList] = useState<ClientList | null>(null);
+  const [filters, setFilters] = useState<ListFilters>(NO_FILTERS);
+  const [extras, setExtras] = useState<PersonSearchResult[]>([]);
   const [person, setPerson] = useState<PersonCard | null>(null);
   const [erased, setErased] = useState(false);
-  const [busy, setBusy] = useState<"" | "erase" | "read" | "search">("");
+  const [busy, setBusy] = useState<"" | "erase" | "read">("");
   const sequence = useRef(0);
+  const listScroll = useRef(0);
+
+  const request = async <T,>(body: Record<string, string>) => {
+    const result = await requestAdminJson<T>(ADMIN_API_ENDPOINTS.clients, {
+      body,
+      method: "POST",
+    });
+    if (result.unauthorized) onUnauthorized();
+    return result;
+  };
+
+  const loadList = async () => {
+    const result = await request<ClientList>({ action: "list" });
+    if (result.ok) setList(result.data);
+    else if (!result.unauthorized)
+      toast({ title: errorText(result.errorCode), tone: "danger" });
+  };
+
+  useEffect(() => {
+    void loadList();
+    // The list loads once per visit; a change made here reloads it itself.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Waitlist addresses and lone records are not clients, but are still found.
+  const query = filters.query.trim();
+  useEffect(() => {
+    if (query.length < 2) {
+      setExtras([]);
+      return;
+    }
+    const timer = setTimeout(async () => {
+      const result = await request<{ people: PersonSearchResult[] }>({
+        action: "search",
+        query,
+      });
+      if (result.ok) {
+        setExtras(
+          result.data.people.filter((found) => !found.key.startsWith("customer:")),
+        );
+      }
+    }, SEARCH_DELAY_MS);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [query]);
 
   // Only the latest answer may fill the screen; a failure is a toast.
   const send = async <T,>(
-    kind: "erase" | "read" | "search",
+    kind: "erase" | "read",
     body: Record<string, string>,
   ): Promise<T | null> => {
     const current = ++sequence.current;
     setBusy(kind);
-    const result = await requestAdminJson<T>(ADMIN_API_ENDPOINTS.clients, {
-      body: { action: kind, ...body },
-      method: "POST",
-    });
+    const result = await request<T>({ action: kind, ...body });
     if (current !== sequence.current) return null;
     setBusy("");
-    if (result.unauthorized) onUnauthorized();
-    else if (!result.ok) toast({ title: errorText(result.errorCode), tone: "danger" });
+    if (!result.ok && !result.unauthorized) {
+      toast({ title: errorText(result.errorCode), tone: "danger" });
+    }
     return result.ok ? result.data : null;
   };
 
-  const search = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const data = await send<{ people: PersonSearchResult[] }>("search", { query });
+  const open = async (key: string) => {
+    if (!person) listScroll.current = window.scrollY;
+    const data = await send<{ person: PersonCard }>("read", { key });
     if (!data) return;
     setErased(false);
-    setPerson(null);
-    setPeople(data.people);
+    setPerson(data.person);
+    window.scrollTo({ top: 0 });
   };
 
-  const open = async (key: string) => {
-    const data = await send<{ person: PersonCard }>("read", { key });
-    if (data) setPerson(data.person);
+  const back = () => {
+    setPerson(null);
+    // The list comes back as it was left: same filters, same place.
+    requestAnimationFrame(() => window.scrollTo({ top: listScroll.current }));
   };
 
   const erase = async () => {
@@ -352,9 +1108,10 @@ export const ClientsWorkspace = ({ onUnauthorized }: ClientsWorkspaceProps) => {
     if (!data) return;
     toast({ title: "Данные стёрты", tone: "success" });
     setPerson(null);
-    setPeople(null);
-    setQuery("");
     setErased(true);
+    setExtras([]);
+    setFilters(NO_FILTERS);
+    void loadList();
   };
 
   if (person) {
@@ -363,7 +1120,7 @@ export const ClientsWorkspace = ({ onUnauthorized }: ClientsWorkspaceProps) => {
         key={person.key}
         busy={busy !== ""}
         erasing={busy === "erase"}
-        onBack={() => setPerson(null)}
+        onBack={back}
         onErase={erase}
         onOpen={(key) => void open(key)}
         person={person}
@@ -386,71 +1143,14 @@ export const ClientsWorkspace = ({ onUnauthorized }: ClientsWorkspaceProps) => {
           </PlainList>
         </Callout>
       )}
-      <Panel title="Найти человека">
-        <Stack $gap={14}>
-          <SearchForm role="search" onSubmit={(event) => void search(event)}>
-            <div>
-              <Search aria-hidden />
-              <Input
-                type="search"
-                aria-label="Поиск человека"
-                value={query}
-                placeholder="Имя, email, Instagram или Telegram"
-                onChange={(event) => setQuery(event.target.value)}
-              />
-            </div>
-            <AdminButton
-              type="submit"
-              disabled={!query.trim() || busy !== ""}
-              loading={busy === "search"}
-            >
-              Найти
-            </AdminButton>
-          </SearchForm>
-
-          {people?.length === 0 && (
-            <EmptyState
-              icon={<Search aria-hidden />}
-              title="Никого не нашлось"
-              text="Попробуй почту или ник без лишних слов."
-            />
-          )}
-          {people && people.length > 0 && (
-            <TableScroller>
-              <DataTable aria-label="Найденные люди">
-                <thead>
-                  <tr>
-                    <th>Имя</th>
-                    <th>Почта</th>
-                    <th>Что есть</th>
-                    <th aria-label="Действия" />
-                  </tr>
-                </thead>
-                <tbody>
-                  {people.map((found) => (
-                    <tr key={found.key}>
-                      <td data-label="Имя">
-                        <CellPrimary>{found.name || "Без имени"}</CellPrimary>
-                      </td>
-                      <td data-label="Почта">{found.email || "Нет"}</td>
-                      <td data-label="Что есть">{describeResult(found)}</td>
-                      <td data-actions>
-                        <AdminButton
-                          size="sm"
-                          disabled={busy !== ""}
-                          onClick={() => void open(found.key)}
-                        >
-                          Открыть
-                        </AdminButton>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </DataTable>
-            </TableScroller>
-          )}
-        </Stack>
-      </Panel>
+      <ClientsListPanel
+        busy={busy !== ""}
+        extras={extras}
+        filters={filters}
+        list={list}
+        onFilters={setFilters}
+        onOpen={(key) => void open(key)}
+      />
     </Stack>
   );
 };
