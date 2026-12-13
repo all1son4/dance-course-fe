@@ -1,4 +1,5 @@
 import { eq, sql } from "drizzle-orm";
+import type { AnyPgColumn } from "drizzle-orm/pg-core";
 
 import { keepClassifiedAccessPeriod } from "./classified-access";
 import {
@@ -174,19 +175,36 @@ const upsertCustomer = async (
   };
 
   if (customerId) {
-    // A checkout asks for one handle (Telegram on a renewal, Instagram otherwise), so
-    // a purchase without one keeps the handle the customer gave before. The Telegram
-    // handle is refreshed by the chat join (`rememberJoinedTelegramUsername`); a
-    // checkout only fills an empty one, so a late Stripe event of an old purchase
-    // cannot bring back a handle typed long ago.
+    // The record is the client base's (owner, 2026-12-12): a payment only fills
+    // fields still empty, as a sign-up form does, so Anna's corrections stay; the
+    // card shows what a payment said differently. The purchase keeps its own
+    // snapshot for the invoice and the letters. The Telegram handle is refreshed by
+    // the chat join (`rememberJoinedTelegramUsername`), never by a late event.
+    const fillEmpty = (column: AnyPgColumn, value: string | null) =>
+      value ? sql`COALESCE(NULLIF(BTRIM(${column}), ''), ${value})` : undefined;
     await transaction
       .update(customers)
       .set({
-        ...values,
-        instagramUsername: customer.instagramUsername ?? undefined,
-        telegramUsername: customer.telegramUsername
-          ? sql`COALESCE(NULLIF(BTRIM(${customers.telegramUsername}), ''), ${customer.telegramUsername})`
-          : undefined,
+        addressLine: fillEmpty(customers.addressLine, customer.addressLine),
+        city: fillEmpty(customers.city, customer.city),
+        country: fillEmpty(customers.country, customer.country),
+        email: fillEmpty(customers.email, customer.email),
+        fullName: fillEmpty(customers.fullName, customer.fullName),
+        instagramUsername: fillEmpty(
+          customers.instagramUsername,
+          customer.instagramUsername,
+        ),
+        normalizedEmail: fillEmpty(customers.normalizedEmail, customer.normalizedEmail),
+        postalCode: fillEmpty(customers.postalCode, customer.postalCode),
+        stripeCustomerId: fillEmpty(
+          customers.stripeCustomerId,
+          customer.stripeCustomerId,
+        ),
+        telegramUsername: fillEmpty(
+          customers.telegramUsername,
+          customer.telegramUsername,
+        ),
+        updatedAt: command.projectedAt,
       })
       .where(eq(customers.id, customerId));
     return customerId;
