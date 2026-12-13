@@ -1095,6 +1095,33 @@ export const NetworkIcon = ({ network }: { network: "instagram" | "telegram" }) 
   );
 };
 
+/** A warm envelope beside an email address, in the same size as the network marks. */
+const MAIL_COLOR = "#d9822b";
+
+export const MailIcon = () => (
+  <NetworkSvg
+    viewBox="1.2 2.6 21.6 18.8"
+    fill="none"
+    stroke={MAIL_COLOR}
+    strokeWidth={1.8}
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    aria-hidden
+    focusable="false"
+  >
+    <rect width="20" height="16" x="2" y="4" rx="2.5" />
+    <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
+  </NetworkSvg>
+);
+
+/** An email led by the envelope (owner, 2026-12-13), the way a handle is led by its network. */
+export const EmailText = ({ email }: { email: string }) => (
+  <span>
+    <MailIcon />
+    {email}
+  </span>
+);
+
 const HandleAnchor = styled.a`
   color: inherit;
   text-decoration: underline;

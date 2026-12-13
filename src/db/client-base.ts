@@ -3,10 +3,13 @@ import { isNull, sql } from "drizzle-orm";
 import {
   type ClientFacts,
   type ClientFilterOption,
+  type ClientHighlight,
   filterOptionsOf,
+  firstSeenOf,
+  highlightOf,
   isBuyer,
   lastActivityOf,
-  summaryOf,
+  purchaseCountOf,
 } from "@/lib/admin/client-base";
 import { ERASED_PERSON_NAME } from "@/lib/admin/person-key";
 import { getAdminPurchaseLine } from "@/lib/sellable-products-localization";
@@ -29,7 +32,11 @@ export type ClientListRow = {
   key: string;
   lastActivityIso: string;
   name: string;
-  summary: string;
+  /** What the list says of them: the last purchase, invitation, form or arrival. */
+  highlight: ClientHighlight;
+  purchases: number;
+  /** When the person came into the base, for «Новые в базе». */
+  sinceIso: string;
   telegram: string | null;
 };
 
@@ -153,7 +160,9 @@ export async function listClientBase(): Promise<ClientList> {
         (telegram ? `@${telegram}` : null) ||
         person.email ||
         "Без имени",
-      summary: summaryOf(facts),
+      highlight: highlightOf(facts),
+      purchases: purchaseCountOf(facts),
+      sinceIso: firstSeenOf(facts).toISOString(),
       telegram,
     };
   });

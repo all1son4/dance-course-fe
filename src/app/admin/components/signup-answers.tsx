@@ -66,6 +66,7 @@ import {
   EmptyState,
   HandleLink,
   IconButton,
+  MailIcon,
   Meta,
   NetworkIcon,
   PageHeader,
@@ -835,7 +836,10 @@ export const SignupAnswersView = ({
                           <HandleLink handle={answer.instagram} network="instagram" />
                         ) : null}
                         {answer.email ? (
-                          <span data-email>{breakableEmail(answer.email)}</span>
+                          <span data-email>
+                            <MailIcon />
+                            {breakableEmail(answer.email)}
+                          </span>
                         ) : null}
                         <PersonMeta answer={answer} />
                       </PersonCell>
@@ -911,7 +915,10 @@ export const SignupAnswersView = ({
                     {answer.email ? (
                       <>
                         <dt>Email</dt>
-                        <dd>{breakableEmail(answer.email)}</dd>
+                        <dd>
+                          <MailIcon />
+                          {breakableEmail(answer.email)}
+                        </dd>
                       </>
                     ) : null}
                     {answer.offerLabel ? (

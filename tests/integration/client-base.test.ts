@@ -72,9 +72,16 @@ test("the list holds every client with its line, filters and last action", async
   assert.equal(buyerRow.buyer, true);
   assert.equal(buyerRow.country, "PL");
   assert.equal(buyerRow.lastActivityIso, "2026-11-24T10:00:00.000Z");
-  assert.match(buyerRow.summary, /^1 покупка, последняя 24 ноября 2026 г\./u);
+  assert.equal(buyerRow.purchases, 1);
+  assert.equal(buyerRow.highlight.kind, "purchase");
+  assert.equal(buyerRow.highlight.atIso, "2026-11-24T10:00:00.000Z");
   assert.equal(formerRow.buyer, false);
-  assert.equal(formerRow.summary, "Анкета Импро, набор «Январь»");
+  assert.deepEqual(formerRow.highlight, {
+    atIso: "2025-01-12T10:00:00.000Z",
+    form: "Импро",
+    kind: "form",
+    round: "Январь",
+  });
   assert.deepEqual(formerRow.filters, [`form:${form!.id}`]);
   assert.ok(list.filters.some((option) => option.key === `form:${form!.id}`));
   assert.ok(buyerRow.filters.some((key) => key.startsWith("product:")));
