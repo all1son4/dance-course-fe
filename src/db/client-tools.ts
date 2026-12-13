@@ -1,7 +1,8 @@
-import { and, asc, eq, ne, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, ne, sql } from "drizzle-orm";
 
 import { getDatabase } from "./client";
 import { lockCustomerEmail } from "./client-from-answer";
+import { readClientGroups } from "./client-groups";
 import { customerMarkLinks, customerMarks, customers } from "./schema";
 
 /*
@@ -280,11 +281,13 @@ export async function setClientMark(
 ): Promise<ClientToolResult> {
   const db = getDatabase();
   if (!on) {
+    // A joined person's mark may sit on any of their records: it comes off all.
+    const members = (await readClientGroups(db)).membersOf(customerId);
     await db
       .delete(customerMarkLinks)
       .where(
         and(
-          eq(customerMarkLinks.customerId, customerId),
+          inArray(customerMarkLinks.customerId, members),
           eq(customerMarkLinks.markId, markId),
         ),
       );

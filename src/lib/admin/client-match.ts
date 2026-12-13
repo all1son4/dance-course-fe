@@ -142,9 +142,10 @@ const CYRILLIC: Record<string, string> = {
  * the spellings Polish, German and English use for one sound brought together
  * (sz/sh, cz/ch, rz/zh, w/v, j/y/i, kh/h, ts/c), double letters single.
  */
-export const foldNameWord = (value: string) => {
-  // Polish soft letters sound as Cyrillic writes them: ś ш, ć ч, ź/ż ж.
-  let word = value
+export const foldNameWord = (value: string, plain = false) => {
+  // Polish soft letters sound as Cyrillic writes them: ś ш, ć ч, ź/ż ж. The plain
+  // reading drops the marks instead, as when a Polish name is typed without them.
+  let word = (plain ? value.normalize("NFKD").replace(/\p{M}/gu, "") : value)
     .toLowerCase()
     .replaceAll("ł", "l")
     .replaceAll("ś", "sh")
@@ -197,24 +198,26 @@ const FIRST_NAME_GROUPS = [
   ["veronika", "nika"],
   ["kristina", "krista"],
   ["dorota", "dorotka"],
-].map((group) => new Set(group.map(foldNameWord)));
+].map((group) => new Set(group.map((name) => foldNameWord(name))));
 
 const sameFirstName = (a: string, b: string) =>
   a === b || FIRST_NAME_GROUPS.some((group) => group.has(a) && group.has(b));
 
-const nameWords = (name: string | null) =>
+const nameWords = (name: string | null, plain: boolean) =>
   (name ?? "")
     .split(/[\s,.-]+/u)
-    .map(foldNameWord)
+    .map((word) => foldNameWord(word, plain))
     .filter((word) => word.length > 1);
 
 /**
  * The same person's name: the same words in any order, one of them allowed to be
  * a short form of the other's first name. At least two words on each side.
  */
-export const sameName = (a: string | null, b: string | null) => {
-  const left = nameWords(a);
-  const right = nameWords(b);
+export const sameName = (a: string | null, b: string | null) =>
+  sameWords(nameWords(a, false), nameWords(b, false)) ||
+  sameWords(nameWords(a, true), nameWords(b, true));
+
+const sameWords = (left: string[], right: string[]) => {
   if (left.length < 2 || right.length < 2 || left.length !== right.length) return false;
   const rest = [...right];
   let shortForms = 0;
