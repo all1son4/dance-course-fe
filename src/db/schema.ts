@@ -440,12 +440,50 @@ export const customers = pgTable(
     city: text("city"),
     postalCode: text("postal_code"),
     stripeCustomerId: text("stripe_customer_id"),
+    /** The Telegram account of someone known without an email (an old invitation). */
+    telegramUserId: text("telegram_user_id"),
+    /** Anna's own note about the person; never health or other special data. */
+    note: text("note"),
+    /** Anna added the person herself: their 24 months count from that day. */
+    addedByHand: boolean("added_by_hand").notNull().default(false),
+    /**
+     * Joined to another record of the same person (owner, 2026-12-12): the person is
+     * the main record and every record pointing at it. Each keeps its own data, so
+     * clearing these two fields undoes the merge exactly.
+     */
+    mergedIntoId: uuid("merged_into_id"),
+    mergedAt: timestamp("merged_at", { withTimezone: true }),
+    /** «Оставить ещё на год»: kept at least until then, for the reason Anna gave. */
+    keptUntil: timestamp("kept_until", { withTimezone: true }),
+    keptReason: text("kept_reason"),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
   (table) => [
-    index("customers_normalized_email_idx").on(table.normalizedEmail),
+    // One record per address; people with two addresses are joined by a merge.
+    uniqueIndex("customers_normalized_email_idx").on(table.normalizedEmail),
     uniqueIndex("customers_stripe_customer_id_idx").on(table.stripeCustomerId),
+    index("customers_telegram_user_id_idx").on(table.telegramUserId),
+    index("customers_merged_into_idx").on(table.mergedIntoId),
+    foreignKey({
+      columns: [table.mergedIntoId],
+      foreignColumns: [table.id],
+      name: "customers_merged_into_fk",
+    }),
+    check(
+      "customers_merge_check",
+      sql`(${table.mergedIntoId} IS NULL) = (${table.mergedAt} IS NULL)
+        AND (${table.mergedIntoId} IS NULL OR ${table.mergedIntoId} <> ${table.id})`,
+    ),
+    check(
+      "customers_kept_check",
+      sql`(${table.keptUntil} IS NULL) = (${table.keptReason} IS NULL)
+        AND (${table.keptReason} IS NULL OR (BTRIM(${table.keptReason}) <> '' AND LENGTH(${table.keptReason}) <= 200))`,
+    ),
+    check(
+      "customers_note_check",
+      sql`${table.note} IS NULL OR LENGTH(${table.note}) <= 4000`,
+    ),
   ],
 );
 
@@ -1673,5 +1711,93 @@ export const signupAnswerMarks = pgTable(
       name: "signup_answer_marks_mark_fk",
     }).onDelete("cascade"),
     index("signup_answer_marks_mark_idx").on(table.markId),
+  ],
+);
+
+/* ---------- Client base (owner decisions 2026-12-12) ---------- */
+
+/** Anna's marks for people, one set for the whole base; a mark's colour follows its position. */
+export const customerMarks = pgTable(
+  "customer_marks",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    label: text("label").notNull(),
+    position: integer("position").notNull(),
+    createdAt: createdAt(),
+  },
+  (table) => [
+    check(
+      "customer_marks_label_check",
+      sql`BTRIM(${table.label}) <> '' AND LENGTH(${table.label}) <= 40 AND ${table.position} >= 0`,
+    ),
+    uniqueIndex("customer_marks_label_idx").on(sql`lower(${table.label})`),
+    uniqueIndex("customer_marks_position_idx").on(table.position),
+  ],
+);
+
+/** A mark on a person's record; the row's presence is the tick. */
+export const customerMarkLinks = pgTable(
+  "customer_mark_links",
+  {
+    customerId: uuid("customer_id")
+      .notNull()
+      .references(() => customers.id, { onDelete: "cascade" }),
+    markId: uuid("mark_id")
+      .notNull()
+      .references(() => customerMarks.id, { onDelete: "cascade" }),
+    createdAt: createdAt(),
+  },
+  (table) => [
+    primaryKey({
+      columns: [table.customerId, table.markId],
+      name: "customer_mark_links_pk",
+    }),
+    index("customer_mark_links_mark_idx").on(table.markId),
+  ],
+);
+
+/**
+ * What stays of a sign-up answer once it is gone by its retention date or with its
+ * form: the form, the round, the day and whether it was paid. No contacts, no answers.
+ */
+export const customerFormTraces = pgTable(
+  "customer_form_traces",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    customerId: uuid("customer_id")
+      .notNull()
+      .references(() => customers.id, { onDelete: "cascade" }),
+    formId: uuid("form_id").references(() => signupForms.id, { onDelete: "set null" }),
+    formTitle: text("form_title").notNull(),
+    roundLabel: text("round_label").notNull(),
+    submittedAt: timestamp("submitted_at", { withTimezone: true }).notNull(),
+    paid: boolean("paid").notNull(),
+    removedAt: timestamp("removed_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [index("customer_form_traces_customer_idx").on(table.customerId)],
+);
+
+/** Two records Anna marked «Это разные люди»: their hint does not come back. */
+export const customerDistinctPairs = pgTable(
+  "customer_distinct_pairs",
+  {
+    customerId: uuid("customer_id")
+      .notNull()
+      .references(() => customers.id, { onDelete: "cascade" }),
+    otherCustomerId: uuid("other_customer_id")
+      .notNull()
+      .references(() => customers.id, { onDelete: "cascade" }),
+    createdAt: createdAt(),
+  },
+  (table) => [
+    primaryKey({
+      columns: [table.customerId, table.otherCustomerId],
+      name: "customer_distinct_pairs_pk",
+    }),
+    check(
+      "customer_distinct_pairs_order_check",
+      sql`${table.customerId} < ${table.otherCustomerId}`,
+    ),
+    index("customer_distinct_pairs_other_idx").on(table.otherCustomerId),
   ],
 );
