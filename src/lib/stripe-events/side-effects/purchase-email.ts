@@ -3,6 +3,7 @@ import type Stripe from "stripe";
 import { getDatabase } from "@/db/client";
 import { allocateInvoiceForPaymentIntent } from "@/db/invoice-repository";
 import { findMyAccessCustomerIdForPaymentIntent } from "@/db/my-access";
+import { readSettledInvitationId } from "@/lib/access-invitations/pay-metadata";
 import { isResendConfigured, sendResendEmail } from "@/lib/email/resend";
 import { buildPurchaseInvoiceAttachment } from "@/lib/invoices/purchase-invoice";
 import { buildMyAccessUrl } from "@/lib/my-access/link";
@@ -179,6 +180,7 @@ const resolveMyAccessUrl = async (
 
 const buildPreparedPurchaseSuccessEmail = ({
   checkoutLocale,
+  isInvitationPayment,
   localizedOfferMetadata,
   myAccessUrl,
   onlineGroupAccess,
@@ -188,6 +190,7 @@ const buildPreparedPurchaseSuccessEmail = ({
   telegramAccessLink,
 }: {
   checkoutLocale: CheckoutLocale;
+  isInvitationPayment: boolean;
   localizedOfferMetadata: LocalizedOfferMetadata;
   myAccessUrl: string | null;
   onlineGroupAccess: PurchaseEmailAccess["onlineGroupAccess"];
@@ -218,10 +221,12 @@ const buildPreparedPurchaseSuccessEmail = ({
       getPaidHubPeriodDays(paymentIntent.metadata) ??
       getOfferAccessDurationDaysByOfferId(paymentRecord.offer_id) ??
       0,
-    accessKind: getPurchaseSuccessEmailAccessKind({
-      accessWorkflow: paymentRecord.access_workflow,
-      offerId: paymentRecord.offer_id,
-    }),
+    accessKind: isInvitationPayment
+      ? "invitation-payment"
+      : getPurchaseSuccessEmailAccessKind({
+          accessWorkflow: paymentRecord.access_workflow,
+          offerId: paymentRecord.offer_id,
+        }),
     amountMinor: paymentRecord.amount,
     checkoutCurrency: paymentRecord.checkout_currency || paymentRecord.currency,
     checkoutLocale,
@@ -289,7 +294,11 @@ export const deliverPurchaseSuccessEmailFromOutbox = async ({
     paymentRecord.offer_id,
     checkoutLocale,
   );
-  const access = await preparePurchaseEmailAccess(paymentRecord);
+  // A payment for an invitation gives no invite: the invitation already did.
+  const isInvitationPayment = readSettledInvitationId(paymentIntent.metadata) !== null;
+  const access: PurchaseEmailAccess = isInvitationPayment
+    ? { onlineGroupAccess: null, telegramAccessLink: null }
+    : await preparePurchaseEmailAccess(paymentRecord);
   const accessFailure = getPurchaseEmailAccessFailure(access);
 
   if (accessFailure) {
@@ -309,6 +318,7 @@ export const deliverPurchaseSuccessEmailFromOutbox = async ({
 
   const content = buildPreparedPurchaseSuccessEmail({
     checkoutLocale,
+    isInvitationPayment,
     localizedOfferMetadata,
     myAccessUrl: await resolveMyAccessUrl(paymentRecord, checkoutLocale),
     onlineGroupAccess: access.onlineGroupAccess,

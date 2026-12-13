@@ -1,9 +1,11 @@
 import type Stripe from "stripe";
 
 import { isInspirationHubOfferId } from "@/constants/sellable-products";
+import { readAccessInvitation } from "@/db/access-invitations";
 import { findBuyerInstagramByPurchaseId } from "@/db/buyer-contacts";
 import { getDatabase } from "@/db/client";
 import { findPurchaseOutboxJobState } from "@/db/transactional-outbox";
+import { readSettledInvitationId } from "@/lib/access-invitations/pay-metadata";
 import { logSafeError } from "@/lib/safe-error-log";
 import { hasClosedSalesAtFulfilment } from "@/lib/sales-availability";
 import { sendTelegramMessage } from "@/lib/telegram/bot-api";
@@ -93,6 +95,16 @@ const getKnownInstagram = async (
   }
 };
 
+/** The cohort of the invitation a pay-link payment pays for; a failed read only drops it. */
+const getInvitationCohortTitle = async (invitationId: string) => {
+  try {
+    return (await readAccessInvitation(invitationId))?.cohortTitle ?? null;
+  } catch (error) {
+    logSafeError("Failed to load the paid invitation for purchase alert", error);
+    return null;
+  }
+};
+
 /** The reason a rejected access job gave up; null when it did not. */
 const getRejectedAccessReason = async (purchaseId: string | null) => {
   if (!purchaseId) return null;
@@ -121,21 +133,33 @@ const buildAlertTextForPayment = async ({
   paymentRecord: StripePaymentWebhookResult["paymentRecord"];
   purchaseId: string | null;
 }) => {
-  // Every read swallows its own failures, so none can reject the group.
-  const [onlineGroupAccessStates, hasClosedSales, rejectedAccessReason, knownInstagram] =
-    await Promise.all([
-      getOnlineGroupAccessStatesForAlert({
-        offerId: paymentRecord.offer_id,
-        paymentIntentId,
-      }),
-      hasClosedSalesAtFulfilment(paymentRecord.product_id, paymentRecord.offer_id),
-      getRejectedAccessReason(purchaseId),
-      getKnownInstagram(purchaseId, paymentRecord),
-    ]);
-
   // Both a PaymentIntent and a Checkout Session carry the checkout's metadata.
   const metadata =
     (event.data.object as { metadata?: Stripe.Metadata | null }).metadata ?? {};
+  // A pay-link payment: no access of its own, and closed sales are its normal case.
+  const invitationId = readSettledInvitationId(metadata);
+
+  // Every read swallows its own failures, so none can reject the group.
+  const [
+    onlineGroupAccessStates,
+    hasClosedSales,
+    rejectedAccessReason,
+    knownInstagram,
+    invitationCohortTitle,
+  ] = await Promise.all([
+    invitationId
+      ? null
+      : getOnlineGroupAccessStatesForAlert({
+          offerId: paymentRecord.offer_id,
+          paymentIntentId,
+        }),
+    invitationId
+      ? false
+      : hasClosedSalesAtFulfilment(paymentRecord.product_id, paymentRecord.offer_id),
+    getRejectedAccessReason(purchaseId),
+    getKnownInstagram(purchaseId, paymentRecord),
+    invitationId ? getInvitationCohortTitle(invitationId) : null,
+  ]);
 
   return buildPurchaseAlertText({
     campaign: metadata.campaign?.trim() || null,
@@ -145,6 +169,7 @@ const buildAlertTextForPayment = async ({
     eventId: handledEvent.eventId,
     eventType: handledEvent.eventType,
     hasClosedSales,
+    invitationPayment: invitationId ? { cohortTitle: invitationCohortTitle } : null,
     knownInstagram,
     onlineGroupAccessStates,
     paymentRecord,

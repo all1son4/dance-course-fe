@@ -286,7 +286,12 @@ test("a joining invitation is a participant of its cohort, apart from the paid o
   )?.facts;
   assert.equal(facts?.purchases, 2);
   assert.equal(facts?.invitedParticipants, 1);
-  assert.deepEqual(facts?.invitedPayments, { awaiting: 0, gift: 1, paidOffsite: 0 });
+  assert.deepEqual(facts?.invitedPayments, {
+    awaiting: 0,
+    gift: 1,
+    paidOffsite: 0,
+    paidSite: 0,
+  });
 
   // A purchase of the same address in this cohort is a duplicate.
   const { findInvitationDuplicates, findInvitationContactHint } =
@@ -325,13 +330,21 @@ test("how an invitation is paid changes in the journal, and only invitations hav
   };
 
   assert.equal((await journalEntry(purchaseId)).entry.payment, "awaiting");
-  assert.equal(await setInvitationPayment({ payment: "paid_offsite", purchaseId }), true);
+  const closeCheckout = async () => "closed" as const;
+  assert.equal(
+    await setInvitationPayment({ closeCheckout, payment: "paid_offsite", purchaseId }),
+    "done",
+  );
   assert.equal((await journalEntry(purchaseId)).entry.payment, "paid_offsite");
 
   // A purchase of the site is never marked, by the code or past it.
   assert.equal(
-    await setInvitationPayment({ payment: "gift", purchaseId: bought!.id }),
-    false,
+    await setInvitationPayment({
+      closeCheckout,
+      payment: "gift",
+      purchaseId: bought!.id,
+    }),
+    "not_found",
   );
   assert.equal(await stored(bought!.id), null);
   const refused = { code: "23514" };

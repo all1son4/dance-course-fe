@@ -79,6 +79,8 @@ export type AdminPurchaseListEntry = {
   /** Telegram without "@": from the customer's latest chat join, else typed at this checkout. */
   customerTelegram: string;
   invoiceNumber: string;
+  /** A payment through an invitation's pay link: «Оплата приглашения, поток 3.0»; "" else. */
+  invitationNote: string;
   isPolish: boolean;
   outcome: PurchaseOutcome;
   paymentIntentId: string;
@@ -315,6 +317,13 @@ export const getAdminPurchasesOverview = async ({
           string | null
         >`COALESCE(NULLIF(BTRIM(${customers.telegramUsername}), ''), ${purchases.customerTelegramUsernameSnapshot})`,
         invoiceNumber: invoices.invoiceNumber,
+        // The cohort of the invitation a pay-link payment paid for ("" without one).
+        invitationCohort: sql<string | null>`(
+          SELECT coalesce(cohort.title, '') FROM purchases invitation
+          LEFT JOIN online_group_cohorts cohort
+            ON cohort.id = invitation.online_group_cohort_id
+          WHERE invitation.id = ${purchases.settlesInvitationId}
+        )`,
         isPolish: isPolishPurchaseCountry,
         offerKey: offerKeyColumn,
         outcome: purchases.outcome,
@@ -519,6 +528,12 @@ export const getAdminPurchasesOverview = async ({
       customerName: row.customerName ?? "",
       customerTelegram: (row.customerTelegram ?? "").replace(/^@+/u, ""),
       invoiceNumber: row.invoiceNumber ?? "",
+      invitationNote:
+        row.invitationCohort === null
+          ? ""
+          : row.invitationCohort
+            ? `Оплата приглашения, поток ${row.invitationCohort}`
+            : "Оплата приглашения",
       isPolish: row.isPolish,
       outcome: row.outcome,
       paymentIntentId: row.paymentIntentId,

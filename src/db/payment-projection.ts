@@ -1,4 +1,4 @@
-import { eq, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import type { AnyPgColumn } from "drizzle-orm/pg-core";
 
 import { keepClassifiedAccessPeriod } from "./classified-access";
@@ -106,6 +106,8 @@ export type PaymentProjectionCommand = {
     outcome: PaymentOutcome;
     productTitleSnapshot: string | null;
     purchaseItemSnapshot: string | null;
+    /** The invitation a pay-link payment pays for; absent on every other payment. */
+    settlesInvitationId?: string | null;
     settlementAmountMinor: number | null;
     settlementCurrency: string | null;
     source: "stripe" | "admin_offer_link";
@@ -271,6 +273,29 @@ const getExistingPurchase = async (
   return existing;
 };
 
+/**
+ * The invitation a pay-link payment names, when it really is an invitation; a
+ * payment never points anywhere else, so an unknown id is dropped, not written.
+ */
+const resolveSettledInvitationId = async (
+  transaction: DatabaseTransaction,
+  invitationId: string | null | undefined,
+) => {
+  if (!invitationId) return null;
+
+  const [invitation] = await transaction
+    .select({ id: purchases.id })
+    .from(purchases)
+    .where(and(eq(purchases.id, invitationId), eq(purchases.source, "admin_offer_link")))
+    .limit(1);
+
+  if (!invitation) {
+    console.error("A pay-link payment names no invitation; written as a plain sale");
+  }
+
+  return invitation?.id ?? null;
+};
+
 export const projectPaymentStateInTransaction = async ({
   command,
   transaction,
@@ -288,8 +313,14 @@ export const projectPaymentStateInTransaction = async ({
   const catalog = await resolveCatalog(transaction, command);
   const existingPurchase = await getExistingPurchase(transaction, paymentIntentId);
   const incomingOutcome = command.purchase.outcome;
+  const settlesInvitationId = await resolveSettledInvitationId(
+    transaction,
+    command.purchase.settlesInvitationId,
+  );
   const purchaseValues = {
     ...command.purchase,
+    // A sale that pays for an invitation never gets a cohort (the check holds it).
+    settlesInvitationId,
     customerId,
     offerExternalId: command.catalog.offerExternalId,
     offerId: catalog.offerId,
@@ -351,6 +382,18 @@ export const projectPaymentStateInTransaction = async ({
   }
 
   const purchaseId = savedPurchase.id;
+
+  // Paid through its pay link: the invitation says so, and its checkout is spent.
+  if (settlesInvitationId && incomingOutcome === "succeeded") {
+    await transaction
+      .update(purchases)
+      .set({
+        invitationPayment: "paid_site",
+        invitationPaymentIntentId: null,
+        updatedAt: command.projectedAt,
+      })
+      .where(eq(purchases.id, settlesInvitationId));
+  }
 
   if (command.access) {
     await transaction

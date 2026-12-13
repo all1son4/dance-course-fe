@@ -10,6 +10,19 @@ const visibleNames = (isRenewalCheckout: boolean) =>
     (input) => input.name,
   );
 
+test("an invitation's pay link asks no handle: its access is already given", () => {
+  const names = getVisiblePaymentInputs({
+    isInvitationCheckout: true,
+    isRenewalCheckout: false,
+    showsLessonLanguage: false,
+  }).map((input) => input.name);
+
+  assert.ok(!names.includes("instagram"));
+  assert.ok(!names.includes("nickname"));
+  assert.ok(names.includes("fullName") && names.includes("email"));
+  assert.equal(getPaymentContactField("", true), "none");
+});
+
 test("a regular checkout asks for Instagram, a verified renewal for Telegram first", () => {
   const regular = visibleNames(false);
   assert.ok(regular.includes("instagram"));

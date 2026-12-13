@@ -64,6 +64,11 @@ export const STRIPE_INTENT_ERROR_TRANSLATION_KEYS = {
   consent_evidence_failed: "errors.consentEvidenceFailed",
   hub_discount_verification_required: "errors.telegramRenewalVerificationRequired",
   invalid_customer_data: "errors.invalidCustomerData",
+  // The first three give way to the pay link's own notice; never shown as a line.
+  invitation_invalid: "errors.paymentIntentRequestFailed",
+  invitation_paid: "errors.paymentIntentRequestFailed",
+  invitation_unavailable: "errors.paymentIntentRequestFailed",
+  invitation_payment_in_progress: "errors.invitationPaymentInProgress",
   missing_client_secret: "errors.missingClientSecret",
   missing_secret_key: "errors.missingSecretKey",
   // Never stored as an error: the page reloads its catalogue instead.
@@ -156,7 +161,12 @@ export type RenewalVerificationFailure =
 export type PaymentStoreInstance = ReturnType<typeof usePaymentStore>;
 
 export type CheckoutBlockReason =
-  "catalog_unavailable" | "renewal_unavailable" | "sales_closed" | "stale_link";
+  | "catalog_unavailable"
+  | "invitation_paid"
+  | "invitation_unavailable"
+  | "renewal_unavailable"
+  | "sales_closed"
+  | "stale_link";
 
 /**
  * Why the checkout shows a notice instead of the form, or null when it does not.
@@ -164,25 +174,32 @@ export type CheckoutBlockReason =
  * which would otherwise be about the fallback product, not the one asked for.
  */
 export const getCheckoutBlockReason = ({
+  invitationState = null,
   isCatalogUnavailable,
   isRenewalUnavailable,
   isSalesClosed,
   isStaleCheckoutLink,
 }: {
+  /** The pay link of an invitation: paid already or no longer valid say so first. */
+  invitationState?: "paid" | "ready" | "unavailable" | null;
   isCatalogUnavailable: boolean;
   isRenewalUnavailable: boolean;
   isSalesClosed: boolean;
   isStaleCheckoutLink: boolean;
 }): CheckoutBlockReason | null =>
-  isCatalogUnavailable
-    ? "catalog_unavailable"
-    : isStaleCheckoutLink
-      ? "stale_link"
-      : isSalesClosed
-        ? "sales_closed"
-        : isRenewalUnavailable
-          ? "renewal_unavailable"
-          : null;
+  invitationState === "paid"
+    ? "invitation_paid"
+    : invitationState === "unavailable"
+      ? "invitation_unavailable"
+      : isCatalogUnavailable
+        ? "catalog_unavailable"
+        : isStaleCheckoutLink
+          ? "stale_link"
+          : isSalesClosed
+            ? "sales_closed"
+            : isRenewalUnavailable
+              ? "renewal_unavailable"
+              : null;
 
 export const formatTelegramUsernameInput = (value: string) => {
   const normalizedUsername = value.trim().replace(/^@/, "");
@@ -191,17 +208,22 @@ export const formatTelegramUsernameInput = (value: string) => {
 };
 
 export const getVisiblePaymentInputs = ({
+  isInvitationCheckout = false,
   isRenewalCheckout,
   showsLessonLanguage,
 }: {
+  /** The pay link of an invitation asks no handle: its access is already given. */
+  isInvitationCheckout?: boolean;
   isRenewalCheckout: boolean;
   showsLessonLanguage: boolean;
 }): PaymentInputConfig[] => {
   // One handle per checkout: Telegram where it is verified, Instagram otherwise.
-  const hiddenContactField = isRenewalCheckout ? "instagram" : "nickname";
+  const hiddenContactFields = isInvitationCheckout
+    ? ["instagram", "nickname"]
+    : [isRenewalCheckout ? "instagram" : "nickname"];
   const productInputs = PAYMENT_INPUTS.filter(
     (inputConfig) =>
-      inputConfig.name !== hiddenContactField &&
+      !hiddenContactFields.includes(inputConfig.name) &&
       (showsLessonLanguage || inputConfig.name !== "lessonLanguage"),
   );
 

@@ -18,6 +18,8 @@ export type ClientPurchaseFact = {
   cohortTitle: string | null;
   invitation: boolean;
   offerExternalId: string | null;
+  /** A payment through an invitation's pay link: a sale, but not a second purchase. */
+  paysInvitation?: boolean;
   succeeded: boolean;
   title: string;
 };
@@ -63,9 +65,11 @@ export const lastActivityOf = ({
             at: purchase.at,
             what: purchase.invitation
               ? `приглашение: ${purchase.title}`
-              : purchase.succeeded
-                ? `покупка: ${purchase.title}`
-                : `попытка оплаты: ${purchase.title}`,
+              : purchase.paysInvitation
+                ? `оплата приглашения: ${purchase.title}`
+                : purchase.succeeded
+                  ? `покупка: ${purchase.title}`
+                  : `попытка оплаты: ${purchase.title}`,
           },
         ]
       : []),
@@ -135,9 +139,10 @@ export const highlightOf = (facts: ClientFacts): ClientHighlight => {
   };
 };
 
-/** Succeeded purchases, Anna's invitations included. */
+/** Succeeded purchases, Anna's invitations included; a paid invitation counts once. */
 export const purchaseCountOf = (facts: Pick<ClientFacts, "purchases">) =>
-  facts.purchases.filter((purchase) => purchase.succeeded).length;
+  facts.purchases.filter((purchase) => purchase.succeeded && !purchase.paysInvitation)
+    .length;
 
 export type ClientFilterOption = { key: string; label: string };
 
@@ -148,7 +153,8 @@ export type ClientFilterOption = { key: string; label: string };
 export const filterOptionsOf = (facts: ClientFacts): ClientFilterOption[] => {
   const options = new Map<string, string>();
   for (const purchase of facts.purchases) {
-    if (!purchase.succeeded) continue;
+    // A paid invitation is found by its own cycle; its payment carries none.
+    if (!purchase.succeeded || purchase.paysInvitation) continue;
     if (purchase.cohortId && purchase.cohortTitle) {
       options.set(`cohort:${purchase.cohortId}`, purchase.cohortTitle);
       continue;

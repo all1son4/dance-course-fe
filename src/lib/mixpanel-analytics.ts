@@ -140,7 +140,13 @@ export type AnalyticsEventProperties = {
     collection: "offline_courses" | "online_courses";
   };
   checkout_blocked: CommerceEventProperties & {
-    reason: "catalog_unavailable" | "renewal_unavailable" | "sales_closed" | "stale_link";
+    reason:
+      | "catalog_unavailable"
+      | "invitation_paid"
+      | "invitation_unavailable"
+      | "renewal_unavailable"
+      | "sales_closed"
+      | "stale_link";
   };
   checkout_form_submitted: CommerceEventProperties;
   checkout_field_completed: CommerceEventProperties & {

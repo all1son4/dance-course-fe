@@ -278,13 +278,31 @@ export const AccessInvitations = ({
     );
     setBusyId("");
     if (result.unauthorized) return onUnauthorized();
+    const outcome = result.ok ? result.data.status : "failed";
     setStatus(
-      result.ok && result.data.status === "done"
+      outcome === "done"
         ? {
             tone: "success",
-            text: `${entry.fullName}: оплата отмечена как «${PAYMENT_LABELS[payment]}».`,
+            text: `${entry.fullName}: оплата отмечена как «${PAYMENT_LABELS[payment]}».${
+              entry.payUrl && payment !== "awaiting"
+                ? " Ссылка на оплату больше не работает."
+                : ""
+            }`,
           }
-        : { tone: "error", text: "Не получилось сохранить оплату. Попробуй ещё раз." },
+        : outcome === "payment_in_progress"
+          ? {
+              tone: "error",
+              text: `${entry.fullName} сейчас оплачивает на сайте, отметку не поменять. Дождись, пока оплата пройдёт или отменится.`,
+            }
+          : outcome === "paid_site"
+            ? {
+                tone: "error",
+                text: `${entry.fullName}: участие уже оплачено на сайте, отметка не меняется.`,
+              }
+            : {
+                tone: "error",
+                text: "Не получилось сохранить оплату. Попробуй ещё раз.",
+              },
     );
     void load();
   };
@@ -352,9 +370,13 @@ export const AccessInvitations = ({
     setRevokeError(
       outcome === "already_used"
         ? "Приглашением уже воспользовались, отозвать его нельзя."
-        : outcome === "telegram_failed"
-          ? "Telegram не ответил, ничего не изменилось. Попробуй ещё раз."
-          : "Не получилось отозвать. Попробуй ещё раз.",
+        : outcome === "paid"
+          ? "Участие оплачено на сайте, отозвать приглашение нельзя."
+          : outcome === "payment_in_progress"
+            ? "Человек сейчас оплачивает на сайте. Отозвать можно, когда оплата пройдёт или отменится."
+            : outcome === "telegram_failed"
+              ? "Telegram не ответил, ничего не изменилось. Попробуй ещё раз."
+              : "Не получилось отозвать. Попробуй ещё раз.",
     );
   };
 

@@ -2,6 +2,8 @@
 
 import { useTranslations } from "next-intl";
 
+import type { CheckoutInvitation } from "@/stores/payment-store";
+
 import {
   CheckoutProgress,
   CheckoutProgressFill,
@@ -12,8 +14,12 @@ import {
   TextBox,
 } from "./page.styles";
 
-/** The page title, how far the buyer has come and, on a renewal, what it renews. */
+/**
+ * The page title, how far the buyer has come and, on a renewal, what it renews; on
+ * an invitation's pay link, what the payment is for.
+ */
 export const CheckoutHeading = ({
+  invitation,
   isCheckoutBlocked,
   isCheckoutReady,
   isHubDiscountCheckout,
@@ -21,6 +27,7 @@ export const CheckoutHeading = ({
   progressRatio,
   stepText,
 }: {
+  invitation: CheckoutInvitation | null;
   isCheckoutBlocked: boolean;
   isCheckoutReady: boolean;
   isHubDiscountCheckout: boolean;
@@ -32,7 +39,7 @@ export const CheckoutHeading = ({
 
   return (
     <TextBox>
-      <PaymentTitle>{t("title")}</PaymentTitle>
+      <PaymentTitle>{t(invitation ? "invitation.title" : "title")}</PaymentTitle>
       {!isCheckoutBlocked && (
         <CheckoutProgress>
           <CheckoutProgressTrack
@@ -50,6 +57,13 @@ export const CheckoutHeading = ({
           </CheckoutProgressText>
         </CheckoutProgress>
       )}
+      {!isCheckoutBlocked && invitation ? (
+        <PaymentDescription>
+          {invitation.cohortTitle
+            ? t("invitation.descriptionCohort", { cohort: invitation.cohortTitle })
+            : t("invitation.descriptionPlace", { product: "Inspiration Hub" })}
+        </PaymentDescription>
+      ) : null}
       {!isCheckoutBlocked && isRenewalCheckout ? (
         <PaymentDescription>
           {t(isHubDiscountCheckout ? "hubDiscount.description" : "renewal.description")}

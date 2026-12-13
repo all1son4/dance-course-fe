@@ -1,18 +1,21 @@
 import { eq } from "drizzle-orm";
 import { revalidateTag } from "next/cache";
 
+import { formatPrice, type SellableProductPrices } from "@/constants/sellable-products";
 import {
   findInvitationContactHint,
   findInvitationDuplicates,
   type InvitationJournalEntry,
   listAccessInvitations,
   setAdminJournalArchived,
-  setInvitationPayment,
 } from "@/db/access-invitations";
 import { getDatabase } from "@/db/client";
 import { telegramChats } from "@/db/schema";
+import { getSellableProductsWithDatabaseCommercialData } from "@/db/sellable-products";
+import { changeInvitationPayment } from "@/lib/access-invitations/checkout";
 import { describeInvitationJournalEntry } from "@/lib/access-invitations/journal";
 import { buildInvitationUrl } from "@/lib/access-invitations/link";
+import { buildInvitationPayUrl } from "@/lib/access-invitations/pay-link";
 import { isInvitationPayment } from "@/lib/access-invitations/payment";
 import {
   getInvitationProduct,
@@ -25,6 +28,7 @@ import {
 } from "@/lib/access-invitations/service";
 import { readAdminWrite, refuseAdminRead } from "@/lib/admin/route-guard";
 import { jsonErrorNoStore, jsonNoStore } from "@/lib/http-security";
+import { formatMinorAmount } from "@/lib/minor-amount";
 import { logSafeError } from "@/lib/safe-error-log";
 import { SIGNUP_FORMS_CACHE_TAG } from "@/lib/signup-forms/public-links";
 
@@ -54,8 +58,21 @@ const readScope = (value: string | null): Scope => (value === "hub" ? "hub" : "g
 
 const iso = (value: Date | null) => value?.toISOString() ?? null;
 
-/** One journal row as the admin shows it; a renewal carries a fresh page link to copy. */
-const serializeEntry = (entry: InvitationJournalEntry) => {
+/** Today's catalogue prices by offer: what a pay link charges. */
+type OfferPrices = Map<string, SellableProductPrices>;
+
+const loadOfferPrices = async (): Promise<OfferPrices> =>
+  new Map(
+    (await getSellableProductsWithDatabaseCommercialData()).flatMap((product) =>
+      product.offers.map((offer) => [offer.id, offer.prices] as const),
+    ),
+  );
+
+/**
+ * One journal row as the admin shows it; a renewal carries a fresh page link to copy,
+ * an invitation awaiting its money its pay link and today's price.
+ */
+const serializeEntry = (entry: InvitationJournalEntry, offerPrices: OfferPrices) => {
   const inviteEmails = entry.emails.filter((email) => email.key.includes(":invite:"));
   const latestInvite = inviteEmails.at(-1) ?? null;
   const linksEmails = entry.emails.filter((email) => email.key.includes(":links"));
@@ -67,6 +84,9 @@ const serializeEntry = (entry: InvitationJournalEntry) => {
   const used = entry.accesses.some(
     (access) => access.state === "member" || access.state === "left",
   );
+  const awaitsMoney =
+    entry.kind !== null && !entry.revoked && entry.payment === "awaiting";
+  const prices = offerPrices.get(entry.offerExternalId);
 
   return {
     purchaseId: entry.purchaseId,
@@ -78,11 +98,32 @@ const serializeEntry = (entry: InvitationJournalEntry) => {
     locale: entry.locale,
     note: entry.note,
     payment: entry.payment,
+    payUrl: awaitsMoney ? buildInvitationPayUrl(entry.purchaseId, entry.locale) : null,
+    payPrice:
+      awaitsMoney && prices
+        ? `${formatPrice(prices.pln, "pln")} или ${formatPrice(prices.eur, "eur")}`
+        : null,
+    sitePayment: entry.sitePayment
+      ? {
+          state: entry.sitePayment.state,
+          atIso: entry.sitePayment.at.toISOString(),
+          amountLabel: formatMinorAmount(
+            entry.sitePayment.amountMinor,
+            entry.sitePayment.currency,
+          ),
+          invoiceNumber: entry.sitePayment.invoiceNumber,
+        }
+      : null,
     createdAt: entry.createdAt.toISOString(),
     cohortTitle: entry.cohortTitle,
     revoked: entry.revoked,
     telegramConfirmed: entry.telegramConfirmed,
-    revocable: entry.kind !== null && !entry.revoked && !entry.telegramConfirmed && !used,
+    revocable:
+      entry.kind !== null &&
+      !entry.revoked &&
+      !entry.telegramConfirmed &&
+      !used &&
+      entry.payment !== "paid_site",
     inviteEmail: latestInvite
       ? {
           status: latestInvite.status,
@@ -161,11 +202,15 @@ export async function GET(request: Request) {
       return jsonNoStore({ hint, duplicates });
     }
 
-    const [target, entries] = await Promise.all([
+    const [target, entries, offerPrices] = await Promise.all([
       describeTarget(scope),
       listAccessInvitations({ scope }),
+      loadOfferPrices(),
     ]);
-    return jsonNoStore({ target, entries: entries.map(serializeEntry) });
+    return jsonNoStore({
+      target,
+      entries: entries.map((entry) => serializeEntry(entry, offerPrices)),
+    });
   } catch (error) {
     logSafeError("Failed to load admin access invitations", error);
     return jsonErrorNoStore("access_invitations_unavailable", { status: 500 });
@@ -237,9 +282,9 @@ export async function POST(request: Request) {
       if (!isInvitationPayment(body.payment)) {
         return jsonErrorNoStore("invalid_request_body", { status: 400 });
       }
-      const changed = await setInvitationPayment({ payment: body.payment, purchaseId });
+      const status = await changeInvitationPayment({ payment: body.payment, purchaseId });
       expireSignupForms();
-      return jsonNoStore({ status: changed ? "done" : "not_found" });
+      return jsonNoStore({ status });
     }
     if (body.action === "recheck") {
       return jsonNoStore(await recheckInvitationMembership(purchaseId));

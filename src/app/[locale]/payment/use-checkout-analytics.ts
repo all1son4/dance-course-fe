@@ -91,6 +91,7 @@ export const useCheckoutAnalytics = ({
     // The notice priority of the render below, so the tracked reason is the
     // notice the visitor actually saw.
     const reason = getCheckoutBlockReason({
+      invitationState: paymentStore.invitation?.state ?? null,
       isCatalogUnavailable: paymentStore.isCatalogUnavailable,
       isRenewalUnavailable,
       isSalesClosed: paymentStore.isSalesClosed,
@@ -111,6 +112,7 @@ export const useCheckoutAnalytics = ({
     canUseAnalytics,
     isRenewalUnavailable,
     isStaleCheckoutLink,
+    paymentStore.invitation,
     paymentStore.isCatalogUnavailable,
     paymentStore.isSalesClosed,
   ]);
