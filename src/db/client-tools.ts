@@ -1,9 +1,16 @@
 import { and, asc, eq, inArray, ne, sql } from "drizzle-orm";
 
+import { choiceKey } from "@/lib/admin/client-input";
+
 import { getDatabase } from "./client";
 import { lockCustomerEmail } from "./client-from-answer";
 import { readClientGroups } from "./client-groups";
-import { customerMarkLinks, customerMarks, customers } from "./schema";
+import {
+  customerDismissedValues,
+  customerMarkLinks,
+  customerMarks,
+  customers,
+} from "./schema";
 
 /*
  * Anna's tools in the client base (owner decisions 2026-12-12): her note, her
@@ -48,11 +55,17 @@ const holderOf = async (
 const emailTaken = (holder: { fullName: string | null; id: string }) =>
   refuse("email_taken", { key: `customer:${holder.id}`, name: holder.fullName ?? "" });
 
-const isUniqueViolation = (error: unknown) =>
-  typeof error === "object" &&
-  error !== null &&
-  "code" in error &&
-  error.code === "23505";
+/** The PostgreSQL error code, also when the query builder wraps the error (`cause`). */
+const pgCode = (error: unknown): unknown => {
+  for (let current = error, depth = 0; current && depth < 5; depth += 1) {
+    if (typeof current !== "object") return undefined;
+    if ("code" in current && typeof current.code === "string") return current.code;
+    current = "cause" in current ? current.cause : undefined;
+  }
+  return undefined;
+};
+
+const isUniqueViolation = (error: unknown) => pgCode(error) === "23505";
 
 export async function saveClientNote(
   customerId: string,
@@ -106,10 +119,17 @@ export async function updateClientContacts(
   });
 }
 
-/** One field taken from what a form or a payment said («Взять это»). */
+export type ClientChoiceField = "country" | "fullName" | "instagram" | "telegram";
+
+const isForeignKeyViolation = (error: unknown) => pgCode(error) === "23503";
+
+/**
+ * A value from a form, a payment, a chat join or a joined record put in the card
+ * in place of what is there (the accept tick). The source keeps its own value.
+ */
 export async function takeClientValue(
   customerId: string,
-  field: "country" | "fullName" | "instagram" | "telegram",
+  field: ClientChoiceField,
   value: string,
   now = new Date(),
 ): Promise<ClientToolResult> {
@@ -125,6 +145,24 @@ export async function takeClientValue(
     .where(eq(customers.id, customerId))
     .returning({ id: customers.id });
   return rows.length ? { ok: true } : refuse("not_found");
+}
+
+/** A value Anna turned down (the cross): no longer offered for this person. */
+export async function dismissClientValue(
+  customerId: string,
+  field: ClientChoiceField,
+  value: string,
+): Promise<ClientToolResult> {
+  try {
+    await getDatabase()
+      .insert(customerDismissedValues)
+      .values({ customerId, field, value: choiceKey(value) })
+      .onConflictDoNothing();
+    return { ok: true };
+  } catch (error) {
+    if (isForeignKeyViolation(error)) return refuse("not_found");
+    throw error;
+  }
 }
 
 /**
@@ -301,14 +339,7 @@ export async function setClientMark(
     return { ok: true };
   } catch (error) {
     // A mark or a person removed meanwhile: nothing to tick.
-    if (
-      typeof error === "object" &&
-      error !== null &&
-      "code" in error &&
-      error.code === "23503"
-    ) {
-      return refuse("not_found");
-    }
+    if (isForeignKeyViolation(error)) return refuse("not_found");
     throw error;
   }
 }

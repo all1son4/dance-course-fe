@@ -142,7 +142,7 @@ test("a client known only by Telegram is found, opened and erased by the record"
   assert.equal(gone?.total, 0);
 });
 
-test("the card names the differences a form brought, without changing the record", async () => {
+test("the card offers the values a form brought, without changing the record", async () => {
   const email = `diff.${run}@example.test`;
   const person = await createClient("Diff", { country: "PL", email });
   const [form] = await client<{ id: string }[]>`
@@ -162,17 +162,114 @@ test("the card names the differences a form brought, without changing the record
     `customer:${person}`,
   );
 
-  assert.deepEqual(
-    card?.client?.differences.map(({ label, value }) => ({ label, value })),
-    [{ label: "Страна", value: "CZ" }],
-  );
-  assert.match(card?.client?.differences[0]?.source ?? "", /^анкета Offline от /u);
+  assert.deepEqual(card?.client?.choices, [
+    {
+      current: "PL",
+      field: "country",
+      options: [
+        { atIso: "2027-03-12T10:00:00.000Z", source: "анкета Offline", value: "CZ" },
+      ],
+    },
+  ]);
   assert.equal(card?.client?.lastActivity.what, "анкета Offline");
   // Without a purchase the client is kept 24 months after their last own action.
   assert.equal(card?.client?.keptUntilIso, "2029-03-12T10:00:00.000Z");
   const [row] = await client<{ country: string }[]>`
     SELECT country FROM customers WHERE id = ${person}`;
   assert.equal(row?.country, "PL");
+});
+
+test("several Telegram handles: one main in the card, the others offered with source and date", async () => {
+  const { dismissClientValue, takeClientValue } = await import("@/db/client-tools");
+  const telegramUserId = `79${run.replace(/\D/gu, "").padEnd(8, "3").slice(0, 8)}`;
+  const person = await createClient("Several", { telegramUserId });
+  await client`UPDATE customers SET telegram_username = ${`@main_${run}`} WHERE id = ${person}`;
+  const purchase = async (
+    suffix: string,
+    values: { source: string; telegram: string; at: string },
+  ) => {
+    const [row] = await client<{ id: string }[]>`
+      INSERT INTO purchases (payment_intent_id, customer_id, amount_minor, currency, stripe_status,
+        outcome, succeeded_at, first_seen_at, source, customer_telegram_username_snapshot)
+      VALUES (${`pi_cb_${run}_${suffix}`}, ${person}, 0, 'pln', 'succeeded', 'succeeded',
+        ${values.at}, ${values.at}, ${values.source}, ${values.telegram})
+      RETURNING id`;
+    return row!.id;
+  };
+  // An old manual access kept Anna's «Для кого» label in the Telegram field.
+  await purchase("label", {
+    at: "2026-08-07T10:00:00Z",
+    source: "admin_offer_link",
+    telegram: `Ola Nowak ${run}`,
+  });
+  const paid = await purchase("paid", {
+    at: "2026-09-01T10:00:00Z",
+    source: "stripe",
+    telegram: `@paid_${run}`,
+  });
+  await purchase("typed", {
+    at: "2026-09-02T10:00:00Z",
+    source: "stripe",
+    telegram: `Ola ${run}`,
+  });
+  await client`
+    INSERT INTO telegram_user_bindings (purchase_id, telegram_user_id, telegram_username, status,
+      bound_at, last_seen_at)
+    VALUES (${paid}, ${telegramUserId}, ${`joined_${run}`}, 'active',
+      '2026-09-03T10:00:00Z', '2026-09-03T10:00:00Z')`;
+  const read = () =>
+    readPersonCard({ id: person, kind: "customer" }, `customer:${person}`);
+
+  const card = await read();
+  assert.deepEqual(card?.telegram, [`main_${run}`]);
+  assert.deepEqual(
+    card?.client?.choices.find((choice) => choice.field === "telegram"),
+    {
+      current: `main_${run}`,
+      field: "telegram",
+      options: [
+        {
+          atIso: "2026-09-03T10:00:00.000Z",
+          source: "вход в чат",
+          value: `joined_${run}`,
+        },
+        { atIso: "2026-09-01T10:00:00.000Z", source: "оплата", value: `paid_${run}` },
+      ],
+    },
+  );
+  assert.deepEqual(
+    card?.purchases.map((row) => row.label),
+    [`В поле Telegram: Ola ${run}`, null, `Для кого: Ola Nowak ${run}`],
+  );
+
+  // Anna puts the paid handle in the card; the previous one was only in the record.
+  assert.deepEqual(await takeClientValue(person, "telegram", `@paid_${run}`), {
+    ok: true,
+  });
+  // And turns the join's handle down, written as the card shows it.
+  assert.deepEqual(await dismissClientValue(person, "telegram", `@Joined_${run}`), {
+    ok: true,
+  });
+  assert.deepEqual(await dismissClientValue(person, "telegram", `joined_${run}`), {
+    ok: true,
+  });
+  const after = await read();
+  assert.deepEqual(after?.telegram, [`paid_${run}`]);
+  assert.equal(
+    after?.client?.choices.some((choice) => choice.field === "telegram"),
+    false,
+  );
+  assert.deepEqual(await dismissClientValue(randomUUID(), "telegram", "x"), {
+    error: "not_found",
+    ok: false,
+  });
+
+  // What Anna turned down goes with the person.
+  await client`DELETE FROM purchases WHERE customer_id = ${person}`;
+  assert.equal(await erasePerson({ id: person, kind: "customer" }), "erased");
+  const [left] = await client<{ total: number }[]>`
+    SELECT count(*)::int AS total FROM customer_dismissed_values WHERE customer_id = ${person}`;
+  assert.equal(left?.total, 0);
 });
 
 test("the backfill gives answers and Telegram-only invitations a client, and ties nothing ambiguous", async () => {
