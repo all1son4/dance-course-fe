@@ -6,10 +6,16 @@ import {
   DEFAULT_CHECKOUT_PRODUCT,
   SELLABLE_PRODUCTS_LIST,
   type SellableProduct,
+  type SupportedCheckoutCurrency,
 } from "@/constants/sellable-products";
 
 import { installJsonFetchFixture } from "../../tests/fixtures/providers";
-import { type PaymentCheckoutDraft, PaymentStore } from "./payment-store";
+import {
+  type CheckoutInvitation,
+  type PaymentCheckoutDraft,
+  PaymentStore,
+  type PaymentStoreInitialization,
+} from "./payment-store";
 
 // The store targets the browser; the tests provide the timers its intent
 // requests use for their timeouts and retries.
@@ -123,6 +129,122 @@ test("a malformed draft falls back to safe defaults", () => {
   );
 });
 
+/** The checkout as the server builds it for a page in `locale`. */
+const buildCheckout = (
+  locale: string,
+  currency: SupportedCheckoutCurrency,
+  initialization: Partial<PaymentStoreInitialization> = {},
+) =>
+  new PaymentStore({
+    currency,
+    locale,
+    sellableProducts: cloneCatalog(),
+    ...initialization,
+  });
+
+test("a language switch keeps what the buyer entered and the step they opened", () => {
+  const onScreen = buildCheckout("ru", "pln");
+  for (const [fieldName, value] of Object.entries(VALID_CUSTOMER_DATA)) {
+    onScreen.setCustomerField(fieldName as keyof typeof VALID_CUSTOMER_DATA, value);
+  }
+  onScreen.setAgreement("privacyPolicyAcknowledgement", true);
+  onScreen.setOpenedStep("billing");
+
+  const next = buildCheckout("en", "eur");
+  next.continueFrom(onScreen);
+
+  assert.deepEqual(next.customerData, onScreen.customerData);
+  assert.deepEqual(next.agreements, onScreen.agreements);
+  assert.equal(next.openedStep, "billing");
+  assert.equal(next.isContinuation, true);
+  // The new page's own terms stay: the currency of its language, its own session.
+  assert.equal(next.selectedCurrency, "eur");
+  assert.notEqual(next.checkoutSessionId, onScreen.checkoutSessionId);
+
+  // Copies, not shared objects: the page going away cannot touch the new form.
+  onScreen.setCustomerField("email", "other@example.com");
+  assert.equal(next.customerData.email, VALID_CUSTOMER_DATA.email);
+});
+
+test("after a language switch the errors on screen speak the new language", () => {
+  const onScreen = buildCheckout("ru", "pln");
+  onScreen.setCustomerField("email", "not-an-email");
+  onScreen.touchCustomerField("email");
+  assert.ok(onScreen.customerErrors.email);
+
+  const next = buildCheckout("en", "eur");
+  next.continueFrom(onScreen);
+
+  const english = buildCheckout("en", "eur");
+  english.setCustomerField("email", "not-an-email");
+  english.touchCustomerField("email");
+  assert.equal(next.touchedFields.email, true);
+  assert.equal(next.customerErrors.email, english.customerErrors.email);
+  assert.notEqual(next.customerErrors.email, onScreen.customerErrors.email);
+});
+
+test("after a language switch an unpicked material language follows the new page", () => {
+  const next = buildCheckout("en", "eur");
+  next.continueFrom(buildCheckout("ru", "pln"));
+  assert.equal(next.customerData.lessonLanguage, "en");
+
+  const picked = buildCheckout("ru", "pln");
+  picked.setCustomerField("lessonLanguage", "ru");
+  const nextPicked = buildCheckout("pl", "pln");
+  nextPicked.continueFrom(picked);
+  assert.equal(nextPicked.customerData.lessonLanguage, "ru");
+});
+
+test("a checkout of something else does not take the form over", () => {
+  const onScreen = buildCheckout("ru", "pln");
+  onScreen.setCustomerField("email", VALID_CUSTOMER_DATA.email);
+  const other = SELLABLE_PRODUCTS_LIST.find(
+    (product) => product.id !== DEFAULT_CHECKOUT_PRODUCT.id,
+  );
+  assert.ok(other);
+
+  for (const initialization of [
+    { offerId: other.defaultOfferId, productId: other.id },
+    { renewalCampaignSlug: "renewal-link" },
+  ]) {
+    const next = buildCheckout("ru", "pln", initialization);
+    next.continueFrom(onScreen);
+    assert.equal(next.customerData.email, "");
+    assert.equal(next.isContinuation, false);
+  }
+});
+
+test("an invitation's pay link keeps the person's edits across a language switch", () => {
+  const invitation: CheckoutInvitation = {
+    cohortTitle: null,
+    email: "anna@example.com",
+    fullName: "Anna",
+    myAccessPath: null,
+    offerId: DEFAULT_CHECKOUT_PRODUCT.defaultOfferId,
+    productId: DEFAULT_CHECKOUT_PRODUCT.id,
+    state: "ready",
+    token: "invitation-token",
+  };
+  const onScreen = buildCheckout("ru", "pln", { invitation });
+  onScreen.setCustomerField("fullName", "Anna Strok");
+  onScreen.setCustomerField("city", "Kraków");
+
+  const next = buildCheckout("en", "eur", { invitation });
+  next.continueFrom(onScreen);
+
+  assert.equal(next.customerData.email, "anna@example.com");
+  assert.equal(next.customerData.fullName, "Anna Strok");
+  assert.equal(next.customerData.city, "Kraków");
+  assert.equal(next.invitation?.token, "invitation-token");
+
+  // Another person's link is another purchase.
+  const otherLink = buildCheckout("en", "eur", {
+    invitation: { ...invitation, token: "other-token" },
+  });
+  otherLink.continueFrom(onScreen);
+  assert.equal(otherLink.customerData.fullName, "Anna");
+});
+
 test("an empty catalog marks the checkout unavailable and drops intent state", () => {
   const store = new PaymentStore();
   store.stripeClientSecrets = { pln: "secret_pln" };
@@ -153,12 +275,15 @@ test("server initialization renders the requested checkout in its final state", 
 
   const store = new PaymentStore({
     currency: "eur",
+    locale: "en",
     offerId: selected.defaultOfferId,
     productId: selected.id,
     renewalCampaignSlug: "renewal-link",
     sellableProducts: catalog,
   });
 
+  assert.equal(store.validationLocale, "en");
+  assert.equal(store.customerData.lessonLanguage, "en");
   assert.equal(store.selectedProductId, selected.id);
   assert.equal(store.selectedOfferId, selected.defaultOfferId);
   assert.equal(store.selectedCurrency, "eur");
@@ -169,6 +294,7 @@ test("server initialization renders the requested checkout in its final state", 
 test("server initialization keeps an unavailable catalog distinct from closed sales", () => {
   const store = new PaymentStore({
     currency: "pln",
+    locale: "ru",
     sellableProducts: null,
   });
 
@@ -186,6 +312,7 @@ test("a link to a product the catalogue no longer sells falls back to the defaul
 
   const store = new PaymentStore({
     currency: "eur",
+    locale: "ru",
     offerId: removed.defaultOfferId,
     productId: removed.id,
     sellableProducts: catalog,
@@ -211,6 +338,7 @@ test("[BEH-REN-02] a renewal checkout whose target left the catalogue stays unav
 
   const store = new PaymentStore({
     currency: "eur",
+    locale: "ru",
     offerId: removed.defaultOfferId,
     productId: removed.id,
     renewalCampaignSlug: "renewal-link",
@@ -339,6 +467,7 @@ test("switching checkout links updates the visible sales state synchronously", (
   closedProduct.salesEnabled = false;
   const store = new PaymentStore({
     currency: "pln",
+    locale: "ru",
     sellableProducts: catalog,
   });
 
@@ -655,21 +784,6 @@ test("checkout currency initializes once and only accepts supported values", () 
   assert.equal(store.selectedCurrency, DEFAULT_CHECKOUT_CURRENCY);
 });
 
-test("resetCheckoutForm starts a fresh session with default state", () => {
-  const store = new PaymentStore();
-  fillValidCheckout(store);
-  store.setSelectedCurrency("eur");
-  const previousSessionId = store.checkoutSessionId;
-
-  store.resetCheckoutForm();
-
-  assert.notEqual(store.checkoutSessionId, previousSessionId);
-  assert.equal(store.selectedCurrency, DEFAULT_CHECKOUT_CURRENCY);
-  assert.equal(store.customerData.email, "");
-  assert.equal(store.areAllAgreementsAccepted, false);
-  assert.equal(store.renewalCampaignSlug, "");
-});
-
 const cancelCallsOf = (calls: ReturnType<typeof installJsonFetchFixture>) =>
   calls.map((call) => ({
     body: JSON.parse(call.body),
@@ -678,19 +792,18 @@ const cancelCallsOf = (calls: ReturnType<typeof installJsonFetchFixture>) =>
     url: call.url,
   }));
 
-test("a reset cancels each live intent of the old session, in order", async (t) => {
+test("leaving the checkout cancels each live intent of its session, in order", async (t) => {
   const store = new PaymentStore();
-  const previousSessionId = store.checkoutSessionId;
   store.stripePaymentIntentIds = { pln: "pi_pln", eur: "pi_eur" };
   const calls = installJsonFetchFixture(t, [{ body: {} }, { body: {} }]);
 
-  store.resetCheckoutForm();
+  store.clearStripeIntentState(true);
   await new Promise((resolve) => setTimeout(resolve, 0));
 
   assert.deepEqual(
     cancelCallsOf(calls),
     ["pi_pln", "pi_eur"].map((paymentIntentId) => ({
-      body: { checkoutSessionId: previousSessionId, paymentIntentId },
+      body: { checkoutSessionId: store.checkoutSessionId, paymentIntentId },
       contentType: "application/json",
       method: "POST",
       url: "/api/stripe/payment-intent/cancel",
