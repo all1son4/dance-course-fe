@@ -39,7 +39,13 @@ export const useCheckoutDraft = ({
   }, [canUseFunctionalStorage, paymentStore]);
 
   const restoreCheckoutDraft = useCallback(() => {
-    if (hasHydratedCheckoutDraftRef.current || typeof window === "undefined") {
+    // After a language switch the store already holds the form from the page
+    // it replaced, newer than any draft saved from it.
+    if (
+      hasHydratedCheckoutDraftRef.current ||
+      paymentStore.isContinuation ||
+      typeof window === "undefined"
+    ) {
       return;
     }
 
