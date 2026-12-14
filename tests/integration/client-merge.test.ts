@@ -58,6 +58,7 @@ test("a joined person is one row, one card and one «Мой доступ»; unjo
   const main = await createClient("Main");
   const other = await createClient("Other");
   await buy(main.id, "main", "2026-08-01T10:00:00Z");
+  await client`UPDATE customers SET telegram_username = ${`@other_${run}`} WHERE id = ${other.id}`;
   // The other record never bought: by its email alone «Мой доступ» does not open.
   assert.equal(await findMyAccessCustomerIdByEmail(getDatabase(), other.email), null);
 
@@ -78,6 +79,14 @@ test("a joined person is one row, one card and one «Мой доступ»; unjo
     [`customer:${other.id}`],
   );
   assert.deepEqual([...(card?.emails ?? [])].sort(), [main.email, other.email].sort());
+  // The joined record's handle is not lost: it is offered, the main record's stays main.
+  assert.deepEqual(card?.telegram, []);
+  assert.deepEqual(
+    card?.client?.choices
+      .find((choice) => choice.field === "telegram")
+      ?.options.map(({ source, value }) => ({ source, value })),
+    [{ source: "присоединённая запись", value: `other_${run}` }],
+  );
 
   // By the other email, the page opens and shows the main record's purchase.
   const openedBy = await findMyAccessCustomerIdByEmail(getDatabase(), other.email);

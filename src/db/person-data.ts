@@ -6,6 +6,7 @@ import {
   keptUntilOf,
   lastActivityOf,
 } from "@/lib/admin/client-base";
+import { choiceKey, isNetworkHandle } from "@/lib/admin/client-input";
 import {
   ACCESS_END_MARGIN_MS,
   type PersonAccess,
@@ -22,6 +23,7 @@ import { getDatabase } from "./client";
 import { readClientGroups } from "./client-groups";
 import {
   accessEntitlements,
+  customerDismissedValues,
   customerFormTraces,
   customerMarkLinks,
   customers,
@@ -414,11 +416,25 @@ export const findErasureObstacles = async (
   };
 };
 
-export type PersonDifference = {
-  label: "Имя" | "Instagram" | "Telegram" | "Страна";
-  /** Where the value came from: «анкета Impro Room от 12 января 2027 г.», say. */
+export type ClientChoiceField = "country" | "fullName" | "instagram" | "telegram";
+
+/** A value a form, a payment, a chat join or a joined record holds for a field. */
+export type PersonAlternative = {
+  atIso: string;
+  /** Where it came from: «анкета Impro Room», «оплата», «вход в чат». */
   source: string;
   value: string;
+};
+
+/**
+ * One field of the card with the other values seen for it (owner 2026-12-14): the
+ * card's own value stays the main one, Anna puts another in its place or turns it
+ * down. Only fields with something to offer are listed.
+ */
+export type PersonFieldChoice = {
+  current: string | null;
+  field: ClientChoiceField;
+  options: PersonAlternative[];
 };
 
 export type PersonFormLine = {
@@ -444,7 +460,7 @@ export type PersonCard = ErasureObstacles & {
       telegram: string | null;
     };
     country: string | null;
-    differences: PersonDifference[];
+    choices: PersonFieldChoice[];
     /** A client without purchases: kept until this day, and Anna's reason if she kept them. */
     keptReason: string | null;
     keptUntilIso: string | null;
@@ -469,6 +485,8 @@ export type PersonCard = ErasureObstacles & {
     atIso: string;
     id: string;
     invoiceNumber: string;
+    /** What an old invitation or an early payment kept in the Telegram field instead of a handle. */
+    label: string | null;
     paid: boolean;
     title: string;
   }[];
@@ -479,37 +497,53 @@ export type PersonCard = ErasureObstacles & {
 
 const handle = (value: string | null) => value?.trim().replace(/^@+/u, "") ?? "";
 
-const sameValue = (a: string, b: string) =>
-  a.trim().replace(/^@+/u, "").toLowerCase() ===
-  b.trim().replace(/^@+/u, "").toLowerCase();
+/** Before invitations, a manual access kept Anna's «Для кого» label in the Telegram field. */
+const isOldInvitation = (purchase: typeof purchases.$inferSelect) =>
+  purchase.source === "admin_offer_link" && purchase.invitationKind === null;
 
-const dayOf = (date: Date) =>
-  new Intl.DateTimeFormat("ru-RU", {
-    day: "numeric",
-    month: "long",
-    timeZone: "Europe/Warsaw",
-    year: "numeric",
-  }).format(date);
+/** A purchase's Telegram when it is a handle; a label, a name or an address is not. */
+const purchaseTelegram = (purchase: typeof purchases.$inferSelect) =>
+  !isOldInvitation(purchase) &&
+  isNetworkHandle("telegram", purchase.customerTelegramUsernameSnapshot)
+    ? purchase.customerTelegramUsernameSnapshot
+    : null;
+
+const purchaseLabel = (purchase: typeof purchases.$inferSelect) => {
+  const value = purchase.customerTelegramUsernameSnapshot?.trim();
+  if (!value) return null;
+  if (isOldInvitation(purchase)) return `Для кого: ${value}`;
+  return isNetworkHandle("telegram", value) ? null : `В поле Telegram: ${value}`;
+};
 
 /**
  * The client's own facts on the card: since when and how they came, their last
- * own action, how long they are kept without a purchase, and what forms and
- * payments said differently from the record (owner: a form or a payment only
- * fills empty fields; a difference is shown and Anna settles it).
+ * own action, how long they are kept without a purchase, and the other values
+ * forms, payments, chat joins and joined records hold (owner: a form or a payment
+ * only fills empty fields; Anna picks the main value or turns one down). A value
+ * that is not a handle is never offered as one.
  */
 const describeClient = ({
   answers,
   customer,
+  dismissed,
   facts,
+  joins,
   linked,
   markIds,
+  others,
   purchases: bought,
 }: {
   answers: { answer: typeof signupAnswers.$inferSelect; title: string }[];
   customer: typeof customers.$inferSelect;
+  /** `field:value` pairs Anna turned down. */
+  dismissed: Set<string>;
   facts: ClientFacts;
+  /** Handles Telegram reported when the person joined a chat. */
+  joins: { boundAt: Date; telegramUsername: string | null }[];
   linked: NonNullable<PersonCard["client"]>["linked"];
   markIds: string[];
+  /** The person's other records, joined to this one. */
+  others: (typeof customers.$inferSelect)[];
   purchases: (typeof purchases.$inferSelect)[];
 }): NonNullable<PersonCard["client"]> => {
   const lastActivity = lastActivityOf(facts);
@@ -532,9 +566,9 @@ const describeClient = ({
     ...answers.map(({ answer, title }) => ({
       at: answer.submittedAt,
       country: answer.country,
+      fullName: answer.fullName,
       instagram: answer.instagramUsername,
-      name: answer.fullName,
-      source: `анкета ${title} от ${dayOf(answer.submittedAt)}`,
+      source: `анкета ${title}`,
       telegram: answer.telegramUsername,
     })),
     ...bought
@@ -542,43 +576,66 @@ const describeClient = ({
       .map((purchase) => ({
         at: purchase.succeededAt ?? purchase.firstSeenAt,
         country: purchase.customerCountrySnapshot,
+        fullName: purchase.customerFullNameSnapshot,
         instagram: purchase.customerInstagramUsernameSnapshot,
-        name: purchase.customerFullNameSnapshot,
-        source: `${purchase.source === "admin_offer_link" ? "приглашение" : "оплата"} от ${dayOf(purchase.succeededAt ?? purchase.firstSeenAt)}`,
-        telegram: purchase.customerTelegramUsernameSnapshot,
+        source: purchase.source === "admin_offer_link" ? "приглашение" : "оплата",
+        telegram: purchaseTelegram(purchase),
       })),
+    ...joins.map((join) => ({
+      at: join.boundAt,
+      country: null,
+      fullName: null,
+      instagram: null,
+      source: "вход в чат",
+      telegram: join.telegramUsername,
+    })),
+    ...others.map((record) => ({
+      at: record.createdAt,
+      country: record.country,
+      fullName: record.fullName,
+      instagram: record.instagramUsername,
+      source: "присоединённая запись",
+      telegram: record.telegramUsername,
+    })),
   ].sort((a, b) => b.at.getTime() - a.at.getTime());
-  const fields = [
-    ["Имя", customer.fullName, "name"],
-    ["Instagram", customer.instagramUsername, "instagram"],
-    ["Telegram", customer.telegramUsername, "telegram"],
-    ["Страна", customer.country, "country"],
-  ] as const;
-  const differences: PersonDifference[] = [];
-  for (const [label, own, field] of fields) {
-    const seen = new Set<string>();
+  const own = {
+    country: customer.country?.trim() || null,
+    fullName: customer.fullName?.trim() || null,
+    instagram: customer.instagramUsername?.trim().replace(/^@+/u, "") || null,
+    telegram: customer.telegramUsername?.trim().replace(/^@+/u, "") || null,
+  };
+  const choices: PersonFieldChoice[] = [];
+  for (const field of ["fullName", "instagram", "telegram", "country"] as const) {
+    const seen = new Set([own[field] ? choiceKey(own[field]) : ""]);
+    const options: PersonAlternative[] = [];
     for (const source of sources) {
-      const value = source[field]?.trim();
-      if (!value || (own?.trim() && sameValue(own, value))) continue;
-      const known = value.replace(/^@+/u, "").toLowerCase();
-      if (seen.has(known)) continue;
-      seen.add(known);
-      differences.push({ label, source: source.source, value });
+      const raw = source[field]?.trim();
+      if (!raw) continue;
+      if (
+        (field === "instagram" || field === "telegram") &&
+        !isNetworkHandle(field, raw)
+      ) {
+        continue;
+      }
+      const key = choiceKey(raw);
+      if (seen.has(key) || dismissed.has(`${field}:${key}`)) continue;
+      seen.add(key);
+      options.push({
+        atIso: source.at.toISOString(),
+        source: source.source,
+        value:
+          field === "instagram" || field === "telegram" ? raw.replace(/^@+/u, "") : raw,
+      });
     }
+    if (options.length) choices.push({ current: own[field], field, options });
   }
 
   const buyer = isBuyer(facts);
   return {
     addedByHand: customer.addedByHand,
-    contacts: {
-      country: customer.country?.trim() || null,
-      email: customer.normalizedEmail,
-      fullName: customer.fullName?.trim() || null,
-      instagram: customer.instagramUsername?.trim().replace(/^@+/u, "") || null,
-      telegram: customer.telegramUsername?.trim().replace(/^@+/u, "") || null,
-    },
-    country: customer.country?.trim() || null,
-    differences,
+    choices,
+    contacts: { ...own, email: customer.normalizedEmail },
+    country: own.country,
     keptReason: buyer ? null : customer.keptReason,
     keptUntilIso: buyer
       ? null
@@ -621,7 +678,10 @@ export const readPersonCard = async (
     .where(anyOf(within(purchases.id, records.purchaseIds)))
     .orderBy(desc(purchases.firstSeenAt));
   const bindingRows = await db
-    .select({ telegramUsername: telegramUserBindings.telegramUsername })
+    .select({
+      boundAt: telegramUserBindings.boundAt,
+      telegramUsername: telegramUserBindings.telegramUsername,
+    })
     .from(telegramUserBindings)
     .where(anyOf(within(telegramUserBindings.purchaseId, records.purchaseIds)));
   const answerRows = await db
@@ -723,9 +783,21 @@ export const readPersonCard = async (
                 row.normalizedEmail)),
       ).length,
     }));
+  const dismissedRows = records.customerIds.length
+    ? await db
+        .select({
+          field: customerDismissedValues.field,
+          value: customerDismissedValues.value,
+        })
+        .from(customerDismissedValues)
+        .where(inArray(customerDismissedValues.customerId, records.customerIds))
+    : [];
   const client = customer
     ? describeClient({
+        dismissed: new Set(dismissedRows.map((row) => `${row.field}:${row.value}`)),
+        joins: bindingRows,
         linked,
+        others: customerRows.filter((row) => row.id !== customer.id),
         markIds: markRows.map((row) => row.markId),
         answers: answerRows.map((row) => ({
           answer: row.answer,
@@ -766,11 +838,17 @@ export const readPersonCard = async (
     client,
     emails: records.emails,
     forms,
-    instagram: unique([
-      ...customerRows.map((row) => handle(row.instagramUsername)),
-      ...bought.map((row) => handle(row.customerInstagramUsernameSnapshot)),
-      ...answers.map((row) => handle(row.instagramUsername)),
-    ]),
+    // A client shows the card's own handles; the others are among its choices.
+    instagram: client
+      ? unique([client.contacts.instagram])
+      : unique(
+          [
+            ...bought.map((row) => row.customerInstagramUsernameSnapshot),
+            ...answers.map((row) => row.instagramUsername),
+          ]
+            .filter((value) => isNetworkHandle("instagram", value))
+            .map(handle),
+        ),
     key: rawKey,
     mailings: leadRows.filter((row) => row.status !== "blocked").length,
     names: unique([
@@ -784,18 +862,24 @@ export const readPersonCard = async (
       atIso: (purchase.succeededAt ?? purchase.firstSeenAt).toISOString(),
       id: purchase.id,
       invoiceNumber: invoiceNumber ?? "",
+      label: purchaseLabel(purchase),
       paid: purchase.outcome === "succeeded",
       title: purchase.settlesInvitationId
         ? `${purchaseTitle(purchase)} (оплата приглашения)`
         : purchaseTitle(purchase),
     })),
     sameTelegram: [...sameTelegram.values()],
-    telegram: unique([
-      ...customerRows.map((row) => handle(row.telegramUsername)),
-      ...bindingRows.map((row) => handle(row.telegramUsername)),
-      ...bought.map((row) => handle(row.customerTelegramUsernameSnapshot)),
-      ...answers.map((row) => handle(row.telegramUsername)),
-    ]),
+    telegram: client
+      ? unique([client.contacts.telegram])
+      : unique(
+          [
+            ...bindingRows.map((row) => row.telegramUsername),
+            ...bought.map(purchaseTelegram),
+            ...answers.map((row) => row.telegramUsername),
+          ]
+            .filter((value) => isNetworkHandle("telegram", value))
+            .map(handle),
+        ),
     unsubscribed: leadRows.some((row) => row.status === "blocked"),
   };
 };
