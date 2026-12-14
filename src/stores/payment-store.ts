@@ -26,6 +26,7 @@ import {
   type PaymentCustomerData,
   type PaymentCustomerFieldName,
   type PaymentLessonLanguage,
+  type PaymentStep,
 } from "@/lib/checkout/payment.constants";
 import {
   getPaymentCustomerSchema,
@@ -108,6 +109,8 @@ export type CheckoutInvitation = {
 export type PaymentStoreInitialization = {
   currency: SupportedCheckoutCurrency;
   invitation?: CheckoutInvitation | null;
+  /** The page language: error messages and the default material language follow it. */
+  locale: string;
   offerId?: string | null;
   productId?: string | null;
   renewalCampaignSlug?: string | null;
@@ -224,6 +227,10 @@ export class PaymentStore {
    * ended): the page reloads its catalogue, which clears this.
    */
   isOfferOutdated = false;
+  /** The step the buyer opened; null until they first touch the form. */
+  openedStep: PaymentStep | null = null;
+  /** The form was taken over from the checkout this one replaced (see continueFrom). */
+  isContinuation = false;
 
   constructor(initialization?: PaymentStoreInitialization) {
     // Request helpers remain outside MobX instrumentation so decomposition does
@@ -259,6 +266,8 @@ export class PaymentStore {
           fullName: invitation.fullName,
         };
       }
+
+      this.setValidationLocale(initialization.locale);
 
       // Select against the local catalogue first; applying the authoritative
       // rows afterwards derives ready/closed/unavailable for that exact link
@@ -520,6 +529,40 @@ export class PaymentStore {
     this.touchedFields = {};
     this.syncCatalogStatus(nextProduct, nextOffer);
     this.clearStripeIntentState(false);
+  }
+
+  /**
+   * Switching the language re-mounts the checkout (the locale is a route
+   * segment), and the new store is built while the old one is still on screen:
+   * it takes over what the buyer has entered there, when both sell the same
+   * thing. What the server set stays as built: the catalogue, the currency of
+   * the new language, and a new checkout session - the old page cancels its
+   * intents as it goes, and the same session would get a cancelled one back.
+   */
+  continueFrom(previous: PaymentStore) {
+    const isSamePurchase =
+      previous.selectedProductId === this.selectedProductId &&
+      previous.selectedOfferId === this.selectedOfferId &&
+      previous.renewalCampaignSlug === this.renewalCampaignSlug &&
+      previous.invitation?.token === this.invitation?.token;
+
+    if (!isSamePurchase) {
+      return;
+    }
+
+    this.customerData = { ...previous.customerData };
+    this.agreements = { ...previous.agreements };
+    this.lessonLanguageChosen = previous.lessonLanguageChosen;
+    this.touchedFields = { ...previous.touchedFields };
+    this.openedStep = previous.openedStep;
+    this.isContinuation = true;
+    this.applyDefaultLessonLanguage();
+    // The errors already on screen, in the new language.
+    this.revalidateTouchedFields();
+  }
+
+  setOpenedStep(step: PaymentStep) {
+    this.openedStep = step;
   }
 
   configureCheckoutSelection({
@@ -1024,32 +1067,6 @@ export class PaymentStore {
 
       throw error;
     }
-  }
-
-  resetCheckoutForm({ cancelActiveIntents = true } = {}) {
-    const previousCheckoutSessionId = this.checkoutSessionId;
-    // A pay link starts over on its own invitation, never on the default product.
-    const { invitation } = this;
-    const defaultProduct = invitation ? this.selectedProduct : this.defaultProduct;
-    const defaultOffer = invitation
-      ? this.selectedOffer
-      : getDefaultProductOffer(defaultProduct);
-
-    this.clearStripeIntentState(cancelActiveIntents, previousCheckoutSessionId);
-    this.checkoutSessionId = createCheckoutSessionId();
-    this.customerData = normalizePaymentCustomerDataDraft(
-      invitation ? { email: invitation.email, fullName: invitation.fullName } : {},
-    );
-    this.customerErrors = {};
-    this.lessonLanguageChosen = false;
-    this.touchedFields = {};
-    this.agreements = normalizePaymentAgreementDraft();
-    this.validationLocale = "ru";
-    this.selectedCurrency = DEFAULT_CHECKOUT_CURRENCY;
-    this.selectedOfferId = defaultOffer.id;
-    this.selectedProductId = defaultProduct.id;
-    this.checkoutCurrencyInitialized = false;
-    this.renewalCampaignSlug = "";
   }
 
   private getSellableProductById(productId: string | null | undefined) {

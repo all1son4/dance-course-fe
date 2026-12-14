@@ -137,6 +137,7 @@ export default async function PaymentPage({ searchParams }: PaymentPageProps) {
       paymentInitialization={{
         currency,
         invitation,
+        locale,
         offerId: initialSelection.offerId ?? undefined,
         productId: initialSelection.productId ?? undefined,
         renewalCampaignSlug: firstSearchParam(resolvedSearchParams.renewal),
