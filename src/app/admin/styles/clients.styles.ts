@@ -336,6 +336,54 @@ export const FormHistory = styled.ol`
   }
 `;
 
+/**
+ * The card's other values for one field (owner 2026-12-14): the card's own value
+ * on top, each other value with where and when it came from, and two icons at the
+ * end of its row. The icons keep their column, so long values wrap, never shift.
+ */
+export const ChoiceGroups = styled.div`
+  display: grid;
+  gap: 12px;
+  margin-top: 8px;
+  font-size: var(--a-text-sm);
+`;
+
+export const ChoiceHead = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  overflow-wrap: anywhere;
+
+  > b {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-weight: 600;
+  }
+`;
+
+export const ChoiceRow = styled.div`
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  padding-left: 12px;
+  border-left: 2px solid var(--a-border);
+  overflow-wrap: anywhere;
+
+  small {
+    display: block;
+    color: var(--a-ink-3);
+    font-size: var(--a-text-xs);
+  }
+`;
+
+export const ChoiceActions = styled.span`
+  display: inline-flex;
+  gap: 2px;
+`;
+
 export const PlainList = styled.ul`
   display: grid;
   gap: 4px;
