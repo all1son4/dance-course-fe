@@ -812,6 +812,7 @@ export const buildPurchaseAlertText = ({
   eventId,
   eventType,
   hasClosedSales = false,
+  invitationPayment = null,
   knownInstagram = null,
   onlineGroupAccessStates,
   processedAtIso,
@@ -825,6 +826,8 @@ export const buildPurchaseAlertText = ({
   eventId: string;
   eventType: string;
   hasClosedSales?: boolean;
+  /** A payment through an invitation's pay link: its access came with the invitation. */
+  invitationPayment?: { cohortTitle: string | null } | null;
   /** The buyer's Instagram from earlier purchases, for checkouts that did not ask (renewals). */
   knownInstagram?: string | null;
   onlineGroupAccessStates?: OnlineGroupAccessState[] | null;
@@ -850,10 +853,18 @@ export const buildPurchaseAlertText = ({
     getPaymentProcessingStatus(paymentRecord),
     getInvoiceProcessingStatus(paymentRecord),
     getEmailProcessingStatus(paymentRecord),
-    ...getAccessProcessingStatuses({
-      onlineGroupAccessStates,
-      paymentRecord,
-    }),
+    ...(invitationPayment
+      ? [
+          {
+            detail: "был по приглашению",
+            label: "Доступ",
+            state: "success" as const,
+          },
+        ]
+      : getAccessProcessingStatuses({
+          onlineGroupAccessStates,
+          paymentRecord,
+        })),
     ...(rejectedAccessReason
       ? [
           {
@@ -936,6 +947,17 @@ export const buildPurchaseAlertText = ({
       ? [escapeHtml(getPrivateLessonLine(paymentRecord))]
       : [
           `🔑 ${escapeHtml(getAccessFieldValue(paymentRecord, paidHubPeriodDays))}`,
+          ...(invitationPayment
+            ? [
+                escapeHtml(
+                  `🎟 Оплата приглашения${
+                    invitationPayment.cohortTitle
+                      ? ` в поток ${invitationPayment.cohortTitle}`
+                      : ""
+                  }, доступ уже был`,
+                ),
+              ]
+            : []),
           ...(campaignLine ? [escapeHtml(campaignLine)] : []),
           `🌐 ${escapeHtml(
             getLanguageLine({

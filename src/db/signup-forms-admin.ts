@@ -1053,6 +1053,7 @@ export async function readSignupAnswers(
   const customerPurchases = sql<number>`(
     SELECT cast(count(*) as int) FROM ${purchases} cp
     WHERE cp.customer_id = ${signupAnswers.customerId} AND cp.outcome = 'succeeded'
+      AND cp.settles_invitation_id IS NULL
   )`;
 
   const [questions, marks, tariffs, rows] = await Promise.all([

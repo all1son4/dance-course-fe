@@ -13,6 +13,7 @@ import {
   shouldNameOfferAtCheckout,
 } from "@/lib/choreo-offer-presentation";
 import { trackAnalyticsEvent } from "@/lib/mixpanel-analytics";
+import type { CheckoutInvitation } from "@/stores/payment-store";
 
 import type { CheckoutSummaryCardProps } from "./checkout-summary-card";
 import type { PaymentStoreInstance } from "./payment.helpers";
@@ -31,6 +32,7 @@ type AnalyticsCommerceProperties = ReturnType<
 export const getCheckoutSummaryProps = ({
   analyticsCommerceProperties,
   blackFridayT,
+  invitation,
   isHubDiscountCheckout,
   isPaymentSubmitting,
   isRenewalCheckout,
@@ -40,6 +42,8 @@ export const getCheckoutSummaryProps = ({
 }: {
   analyticsCommerceProperties: AnalyticsCommerceProperties;
   blackFridayT: Translator;
+  /** The pay link of an invitation: the place it pays for, its access already open. */
+  invitation: CheckoutInvitation | null;
   isHubDiscountCheckout: boolean;
   isPaymentSubmitting: boolean;
   isRenewalCheckout: boolean;
@@ -70,19 +74,21 @@ export const getCheckoutSummaryProps = ({
     paymentStore.selectedProduct.code === "online-group-anna-strok";
   const isOnlineGroupPlusCheckout =
     isOnlineGroupCheckout && isOnlineGroupLibraryOfferId(paymentStore.selectedOffer.id);
-  const accessNote = isHubDiscountCheckout
-    ? productT(paymentStore.selectedProduct.accessNoteKey)
-    : isRenewalCheckout
-      ? t(
-          isOnlineGroupPlusCheckout
-            ? "renewal.summaryCard.accessNotePlus"
-            : "renewal.summaryCard.accessNote",
-        )
-      : productT(
-          isOnlineGroupPlusCheckout
-            ? "onlineGroupAnnaStrok.accessNotePlus"
-            : paymentStore.selectedProduct.accessNoteKey,
-        );
+  const accessNote = invitation
+    ? t("invitation.summaryAccessNote")
+    : isHubDiscountCheckout
+      ? productT(paymentStore.selectedProduct.accessNoteKey)
+      : isRenewalCheckout
+        ? t(
+            isOnlineGroupPlusCheckout
+              ? "renewal.summaryCard.accessNotePlus"
+              : "renewal.summaryCard.accessNote",
+          )
+        : productT(
+            isOnlineGroupPlusCheckout
+              ? "onlineGroupAnnaStrok.accessNotePlus"
+              : paymentStore.selectedProduct.accessNoteKey,
+          );
   const namedOfferLabel = shouldNameOfferAtCheckout(
     paymentStore.selectedProduct,
     paymentStore.selectedOffer.id,
@@ -128,27 +134,41 @@ export const getCheckoutSummaryProps = ({
             ? blackFridayT("hubSummary")
             : productT(paragraphKey),
       })),
-    eyebrow: t(isRenewalCheckout ? "summary.eyebrowRenewal" : "summary.eyebrow"),
+    eyebrow: t(
+      invitation
+        ? "invitation.summaryEyebrow"
+        : isRenewalCheckout
+          ? "summary.eyebrowRenewal"
+          : "summary.eyebrow",
+    ),
     formattedPrice: formatCheckoutPrice(
       paymentStore.selectedPrice,
       paymentStore.selectedCurrency,
     ),
     // The access note reads as a checklist: one line per sentence.
-    includes: accessNote
-      .split(/(?<=[.!?])\s+/)
-      .map((sentence) => sentence.trim().replace(/\.$/, ""))
-      .filter(Boolean),
+    includes: [
+      ...(invitation?.cohortTitle
+        ? [t("invitation.summaryCohort", { cohort: invitation.cohortTitle })]
+        : []),
+      ...accessNote
+        .split(/(?<=[.!?])\s+/)
+        .map((sentence) => sentence.trim().replace(/\.$/, ""))
+        .filter(Boolean),
+    ],
     isCurrencyLocked: isPaymentSubmitting,
     isLoading: paymentStore.catalogStatus === "loading",
-    isRenewalCheckout,
+    // A pay link reads like a renewal: one line of what it is, not the catalogue text.
+    isRenewalCheckout: isRenewalCheckout || invitation !== null,
     offerSummary: namedOfferLabel
       ? t("summary.offerLabel", { offer: namedOfferLabel })
       : null,
     onCurrencyChange: handleCurrencyChange,
     renewalDescription: t(
-      isHubDiscountCheckout
-        ? "hubDiscount.summaryDescription"
-        : "renewal.summaryCard.description",
+      invitation
+        ? "invitation.summaryDescription"
+        : isHubDiscountCheckout
+          ? "hubDiscount.summaryDescription"
+          : "renewal.summaryCard.description",
     ),
     selectedCurrency: paymentStore.selectedCurrency,
     support: {

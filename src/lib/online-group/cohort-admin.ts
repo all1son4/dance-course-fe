@@ -150,6 +150,7 @@ const countCohortFacts = async (executor: DatabaseExecutor, cohortId: string) =>
         gifts: sql<number>`count(*) filter (where ${purchases.invitationPayment} = 'gift')::int`,
         awaiting: sql<number>`count(*) filter (where ${purchases.invitationPayment} = 'awaiting')::int`,
         paidOffsite: sql<number>`count(*) filter (where ${purchases.invitationPayment} = 'paid_offsite')::int`,
+        paidSite: sql<number>`count(*) filter (where ${purchases.invitationPayment} = 'paid_site')::int`,
       })
       .from(purchases)
       .where(
@@ -189,11 +190,12 @@ const countCohortFacts = async (executor: DatabaseExecutor, cohortId: string) =>
     continuations: continuations?.count ?? 0,
     legacyPlusHubRights: legacyPlusHub?.count ?? 0,
     invitedParticipants: sales?.invited ?? 0,
-    /** How the invited paid, by Anna's mark; the rest of them have no mark. */
+    /** How the invited paid: Anna's mark, or their pay link; the rest have no mark. */
     invitedPayments: {
       awaiting: sales?.awaiting ?? 0,
       gift: sales?.gifts ?? 0,
       paidOffsite: sales?.paidOffsite ?? 0,
+      paidSite: sales?.paidSite ?? 0,
     },
     plusPurchases: sales?.plus ?? 0,
     purchases: sales?.total ?? 0,

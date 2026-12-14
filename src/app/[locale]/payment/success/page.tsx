@@ -8,11 +8,15 @@ import {
   isOnlineGroupLibraryOfferId,
   SELLABLE_PRODUCTS,
 } from "@/constants/sellable-products";
+import { readAccessInvitation } from "@/db/access-invitations";
+import { verifyInvitationPayToken } from "@/lib/access-invitations/pay-link";
 import {
   applyBlackFridayToOffer,
   BLACK_FRIDAY_HUB_WEEKS,
   isBlackFridayHubOffer,
 } from "@/lib/black-friday";
+import { buildMyAccessPath } from "@/lib/my-access/link";
+import { logSafeError } from "@/lib/safe-error-log";
 import {
   isChoreoChannelOfferId,
   isFirstTouchOfferId,
@@ -28,7 +32,14 @@ import SuccessContent from "./success-content";
 import { SuccessEntrance } from "./success-entrance.styles";
 import SuccessRedirectGuard from "./success-redirect-guard";
 
-const CHECKOUT_CONTEXT_KEYS = ["product", "offer", "currency", "renewal"] as const;
+// `invitation` is an invitation's pay link: «back to payment» leads to it again.
+const CHECKOUT_CONTEXT_KEYS = [
+  "product",
+  "offer",
+  "currency",
+  "renewal",
+  "invitation",
+] as const;
 
 type SuccessPageSearchParams = Record<string, string | string[] | undefined>;
 type SuccessPageProps = {
@@ -98,47 +109,66 @@ export default async function SuccessPage({ searchParams }: SuccessPageProps) {
     redirect(paymentPath);
   }
 
+  // The pay link of an invitation: the access came with the invitation, so no
+  // Telegram links here; «Мой доступ» is the invitation person's page.
+  const invitationPurchaseId = verifyInvitationPayToken(
+    getParamValue(resolvedSearchParams, "invitation"),
+  );
+  const invitationMyAccessPath = invitationPurchaseId
+    ? await readAccessInvitation(invitationPurchaseId)
+        .then((invitation) => buildMyAccessPath(invitation?.customerId) ?? "")
+        .catch((error: unknown) => {
+          logSafeError("Failed to read the paid invitation for the success page", error);
+          return "";
+        })
+    : "";
+  const isInvitationPayment = invitationPurchaseId !== null;
   const isWithoutMentorPurchase = selectedOffer?.code === "without-mentor";
   const isRenewalPurchase = isRenewalDiscountOfferId(offerId);
   const isOnlineGroupPurchase = isOnlineGroupAccessOfferId(offerId);
   const isHubPurchase = isInspirationHubOfferId(offerId);
   const isLifetimeChannelPurchase = isLifetimeChannelOfferId(offerId);
   const isTelegramAccessPurchase =
-    isChoreoChannelOfferId(offerId) ||
-    isFirstTouchOfferId(offerId) ||
-    isLifetimeChannelPurchase ||
-    isOnlineGroupPurchase ||
-    isHubPurchase;
-  const successCase = isFirstTouchPurchase
-    ? "firstTouch"
-    : isHubPurchase
-      ? "inspirationHub"
-      : isRenewalPurchase
-        ? "renewal"
-        : isOnlineGroupPurchase
-          ? "onlineGroup"
-          : isLifetimeChannelPurchase
-            ? "birthdayDrop"
-            : isWithoutMentorPurchase
-              ? "withoutMentor"
-              : "withMentor";
+    !isInvitationPayment &&
+    (isChoreoChannelOfferId(offerId) ||
+      isFirstTouchOfferId(offerId) ||
+      isLifetimeChannelPurchase ||
+      isOnlineGroupPurchase ||
+      isHubPurchase);
+  const successCase = isInvitationPayment
+    ? "invitation"
+    : isFirstTouchPurchase
+      ? "firstTouch"
+      : isHubPurchase
+        ? "inspirationHub"
+        : isRenewalPurchase
+          ? "renewal"
+          : isOnlineGroupPurchase
+            ? "onlineGroup"
+            : isLifetimeChannelPurchase
+              ? "birthdayDrop"
+              : isWithoutMentorPurchase
+                ? "withoutMentor"
+                : "withMentor";
   // A full-price Hub bought during Black Friday 2026 runs 16 weeks instead of 8.
   const hubWeeks = isBlackFridayHubOffer(offerId) ? BLACK_FRIDAY_HUB_WEEKS : 8;
-  const accessNotice = isFirstTouchPurchase
-    ? t("accessNotice.firstTouch")
-    : isHubPurchase
-      ? t("accessNotice.inspirationHub", { weeks: hubWeeks })
-      : isLifetimeChannelPurchase
-        ? t("accessNotice.birthdayDrop")
-        : isChoreoChannelOfferId(offerId)
-          ? t("accessNotice.choreo")
-          : isOnlineGroupPurchase
-            ? t(
-                isOnlineGroupLibraryOfferId(offerId)
-                  ? "accessNotice.onlineGroupPlus"
-                  : "accessNotice.onlineGroup",
-              )
-            : "";
+  const accessNotice = isInvitationPayment
+    ? ""
+    : isFirstTouchPurchase
+      ? t("accessNotice.firstTouch")
+      : isHubPurchase
+        ? t("accessNotice.inspirationHub", { weeks: hubWeeks })
+        : isLifetimeChannelPurchase
+          ? t("accessNotice.birthdayDrop")
+          : isChoreoChannelOfferId(offerId)
+            ? t("accessNotice.choreo")
+            : isOnlineGroupPurchase
+              ? t(
+                  isOnlineGroupLibraryOfferId(offerId)
+                    ? "accessNotice.onlineGroupPlus"
+                    : "accessNotice.onlineGroup",
+                )
+              : "";
 
   const purchaseCurrency =
     currencyParam === "eur" || currencyParam === "pln" ? currencyParam : undefined;
@@ -174,6 +204,7 @@ export default async function SuccessPage({ searchParams }: SuccessPageProps) {
               descriptionLine2={t(`description.${successCase}.line2`)}
               dateLocale={locale}
               homeButtonText={t("buttons.home")}
+              initialMyAccessUrl={invitationMyAccessPath}
               myAccessButtonText={t("buttons.myAccess")}
               isTelegramAccessPurchase={isTelegramAccessPurchase}
               isRenewalPurchase={isRenewalPurchase}

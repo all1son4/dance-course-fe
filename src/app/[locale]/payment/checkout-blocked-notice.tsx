@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import Button from "@/components/common/Button";
 import { SUPPORT_TELEGRAM_URL } from "@/constants/links";
 import type { ButtonAnalyticsMetadata } from "@/lib/mixpanel-analytics";
+import type { CheckoutInvitation } from "@/stores/payment-store";
 
 import {
   SalesClosedActions,
@@ -18,11 +19,13 @@ import type { CheckoutBlockReason } from "./payment.helpers";
 export const CheckoutBlockedNotice = ({
   alternativeTariffHref,
   analyticsCommerceProperties,
+  invitation,
   reason,
   selectedProductCompactTitle,
 }: {
   alternativeTariffHref: string | null;
   analyticsCommerceProperties: Omit<ButtonAnalyticsMetadata, "id" | "placement">;
+  invitation: CheckoutInvitation | null;
   reason: CheckoutBlockReason;
   selectedProductCompactTitle: string;
 }) => {
@@ -30,6 +33,45 @@ export const CheckoutBlockedNotice = ({
   const commonT = useTranslations("Common");
 
   switch (reason) {
+    // The pay link of an invitation once paid, or closed by Anna: say so, nothing to buy.
+    case "invitation_paid":
+      return (
+        <SalesClosedNotice>
+          <SalesClosedTitle>{t("invitation.paid.title")}</SalesClosedTitle>
+          <SalesClosedDescription>
+            {t("invitation.paid.description")}
+          </SalesClosedDescription>
+          {invitation?.myAccessPath ? (
+            <Button
+              size="sm"
+              buttonText={t("invitation.paid.myAccess")}
+              href={invitation.myAccessPath}
+              prefetch={false}
+              rel="nofollow"
+              analytics={{ id: "open_my_access", placement: "invitation_paid" }}
+            />
+          ) : null}
+        </SalesClosedNotice>
+      );
+    case "invitation_unavailable":
+      return (
+        <SalesClosedNotice>
+          <SalesClosedTitle>{t("invitation.unavailable.title")}</SalesClosedTitle>
+          <SalesClosedDescription>
+            {t("invitation.unavailable.description")}
+          </SalesClosedDescription>
+          <Button
+            size="sm"
+            buttonText={t("salesClosed.contactButton")}
+            href={SUPPORT_TELEGRAM_URL}
+            target="_blank"
+            analytics={{
+              id: "checkout_contact_support",
+              placement: "invitation_unavailable",
+            }}
+          />
+        </SalesClosedNotice>
+      );
     case "catalog_unavailable":
       return (
         <SalesClosedNotice>

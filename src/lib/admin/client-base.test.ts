@@ -211,3 +211,35 @@ test("a person came into the base with their first record, or the day Anna added
     "2027-02-03T10:00:00.000Z",
   );
 });
+
+test("a paid invitation is one purchase: its payment adds no count and no cohort-less product", () => {
+  const facts: ClientFacts = {
+    addedByHand: false,
+    createdAt: new Date("2026-11-01"),
+    forms: [],
+    purchases: [
+      purchase("2026-11-02", {
+        cohortId: "cohort-3",
+        cohortTitle: "Online Group 3.0",
+        invitation: true,
+        offerExternalId: "off_R6vN2cH9sW4y",
+        title: "Онлайн-группа · Standard",
+      }),
+      purchase("2026-12-12", {
+        offerExternalId: "off_R6vN2cH9sW4y",
+        paysInvitation: true,
+        title: "Онлайн-группа · Standard",
+      }),
+    ],
+  };
+
+  assert.equal(purchaseCountOf(facts), 1);
+  assert.equal(isBuyer(facts), true);
+  assert.deepEqual(filterOptionsOf(facts), [
+    { key: "cohort:cohort-3", label: "Online Group 3.0" },
+  ]);
+  assert.equal(
+    lastActivityOf(facts).what,
+    "оплата приглашения: Онлайн-группа · Standard",
+  );
+});

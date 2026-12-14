@@ -31,6 +31,8 @@ type SuccessContentProps = {
   descriptionLine2: string;
   /** «Мой доступ» button label (HUB-D31); the link itself arrives with the access answer. */
   myAccessButtonText: string;
+  /** «Мой доступ» known up front (an invitation's pay link): no access answer to wait for. */
+  initialMyAccessUrl?: string;
   homeButtonText: string;
   isTelegramAccessPurchase: boolean;
   isRenewalPurchase: boolean;
@@ -64,6 +66,7 @@ export default function SuccessContent({
   descriptionLine1,
   descriptionLine2,
   homeButtonText,
+  initialMyAccessUrl = "",
   myAccessButtonText,
   isTelegramAccessPurchase,
   isRenewalPurchase,
@@ -133,7 +136,7 @@ export default function SuccessContent({
     purchaseValue,
   ]);
   const [inspirationAccessExpiresAt, setInspirationAccessExpiresAt] = useState("");
-  const [myAccessUrl, setMyAccessUrl] = useState("");
+  const [myAccessUrl, setMyAccessUrl] = useState(initialMyAccessUrl);
   // Russian long dates already end in "г." - no second full stop after those.
   const formattedInspirationExpiry = inspirationAccessExpiresAt
     ? new Intl.DateTimeFormat(dateLocale, {

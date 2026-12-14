@@ -89,6 +89,11 @@ export const getCheckoutInputFields = ({
       );
     }
 
+    // A pay link sends no access: the email gets the payment and its invoice.
+    if (fieldName === "email" && paymentStore.invitation) {
+      return t("invitation.emailHint");
+    }
+
     return hintKey ? t(hintKey) : undefined;
   };
 
@@ -160,11 +165,14 @@ export const getCheckoutStepViews = ({
     state: stepId === openStep ? "current" : isStepComplete(stepId) ? "done" : "upcoming",
     summary: getStepSummary(stepId),
     // A renewal opens on the Telegram check, so the first step says so; once
-    // confirmed it is the usual "where to send your access".
+    // confirmed it is the usual "where to send your access". A pay link sends an
+    // invoice, not an access.
     title: t(
       stepId === "access" && !isRenewalVerified
         ? "steps.access.titleVerify"
-        : `steps.${stepId}.title`,
+        : stepId === "access" && paymentStore.invitation
+          ? "steps.access.titleInvitation"
+          : `steps.${stepId}.title`,
     ),
   }));
   const stepText =

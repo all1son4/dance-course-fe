@@ -904,7 +904,8 @@
     "steps": {
       "access": {
         "title": "Where to send your access",
-        "titleVerify": "Confirm it's you"
+        "titleVerify": "Confirm it's you",
+        "titleInvitation": "Where to send the invoice"
       },
       "billing": {
         "title": "Receipt details"
@@ -925,6 +926,25 @@
     "paymentLocked": {
       "title": "Payment opens here",
       "text": "Fill in your details and accept the terms, and the payment form appears right away. Payments are secured by Stripe."
+    },
+    "invitation": {
+      "title": "Pay for your place",
+      "descriptionCohort": "Anna invited you to cycle {cohort}. You can pay for your place here; your access stays as it is.",
+      "descriptionPlace": "Anna invited you to {product}. You can pay for your place here; your access stays as it is.",
+      "summaryEyebrow": "Invitation payment",
+      "summaryDescription": "The place Anna invited you to.",
+      "summaryAccessNote": "Your access is already open, paying does not change it.",
+      "summaryCohort": "Cycle {cohort}",
+      "paid": {
+        "title": "Your place is already paid",
+        "description": "We have already received the payment for this place. There is no need to pay again.",
+        "myAccess": "My access"
+      },
+      "unavailable": {
+        "title": "This link no longer works",
+        "description": "This payment link is closed. If you would like to pay for your place, message Anna."
+      },
+      "emailHint": "The payment email and the invoice will arrive here"
     }
   },
   "PaymentSuccessPage": {
@@ -963,6 +983,10 @@
       "inspirationHub": {
         "line1": "We are preparing your personal access to Inspiration Hub.",
         "line2": "The link will appear below and will also arrive by email."
+      },
+      "invitation": {
+        "line1": "Your place is paid, thank you! Your access stays as it is, there is nothing else to do.",
+        "line2": "The invoice will arrive by email."
       }
     },
     "accessNotice": {
@@ -1037,7 +1061,8 @@
       "renewalPaymentContextMismatch": "This renewal link is unavailable.",
       "confirmPaymentFailed": "Failed to complete the payment. Please try again.",
       "paymentFormBlocked": "We could not load the payment form: an extension or your network may be blocking it. Turn the blocker off or open the page in another browser.",
-      "rateLimited": "Too many attempts. Wait a minute and try again."
+      "rateLimited": "Too many attempts. Wait a minute and try again.",
+      "invitationPaymentInProgress": "A payment through this link is already under way. Wait for the email or message Anna."
     },
     "decline": {
       "declined": {
