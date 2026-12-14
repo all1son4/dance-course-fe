@@ -295,6 +295,13 @@
       "when": 1797185336561,
       "tag": "0041_invitation_pay_link",
       "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "7",
+      "when": 1797241819354,
+      "tag": "0042_customer_dismissed_values",
+      "breakpoints": true
     }
   ]
 }
