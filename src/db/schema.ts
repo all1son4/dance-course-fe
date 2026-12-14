@@ -1835,3 +1835,32 @@ export const customerDistinctPairs = pgTable(
     index("customer_distinct_pairs_other_idx").on(table.otherCustomerId),
   ],
 );
+
+/**
+ * A value from a form, a payment or a chat join that Anna turned down in the card
+ * («отклонить», owner 2026-12-14): it is no longer offered for that field. Kept as
+ * the card compares it: trimmed, without «@», in lower case.
+ */
+export const customerDismissedValues = pgTable(
+  "customer_dismissed_values",
+  {
+    customerId: uuid("customer_id")
+      .notNull()
+      .references(() => customers.id, { onDelete: "cascade" }),
+    field: text("field")
+      .notNull()
+      .$type<"country" | "fullName" | "instagram" | "telegram">(),
+    value: text("value").notNull(),
+    createdAt: createdAt(),
+  },
+  (table) => [
+    primaryKey({
+      columns: [table.customerId, table.field, table.value],
+      name: "customer_dismissed_values_pk",
+    }),
+    check(
+      "customer_dismissed_values_field_check",
+      sql`${table.field} IN ('country', 'fullName', 'instagram', 'telegram') AND BTRIM(${table.value}) <> '' AND LENGTH(${table.value}) <= 200`,
+    ),
+  ],
+);
