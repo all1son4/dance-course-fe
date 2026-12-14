@@ -13,6 +13,7 @@ import {
   addClientMark,
   type ClientToolResult,
   deleteClientMark,
+  dismissClientValue,
   keepClientOneMoreYear,
   listClientMarks,
   renameClientMark,
@@ -62,7 +63,11 @@ type ClientsBody = {
   value?: unknown;
 };
 
-const TAKE_FIELDS = new Set(["country", "fullName", "instagram", "telegram"]);
+const CHOICE_FIELDS = new Set(["country", "fullName", "instagram", "telegram"]);
+const choiceField = (value: unknown) =>
+  typeof value === "string" && CHOICE_FIELDS.has(value)
+    ? (value as "country" | "fullName" | "instagram" | "telegram")
+    : null;
 
 /** The answer to one of Anna's tools: done, or why not (a field error, a taken email). */
 const errorWith = (errorCode: string, details: object | undefined, status: number) =>
@@ -158,6 +163,7 @@ export async function POST(request: Request) {
       body.action === "note" ||
       body.action === "contacts" ||
       body.action === "take" ||
+      body.action === "dismiss" ||
       body.action === "mark" ||
       body.action === "keep" ||
       body.action === "unmerge"
@@ -183,25 +189,27 @@ export async function POST(request: Request) {
           ? errorWith("fields_invalid", errors, 422)
           : toolAnswer(await updateClientContacts(key.id, contacts));
       }
+      if (body.action === "dismiss") {
+        const field = choiceField(body.field);
+        const value = typeof body.value === "string" ? body.value.trim() : "";
+        return field && value && value.length <= 200
+          ? toolAnswer(await dismissClientValue(key.id, field, value))
+          : jsonErrorNoStore("invalid_request_body", { status: 400 });
+      }
       if (body.action === "take") {
-        const field =
-          typeof body.field === "string" && TAKE_FIELDS.has(body.field)
-            ? body.field
-            : null;
+        const field = choiceField(body.field);
+        if (!field || typeof body.value !== "string") {
+          return jsonErrorNoStore("invalid_request_body", { status: 400 });
+        }
         const { contacts, errors } = parseClientContacts({
           fullName: field === "fullName" ? body.value : "x",
-          [field ?? "none"]: body.value,
+          [field]: body.value,
         });
-        const value = field ? contacts[field as keyof typeof contacts] : null;
-        return !field || !value || errors[field as keyof typeof errors]
-          ? jsonErrorNoStore("invalid_request_body", { status: 400 })
-          : toolAnswer(
-              await takeClientValue(
-                key.id,
-                field as "country" | "fullName" | "instagram" | "telegram",
-                value,
-              ),
-            );
+        const value = contacts[field];
+        // Checked like the contacts dialog: a name is not a Telegram handle.
+        return !value || errors[field]
+          ? jsonErrorNoStore(`${field}_invalid`, { status: 422 })
+          : toolAnswer(await takeClientValue(key.id, field, value));
       }
       return typeof body.markId === "string" &&
         isUuid(body.markId) &&

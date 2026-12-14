@@ -9,6 +9,7 @@ import {
 } from "react";
 import styled, { css, keyframes } from "styled-components";
 
+import { isNetworkHandle } from "@/lib/admin/client-input";
 import { visuallyHidden } from "@/styles/mixins/a11y";
 import { hitArea } from "@/styles/mixins/hitArea";
 import { gridRowReveal } from "@/styles/mixins/motion";
@@ -1138,6 +1139,8 @@ const HandleAnchor = styled.a`
 /**
  * A person's handle as a link to the profile, led by the network's mark instead of
  * its name (owner, 2026-12-12): no «Instagram»/«Telegram» words next to a handle.
+ * A stored value that is not a handle (an old invitation's «Для кого» label, a
+ * name typed at payment) stays plain text: no «@», no mark, no link.
  */
 export const HandleLink = ({
   handle,
@@ -1146,6 +1149,7 @@ export const HandleLink = ({
   handle: string;
   network: "instagram" | "telegram";
 }) => {
+  if (!isNetworkHandle(network, handle)) return <span>{handle.trim()}</span>;
   const name = handle.trim().replace(/^@+/u, "");
   const href =
     network === "instagram"
