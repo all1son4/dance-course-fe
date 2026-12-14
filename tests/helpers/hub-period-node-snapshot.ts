@@ -49,6 +49,8 @@ export const createHubPeriodNodeSnapshot = (
     adminNote: null,
     invitationKind: null,
     invitationPayment: null,
+    invitationPaymentIntentId: null,
+    settlesInvitationId: null,
     adminArchivedAt: null,
     inspirationChatIdSnapshot: null,
     inspirationAccessExpiresAtSnapshot: null,

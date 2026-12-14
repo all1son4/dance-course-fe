@@ -6,7 +6,10 @@ import {
   INSPIRATION_HUB_PRODUCT_ID,
   SELLABLE_PRODUCTS,
 } from "@/constants/sellable-products";
-import type { InvitationPayment } from "@/lib/access-invitations/payment";
+import type {
+  InvitationPayment,
+  InvitationPaymentState,
+} from "@/lib/access-invitations/payment";
 
 import { getDatabase } from "./client";
 import { lockCustomerEmail } from "./client-from-answer";
@@ -26,6 +29,7 @@ import { normalizeEmail } from "./record-values";
 import {
   accessEntitlements,
   customers,
+  invoices,
   onlineGroupCohorts,
   productOffers,
   products,
@@ -555,6 +559,14 @@ export type InvitationJournalEmail = {
   createdAt: Date;
 };
 
+export type InvitationSitePayment = {
+  state: "paid" | "processing";
+  at: Date;
+  amountMinor: number;
+  currency: string;
+  invoiceNumber: string | null;
+};
+
 export type InvitationJournalEntry = {
   purchaseId: string;
   paymentIntentId: string;
@@ -567,7 +579,12 @@ export type InvitationJournalEntry = {
   locale: InvitationLocale | null;
   note: string;
   /** null («не указано») until marked, on accesses from before the mark. */
-  payment: InvitationPayment | null;
+  payment: InvitationPaymentState | null;
+  /**
+   * Its payment through the pay link: done (with its sum and invoice), or on its way
+   * at the bank, which holds the mark until it ends; null while nobody has paid.
+   */
+  sitePayment: InvitationSitePayment | null;
   createdAt: Date;
   revoked: boolean;
   /** «Убрать из журнала» by hand; null while it stays in the journal. */
@@ -636,7 +653,7 @@ export async function listAccessInvitations({
   if (rows.length === 0) return [];
 
   const purchaseIds = rows.map((row) => row.purchase.id);
-  const [accessRows, emailRows] = await Promise.all([
+  const [accessRows, emailRows, paymentRows] = await Promise.all([
     db
       .select({
         accessKey: accessEntitlements.accessKey,
@@ -683,7 +700,39 @@ export async function listAccessInvitations({
         ),
       )
       .orderBy(purchaseSideEffects.createdAt),
+    // The payments through the pay links: the latest one done or at the bank.
+    db
+      .select({
+        amountMinor: purchases.amountMinor,
+        currency: purchases.currency,
+        firstSeenAt: purchases.firstSeenAt,
+        invitationId: purchases.settlesInvitationId,
+        invoiceNumber: invoices.invoiceNumber,
+        outcome: purchases.outcome,
+        succeededAt: purchases.succeededAt,
+      })
+      .from(purchases)
+      .leftJoin(invoices, eq(invoices.purchaseId, purchases.id))
+      .where(
+        and(
+          inArray(purchases.settlesInvitationId, purchaseIds),
+          inArray(purchases.outcome, ["succeeded", "processing"]),
+        ),
+      )
+      .orderBy(desc(purchases.firstSeenAt)),
   ]);
+  const sitePaymentOf = (invitationId: string): InvitationSitePayment | null => {
+    const own = paymentRows.filter((row) => row.invitationId === invitationId);
+    const row = own.find((payment) => payment.outcome === "succeeded") ?? own[0];
+    if (!row) return null;
+    return {
+      state: row.outcome === "succeeded" ? "paid" : "processing",
+      at: row.succeededAt ?? row.firstSeenAt,
+      amountMinor: row.amountMinor,
+      currency: row.currency,
+      invoiceNumber: row.invoiceNumber,
+    };
+  };
   const chatIds = [
     ...new Set(
       accessRows
@@ -748,6 +797,7 @@ export async function listAccessInvitations({
       locale: purchase.checkoutLocale ?? null,
       note: purchase.adminNote ?? "",
       payment: purchase.invitationPayment,
+      sitePayment: sitePaymentOf(purchase.id),
       createdAt: purchase.firstSeenAt,
       revoked: purchase.outcome === "canceled",
       archivedAt: purchase.adminArchivedAt,
@@ -761,15 +811,84 @@ export async function listAccessInvitations({
   });
 }
 
+/* ---------- The open checkout of a pay link ---------- */
+
+/**
+ * Closes the open checkout of an invitation (its PaymentIntent): "closed" when it
+ * can no longer take money, "busy" while a payment through it is at the bank or
+ * done. The Stripe call belongs to the caller; the database only holds the id.
+ */
+export type CloseInvitationCheckout = (
+  paymentIntentId: string,
+) => Promise<"closed" | "busy">;
+
+/** What a pay link opens: the form, «already paid», or «no longer valid». */
+export type InvitationCheckoutState = "ready" | "paid" | "unavailable";
+
+export const getInvitationCheckoutState = (
+  invitation: Pick<Purchase, "invitationPayment" | "outcome">,
+): InvitationCheckoutState => {
+  if (invitation.invitationPayment === "paid_site") return "paid";
+  return invitation.outcome === "succeeded" && invitation.invitationPayment === "awaiting"
+    ? "ready"
+    : "unavailable";
+};
+
+/**
+ * Runs `run` with the invitation locked: one checkout of a pay link at a time, and
+ * no mark change or revocation in between. Null for anything that is not an
+ * invitation.
+ */
+export async function withLockedInvitation<Result>(
+  purchaseId: string,
+  run: (
+    tx: DatabaseTransaction,
+    invitation: AccessInvitationRecord | null,
+  ) => Promise<Result>,
+): Promise<Result> {
+  return getDatabase().transaction(async (tx) => {
+    const [locked] = await tx
+      .select({ id: purchases.id })
+      .from(purchases)
+      .where(and(eq(purchases.id, purchaseId), eq(purchases.source, "admin_offer_link")))
+      .for("update");
+
+    return run(tx, locked ? await readAccessInvitation(purchaseId, tx) : null);
+  });
+}
+
+/** Names the PaymentIntent of the invitation's open checkout; null: none is open. */
+export async function setInvitationCheckoutIntent(
+  tx: DatabaseTransaction,
+  {
+    now = new Date(),
+    paymentIntentId,
+    purchaseId,
+  }: {
+    now?: Date;
+    paymentIntentId: string | null;
+    purchaseId: string;
+  },
+): Promise<void> {
+  await tx
+    .update(purchases)
+    .set({ invitationPaymentIntentId: paymentIntentId, updatedAt: now })
+    .where(and(eq(purchases.id, purchaseId), eq(purchases.source, "admin_offer_link")));
+}
+
 /* ---------- Revocation ---------- */
 
 export type InvitationRevocationCheck =
   | { revocable: true; issuedInvites: { chatId: string; inviteLink: string }[] }
-  | { revocable: false; reason: "not_found" | "already_revoked" | "already_used" };
+  | {
+      revocable: false;
+      reason: "not_found" | "already_revoked" | "already_used" | "paid";
+    };
 
 /**
  * An invitation can be revoked while nobody has used it: no confirmed account, no
- * link used, nobody in a chat by it. Its issued links are listed to be revoked first.
+ * link used, nobody in a chat by it, and not paid through its pay link (that money
+ * is a sale). Its issued links are listed to be revoked first.
  */
 export async function checkInvitationRevocation(
   purchaseId: string,
@@ -780,6 +899,8 @@ export async function checkInvitationRevocation(
   if (!invitation) return { revocable: false, reason: "not_found" };
   if (invitation.outcome === "canceled")
     return { revocable: false, reason: "already_revoked" };
+  if (invitation.invitationPayment === "paid_site")
+    return { revocable: false, reason: "paid" };
 
   const [usage] = await database.execute<{ used: boolean }>(sql`
     SELECT
@@ -823,38 +944,42 @@ export async function checkInvitationRevocation(
 
 /**
  * Marks a revoked invitation: the purchase becomes `canceled`, so no count, list,
- * broadcast or «Мой доступ» reads it any more; its rights and links are revoked.
- * Re-checks under the purchase lock that nobody used it meanwhile.
+ * broadcast or «Мой доступ» reads it any more; its rights and links are revoked and
+ * its pay link closes. Re-checks under the purchase lock that nobody used or paid
+ * it meanwhile; a payment through the pay link already at the bank keeps it.
  */
 export async function markInvitationRevokedInDatabase({
+  closeCheckout,
   now = new Date(),
   purchaseId,
 }: {
+  closeCheckout: CloseInvitationCheckout;
   now?: Date;
   purchaseId: string;
-}): Promise<"revoked" | "already_used" | "not_found"> {
-  return getDatabase().transaction(async (tx) => {
-    const [purchase] = await tx
-      .select({ id: purchases.id })
-      .from(purchases)
-      .where(
-        and(
-          eq(purchases.id, purchaseId),
-          eq(purchases.source, "admin_offer_link"),
-          eq(purchases.outcome, "succeeded"),
-        ),
-      )
-      .for("update");
-
-    if (!purchase) return "not_found";
+}): Promise<"revoked" | "already_used" | "not_found" | "paid" | "payment_in_progress"> {
+  return withLockedInvitation(purchaseId, async (tx, invitation) => {
+    if (!invitation || invitation.outcome !== "succeeded") return "not_found";
 
     const check = await checkInvitationRevocation(purchaseId, tx);
-    if (!check.revocable)
-      return check.reason === "already_used" ? "already_used" : "not_found";
+    if (!check.revocable) {
+      return check.reason === "already_revoked" ? "not_found" : check.reason;
+    }
+
+    if (
+      invitation.invitationPaymentIntentId &&
+      (await closeCheckout(invitation.invitationPaymentIntentId)) === "busy"
+    ) {
+      return "payment_in_progress";
+    }
 
     await tx
       .update(purchases)
-      .set({ outcome: "canceled", stripeStatus: "canceled", updatedAt: now })
+      .set({
+        invitationPaymentIntentId: null,
+        outcome: "canceled",
+        stripeStatus: "canceled",
+        updatedAt: now,
+      })
       .where(eq(purchases.id, purchaseId));
     await tx
       .update(accessEntitlements)
@@ -874,23 +999,43 @@ export async function markInvitationRevokedInDatabase({
   });
 }
 
-/** «Оплата» of an issued invitation, changed in the journal; false: no such invitation. */
+/**
+ * «Оплата» of an issued invitation, changed in the journal. Leaving «Оплатит позже»
+ * closes its pay link; a payment through it already at the bank holds the mark
+ * ("payment_in_progress"), and one paid on the site is final ("paid_site").
+ */
 export async function setInvitationPayment({
+  closeCheckout,
   now = new Date(),
   payment,
   purchaseId,
 }: {
+  closeCheckout: CloseInvitationCheckout;
   now?: Date;
   payment: InvitationPayment;
   purchaseId: string;
-}): Promise<boolean> {
-  const rows = await getDatabase()
-    .update(purchases)
-    .set({ invitationPayment: payment, updatedAt: now })
-    .where(and(eq(purchases.id, purchaseId), eq(purchases.source, "admin_offer_link")))
-    .returning({ id: purchases.id });
+}): Promise<"done" | "not_found" | "paid_site" | "payment_in_progress"> {
+  return withLockedInvitation(purchaseId, async (tx, invitation) => {
+    if (!invitation) return "not_found";
+    if (invitation.invitationPayment === "paid_site") return "paid_site";
 
-  return rows.length > 0;
+    const openIntentId = invitation.invitationPaymentIntentId;
+    const closesCheckout = payment !== "awaiting" && openIntentId !== null;
+    if (closesCheckout && (await closeCheckout(openIntentId)) === "busy") {
+      return "payment_in_progress";
+    }
+
+    await tx
+      .update(purchases)
+      .set({
+        invitationPayment: payment,
+        ...(closesCheckout ? { invitationPaymentIntentId: null } : {}),
+        updatedAt: now,
+      })
+      .where(eq(purchases.id, purchaseId));
+
+    return "done";
+  });
 }
 
 /**

@@ -4,10 +4,16 @@ import test from "node:test";
 import { describeInvitedPayments } from "./cohorts-view";
 
 test("the invited of a cohort by how they paid: only what there is, nothing without a mark", () => {
-  const line = (invited: number, awaiting: number, gift: number, paidOffsite: number) =>
+  const line = (
+    invited: number,
+    awaiting: number,
+    gift: number,
+    paidOffsite: number,
+    paidSite = 0,
+  ) =>
     describeInvitedPayments({
       invitedParticipants: invited,
-      invitedPayments: { awaiting, gift, paidOffsite },
+      invitedPayments: { awaiting, gift, paidOffsite, paidSite },
     });
 
   assert.equal(line(0, 0, 0, 0), "");
@@ -21,4 +27,9 @@ test("the invited of a cohort by how they paid: only what there is, nothing with
     "Среди приглашённых: 5 оплачено вне сайта, 2 оплатят позже.",
   );
   assert.equal(line(3, 0, 1, 0), "Среди приглашённых: 1 подарок, 2 без отметки.");
+  // Paid later through the pay link: counted apart from Anna's own marks.
+  assert.equal(
+    line(4, 1, 0, 1, 2),
+    "Среди приглашённых: 2 оплачены на сайте, 1 оплачено вне сайта, 1 оплатит позже.",
+  );
 });

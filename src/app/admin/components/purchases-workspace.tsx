@@ -596,6 +596,9 @@ export const PurchasesWorkspace = ({
                         </td>
                         <td data-label="Покупка" title={purchase.paymentIntentId}>
                           <CellPrimary>{purchase.purchaseItem || "—"}</CellPrimary>
+                          {purchase.invitationNote && (
+                            <CellSecondary>{purchase.invitationNote}</CellSecondary>
+                          )}
                           {purchase.invoiceNumber && (
                             <CellSecondary>Инвойс {purchase.invoiceNumber}</CellSecondary>
                           )}

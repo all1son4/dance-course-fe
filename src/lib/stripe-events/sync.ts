@@ -2,6 +2,7 @@ import type Stripe from "stripe";
 
 import { SELLABLE_PRODUCTS_LIST } from "@/constants/sellable-products";
 import { findPaymentRecordByIntentIdFromDatabase } from "@/db/payment-records";
+import { readSettledInvitationId } from "@/lib/access-invitations/pay-metadata";
 import { normalizeInstagramUsername } from "@/lib/checkout/payment.constants";
 import type { PaymentRecordSnapshot } from "@/lib/payment-record";
 import { logSafeError } from "@/lib/safe-error-log";
@@ -120,6 +121,8 @@ export type StripePaymentWebhookResult = {
   eventId: string;
   eventType: string;
   paymentRecord: PaymentRecordSnapshot;
+  /** The invitation a pay-link payment pays for (its PaymentIntent metadata). */
+  settlesInvitationId?: string | null;
   skipped: boolean;
 };
 
@@ -855,6 +858,7 @@ export const prepareStripePaymentEventForDatabase = async (
     eventId: event.id,
     eventType: event.type,
     paymentRecord,
+    settlesInvitationId: readSettledInvitationId(paymentIntent.metadata),
     skipped: event.type === "payment_intent.canceled" && !existingPaymentRecord,
   };
 };

@@ -216,6 +216,12 @@ export const createResultPageUrl = (
   setResultSearchParam(url, "checkout", checkoutSessionId);
   setResultSearchParam(url, "payment_intent", nextPaymentIntentId);
   setResultSearchParam(url, "renewal", resultRenewalSlug);
+  // The pay link of an invitation travels on, so its result page says what it paid.
+  setResultSearchParam(
+    url,
+    "invitation",
+    new URLSearchParams(window.location.search).get("invitation"),
+  );
 
   return url.toString();
 };

@@ -72,8 +72,10 @@ const createPurchaseOutboxJobs = ({
 
   const jobs: PaymentProjectionCommand["outboxJobs"] = [
     // Hub and Online Group purchases join the Hub period model in their own job,
-    // outside the purchase transaction; the email waits for it.
-    ...(needsPurchaseAccessJob(paymentRecord.offer_id)
+    // outside the purchase transaction; the email waits for it. A payment for an
+    // invitation gives no access: the invitation already did.
+    ...(needsPurchaseAccessJob(paymentRecord.offer_id) &&
+    !handledEvent.settlesInvitationId
       ? [
           {
             kind: "telegram_access_delivery" as const,
@@ -222,6 +224,7 @@ export const processNextStripeWebhookInboxJob = ({
         paymentIntentId: paymentRecord.payment_intent_id,
         paymentRecord,
         settlementSnapshot: prepared.settlement,
+        settlesInvitationId: prepared.handledEvent.settlesInvitationId ?? null,
       });
       const projection = await projectPaymentStateInTransaction({
         command,

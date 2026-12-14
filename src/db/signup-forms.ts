@@ -1,4 +1,4 @@
-import { and, asc, count, eq, isNotNull, isNull, or, sql } from "drizzle-orm";
+import { and, asc, count, eq, isNotNull, isNull, or, type SQL, sql } from "drizzle-orm";
 
 import {
   getSignupRoundState,
@@ -106,25 +106,52 @@ const offsiteInvitationsOfAnswer = ({
     : null;
 
 /**
+ * An invitation to the form's product sent to the same email while the round was the
+ * current one and paid later through its pay link (`paid` is that payment): paid on
+ * the site, whenever the payment came.
+ */
+const paidLinkInvitationsOfAnswer = ({
+  archivedAt,
+  openedAt,
+  productId,
+}: SignupRoundPayment) =>
+  productId && openedAt
+    ? sql`FROM ${purchases} p
+        JOIN ${purchases} paid
+          ON paid.settles_invitation_id = p.id AND paid.outcome = 'succeeded'
+        WHERE p.product_id = ${productId}
+          AND p.source = 'admin_offer_link'
+          AND p.invitation_payment = 'paid_site'
+          AND p.outcome = 'succeeded'
+          AND p.first_seen_at >= ${openedAt.toISOString()}::timestamptz
+          ${archivedAt ? sql`AND p.first_seen_at < ${archivedAt.toISOString()}::timestamptz` : sql``}
+          AND lower(btrim(p.customer_email_snapshot)) = ${signupAnswers.normalizedEmail}`
+    : null;
+
+/**
  * «Оплачено» for an answer: Anna ticked it, the same email or Instagram bought the
  * form's product on the site after the round opened, or the same email was invited to
- * it and paid past the site. A form bound to a place (offline) is paid only by her tick.
+ * it and paid past the site or through its pay link. A form bound to a place
+ * (offline) is paid only by her tick.
  */
 export const signupAnswerIsPaid = (round: SignupRoundPayment) => {
-  const sitePurchases = sitePurchasesOfAnswer(round);
-  const invitations = offsiteInvitationsOfAnswer(round);
-  const purchased = sitePurchases ? sql`EXISTS (SELECT 1 ${sitePurchases})` : sql`false`;
-  const invited = invitations ? sql`EXISTS (SELECT 1 ${invitations})` : sql`false`;
-  return sql<boolean>`(${signupAnswers.paidMarkedAt} IS NOT NULL OR ${purchased} OR ${invited})`;
+  const exists = (from: SQL | null) =>
+    from ? sql`EXISTS (SELECT 1 ${from})` : sql`false`;
+  return sql<boolean>`(${signupAnswers.paidMarkedAt} IS NOT NULL
+    OR ${exists(sitePurchasesOfAnswer(round))}
+    OR ${exists(offsiteInvitationsOfAnswer(round))}
+    OR ${exists(paidLinkInvitationsOfAnswer(round))})`;
 };
 
-/** When the site purchase that paid for the answer went through, or null. */
+/** When the site purchase (or the pay link) that paid for the answer went through, or null. */
 export const signupAnswerSitePaidAt = (round: SignupRoundPayment) => {
   const sitePurchases = sitePurchasesOfAnswer(round);
-  return sitePurchases
-    ? sql<
-        string | null
-      >`(SELECT min(coalesce(p.succeeded_at, p.first_seen_at)) ${sitePurchases})`
+  const paidLinks = paidLinkInvitationsOfAnswer(round);
+  return sitePurchases && paidLinks
+    ? sql<string | null>`least(
+        (SELECT min(coalesce(p.succeeded_at, p.first_seen_at)) ${sitePurchases}),
+        (SELECT min(coalesce(paid.succeeded_at, paid.first_seen_at)) ${paidLinks})
+      )`
     : sql<string | null>`NULL::timestamptz`;
 };
 

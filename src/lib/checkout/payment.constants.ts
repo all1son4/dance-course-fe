@@ -15,13 +15,16 @@ export type PaymentLessonLanguage = "ru" | "en";
 
 /**
  * The handle a checkout asks for: Telegram where the Telegram account is verified
- * (an Online Group renewal, the Hub at the special price), Instagram everywhere else.
+ * (an Online Group renewal, the Hub at the special price), none on the pay link of
+ * an invitation (its access is already given), Instagram everywhere else.
  */
-export type PaymentContactField = "instagram" | "nickname";
+export type PaymentContactField = "instagram" | "nickname" | "none";
 
 export const getPaymentContactField = (
   renewalCampaignSlug: string | null | undefined,
-): PaymentContactField => (renewalCampaignSlug?.trim() ? "nickname" : "instagram");
+  isInvitationPayment = false,
+): PaymentContactField =>
+  isInvitationPayment ? "none" : renewalCampaignSlug?.trim() ? "nickname" : "instagram";
 
 /** Instagram's own rule: Latin letters, digits, "." and "_", 30 at most, no dot at an end or twice in a row. */
 export const INSTAGRAM_USERNAME_PATTERN = /^(?!\.)(?!.*\.\.)[a-z0-9._]{1,30}(?<!\.)$/u;
