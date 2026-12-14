@@ -24,8 +24,10 @@ export const CHECKOUT_CONSENT_SOURCE = "internal-checkout";
 // v4 (2026-12-12): the participant base — who is in it, what it keeps (Anna's notes
 // without health data, form history after the answer is gone, linked records), 24
 // months for people without a purchase and Anna's yearly keep with a stated reason.
+// v5 (2026-12-14): the participant base also names people taking part in offline
+// classes whom Anna adds by hand from the contacts they gave when signing up.
 // Checkouts and form answers record this version from now on.
-export const CHECKOUT_PRIVACY_POLICY_VERSION = "privacy-policy-v4";
+export const CHECKOUT_PRIVACY_POLICY_VERSION = "privacy-policy-v5";
 export const CHECKOUT_AGREEMENT_VERSIONS = {
   digitalContentAgreement: "digital-content-agreement-v2",
   immediateAccessConsent: "immediate-access-consent-v2",
