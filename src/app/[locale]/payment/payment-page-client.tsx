@@ -9,7 +9,6 @@ import { useCookieConsent } from "@/components/common/CookieConsent/CookieConsen
 import type { CountryOption } from "@/constants/countries";
 import {
   BIRTHDAY_DROP_PRODUCT_ID,
-  getDefaultCheckoutCurrencyByLocale,
   getResolvedCheckoutCurrency,
   INSPIRATION_HUB_DISCOUNT_SLUG,
 } from "@/constants/sellable-products";
@@ -88,8 +87,8 @@ const PaymentPage = observer(function PaymentPage({
   const [searchKey, setSearchKey] = useState(initialSearchKey);
   // Stripe is confirming: the customer data it was minted for must not move.
   const [isPaymentSubmitting, setIsPaymentSubmitting] = useState(false);
-  // The step the buyer opened; null until they first touch the form.
-  const [openedStep, setOpenedStep] = useState<PaymentStep | null>(null);
+  // Kept by the store, so a language switch leaves the same step open.
+  const { openedStep, setOpenedStep } = paymentStore;
   // The email hint holds back an ending still being typed ("gmail.co").
   const [isTypingEmail, setIsTypingEmail] = useState(false);
   const isChoreoProduct = paymentStore.selectedProduct.type === "choreo";
@@ -174,11 +173,6 @@ const PaymentPage = observer(function PaymentPage({
             "errors.paymentIntentRequestFailed",
         )
       : "";
-  useEffect(() => {
-    paymentStore.setValidationLocale(locale);
-    paymentStore.initializeCheckoutCurrency(getDefaultCheckoutCurrencyByLocale(locale));
-  }, [locale, paymentStore]);
-
   useEffect(() => {
     if (typeof window === "undefined") {
       return;
