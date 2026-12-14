@@ -85,6 +85,26 @@ export const parseClientContacts = (
   };
 };
 
+/**
+ * Whether a stored Instagram or Telegram value is a handle. Old invitations kept
+ * Anna's «Для кого» label in the Telegram field and early payments a name or an
+ * address: those are not handles and are never shown or offered as one.
+ */
+export const isNetworkHandle = (
+  network: "instagram" | "telegram",
+  value: string | null | undefined,
+) => {
+  const raw = value?.trim() ?? "";
+  if (!raw.replace(/^@+/u, "") || /\s/u.test(raw)) return false;
+  return network === "telegram"
+    ? validateSignupTelegram(raw) === null
+    : validateSignupInstagram(raw) === null;
+};
+
+/** How the card compares values, and keeps the ones Anna turned down. */
+export const choiceKey = (value: string) =>
+  value.trim().replace(/^@+/u, "").toLowerCase();
+
 /** The note as typed, without trailing blanks; null when there is nothing left. */
 export const parseClientNote = (value: unknown): string | null | undefined => {
   const note = text(value).replace(/\s+$/u, "");

@@ -10,6 +10,7 @@ import {
   SlidersHorizontal,
   Trash2,
   UserRoundPlus,
+  X,
 } from "lucide-react";
 import {
   type KeyboardEvent as ReactKeyboardEvent,
@@ -26,7 +27,12 @@ import { getLocalizedCountryOptions } from "@/constants/countries";
 import type { ClientList, ClientListRow } from "@/db/client-base";
 import type { SimilarPairView } from "@/db/client-similar";
 import type { ClientMark } from "@/db/client-tools";
-import type { PersonCard, PersonSearchResult } from "@/db/person-data";
+import type {
+  ClientChoiceField,
+  PersonCard,
+  PersonFieldChoice,
+  PersonSearchResult,
+} from "@/db/person-data";
 import { erasableFrom, type PersonAccess } from "@/lib/admin/person-access";
 import { personConfirmationText } from "@/lib/admin/person-key";
 
@@ -35,6 +41,10 @@ import { formatDate, plural } from "../lib/admin.utils";
 import { requestAdminJson } from "../lib/admin-request";
 import {
   CardLines,
+  ChoiceActions,
+  ChoiceGroups,
+  ChoiceHead,
+  ChoiceRow,
   ClientCards,
   ClientsTable,
   ClientsToolbar,
@@ -64,6 +74,7 @@ import {
   EmailText,
   EmptyState,
   HandleLink,
+  IconButton,
   Meta,
   Muted,
   NetworkIcon,
@@ -97,6 +108,12 @@ const ERROR_TEXTS: Record<string, string> = {
   blocked: "Стереть пока нельзя: доступ ещё идёт или оплата свежая.",
   network_error: "Нет связи. Проверь интернет и повтори.",
   not_found: "Сайт больше ничего не хранит об этом человеке.",
+  telegram_invalid:
+    "Это не ник Telegram: в нике только латинские буквы, цифры и «_», без пробелов.",
+  instagram_invalid:
+    "Это не ник Instagram: в нике только латинские буквы, цифры, «.» и «_», без пробелов.",
+  fullName_invalid: "Имя пустое или длиннее 120 знаков.",
+  country_invalid: "Такой страны нет в списке.",
   rate_limited: RATE_LIMITED_STATUS_TEXT,
 };
 const errorText = (code: string) =>
@@ -885,12 +902,114 @@ const BlockedCallout = ({ person }: { person: PersonCard }) => {
   );
 };
 
-const TAKE_FIELD = {
-  Instagram: "instagram",
-  Telegram: "telegram",
-  Имя: "fullName",
-  Страна: "country",
-} as const;
+const CHOICE_LABEL: Record<ClientChoiceField, string> = {
+  country: "Страна",
+  fullName: "Имя",
+  instagram: "Instagram",
+  telegram: "Telegram",
+};
+
+/** A field's value as the card shows it: a handle with its mark, a country by name. */
+const ChoiceValue = ({ field, value }: { field: ClientChoiceField; value: string }) =>
+  field === "instagram" || field === "telegram" ? (
+    <HandleLink handle={value} network={field} />
+  ) : (
+    <>{field === "country" ? (countryName(value) ?? value) : value}</>
+  );
+
+const spoken = (field: ClientChoiceField, value: string) =>
+  field === "instagram" || field === "telegram"
+    ? `@${value}`
+    : field === "country"
+      ? (countryName(value) ?? value)
+      : value;
+
+/**
+ * The other values forms, payments, chat joins and joined records hold (owner
+ * 2026-12-14): the card's own value on top, the tick puts a value in its place,
+ * the cross stops offering it. The sources themselves never change.
+ */
+const FieldChoices = ({
+  busy,
+  choices,
+  onDismiss,
+  onTake,
+}: {
+  busy: boolean;
+  choices: PersonFieldChoice[];
+  onDismiss: (field: ClientChoiceField, value: string) => void;
+  onTake: (choice: PersonFieldChoice, value: string) => void;
+}) => (
+  <Callout tone="info" title="Другие варианты">
+    Галочка ставит вариант в карточку вместо нынешнего, крестик убирает его из списка.
+    Анкеты, оплаты и входы в чат при этом не меняются.
+    <ChoiceGroups>
+      {choices.map((choice) => (
+        <div key={choice.field}>
+          <ChoiceHead>
+            <b>
+              {choice.field === "instagram" || choice.field === "telegram" ? (
+                <>
+                  <NetworkIcon network={choice.field} />
+                  Ник
+                </>
+              ) : (
+                CHOICE_LABEL[choice.field]
+              )}
+            </b>
+            <Muted>в карточке</Muted>
+            {choice.current ? (
+              <ChoiceValue field={choice.field} value={choice.current} />
+            ) : (
+              <Muted>пусто</Muted>
+            )}
+          </ChoiceHead>
+          {choice.options.map((option) => {
+            const what = spoken(choice.field, option.value);
+            return (
+              <ChoiceRow key={option.value}>
+                <span>
+                  <ChoiceValue field={choice.field} value={option.value} />
+                  <small>
+                    {option.source}, {formatDate(option.atIso)}
+                  </small>
+                </span>
+                <ChoiceActions>
+                  <IconButton
+                    type="button"
+                    disabled={busy}
+                    aria-label={
+                      choice.current
+                        ? `Поставить ${what} в карточку вместо ${spoken(choice.field, choice.current)}`
+                        : `Поставить ${what} в карточку`
+                    }
+                    title={
+                      choice.current
+                        ? `Поставить в карточку вместо ${spoken(choice.field, choice.current)}`
+                        : "Поставить в карточку"
+                    }
+                    onClick={() => onTake(choice, option.value)}
+                  >
+                    <Check aria-hidden />
+                  </IconButton>
+                  <IconButton
+                    type="button"
+                    disabled={busy}
+                    aria-label={`Отклонить ${what}: больше не предлагать`}
+                    title="Отклонить: больше не предлагать"
+                    onClick={() => onDismiss(choice.field, option.value)}
+                  >
+                    <X aria-hidden />
+                  </IconButton>
+                </ChoiceActions>
+              </ChoiceRow>
+            );
+          })}
+        </div>
+      ))}
+    </ChoiceGroups>
+  </Callout>
+);
 
 type LinkedRecord = NonNullable<PersonCard["client"]>["linked"][number];
 
@@ -903,7 +1022,8 @@ type ClientTools = {
   onEdit: () => void;
   onMarksSettings: () => void;
   onSaveNote: (note: string) => void;
-  onTake: (field: (typeof TAKE_FIELD)[keyof typeof TAKE_FIELD], value: string) => void;
+  onDismiss: (field: ClientChoiceField, value: string) => void;
+  onTake: (choice: PersonFieldChoice, value: string) => void;
   onToggleMark: (markId: string, on: boolean) => void;
   toolBusy: boolean;
 };
@@ -986,7 +1106,7 @@ const PersonDetails = ({
             }
           />
           {client && <Fact label="Страна" value={countryName(client.country) ?? "Нет"} />}
-          {/* A client's other names are listed among the differences instead. */}
+          {/* A client's other names are among the card's other values instead. */}
           {!client && person.names.length > 1 && (
             <Fact label="Имена" value={person.names.join(", ")} />
           )}
@@ -1033,29 +1153,13 @@ const PersonDetails = ({
           </Callout>
         )}
 
-        {client && client.differences.length > 0 && (
-          <Callout tone="info" title="В анкетах и оплатах другие данные">
-            <PlainList>
-              {client.differences.map((difference) => (
-                <li key={`${difference.label}:${difference.value}`}>
-                  {difference.label}:{" "}
-                  {difference.label === "Страна"
-                    ? countryName(difference.value)
-                    : difference.value}{" "}
-                  <Muted>({difference.source})</Muted>{" "}
-                  <TextButton
-                    type="button"
-                    disabled={tools.toolBusy}
-                    onClick={() =>
-                      tools.onTake(TAKE_FIELD[difference.label], difference.value)
-                    }
-                  >
-                    Взять это
-                  </TextButton>
-                </li>
-              ))}
-            </PlainList>
-          </Callout>
+        {client && client.choices.length > 0 && (
+          <FieldChoices
+            busy={tools.toolBusy}
+            choices={client.choices}
+            onDismiss={tools.onDismiss}
+            onTake={tools.onTake}
+          />
         )}
 
         {person.sameTelegram.length > 0 && (
@@ -1103,6 +1207,7 @@ const PersonDetails = ({
                     </td>
                     <td data-label="Покупка">
                       <CellPrimary>{purchase.title}</CellPrimary>
+                      {purchase.label && <CellSecondary>{purchase.label}</CellSecondary>}
                       {!purchase.paid && <Muted>Оплата не прошла</Muted>}
                     </td>
                     <td data-label="Сумма" data-num>
@@ -1583,11 +1688,21 @@ export const ClientsWorkspace = ({ onUnauthorized }: ClientsWorkspaceProps) => {
         (result) => result.ok && void refresh(),
       );
     },
-    onTake: (field, value) => {
+    onDismiss: (field, value) => {
       if (!person) return;
       void tool(
-        { action: "take", field, key: person.key, value },
-        "Взято в карточку",
+        { action: "dismiss", field, key: person.key, value },
+        `Больше не предлагается: ${spoken(field, value)}`,
+      ).then((result) => result.ok && void refresh());
+    },
+    onTake: (choice, value) => {
+      if (!person) return;
+      const done = choice.current
+        ? `${CHOICE_LABEL[choice.field]} в карточке: ${spoken(choice.field, value)} вместо ${spoken(choice.field, choice.current)}`
+        : `${CHOICE_LABEL[choice.field]} в карточке: ${spoken(choice.field, value)}`;
+      void tool(
+        { action: "take", field: choice.field, key: person.key, value },
+        done,
       ).then((result) => result.ok && void refresh());
     },
     onToggleMark: (markId, on) => {
