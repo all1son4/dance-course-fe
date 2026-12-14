@@ -264,6 +264,7 @@ export const createStripePaymentProjectionCommand = ({
   paymentIntentId,
   paymentRecord,
   settlementSnapshot,
+  settlesInvitationId = null,
 }: {
   event: Stripe.Event;
   now: Date;
@@ -271,6 +272,8 @@ export const createStripePaymentProjectionCommand = ({
   paymentIntentId: string;
   paymentRecord: PaymentRecordSnapshot;
   settlementSnapshot: StripeSettlementSnapshot;
+  /** A payment through an invitation's pay link: a sale, never an access. */
+  settlesInvitationId?: string | null;
 }): PaymentProjectionCommand => {
   const firstSeenAt = parseRequiredDate(
     paymentRecord.first_seen_at || paymentRecord.updated_at,
@@ -284,26 +287,28 @@ export const createStripePaymentProjectionCommand = ({
     "pln" | "eur" | null;
   return {
     // А9: a Hub purchase has no main-group right; its only right is the Hub period
-    // the access job writes.
-    access: isInspirationHubOfferId(paymentRecord.offer_id)
-      ? null
-      : {
-          accessKey: "primary",
-          accessWorkflow: nullIfEmpty(paymentRecord.access_workflow),
-          currentTokenId: nullIfEmpty(paymentRecord.telegram_token_id),
-          deliveryChannel: nullIfEmpty(paymentRecord.delivery_channel),
-          expiresAt: parseDate(paymentRecord.telegram_access_expires_at),
-          externalTargetType: getExternalTargetType(paymentRecord),
-          revokedAt: parseDate(paymentRecord.telegram_access_revoked_at),
-          startsAt: parseDate(paymentRecord.telegram_token_used_at),
-          status: normalizeAccessStatus(
-            paymentRecord.telegram_access_status,
-            paymentRecord,
-          ),
-          telegramChatId: nullIfEmpty(paymentRecord.telegram_channel_chat_id),
-          telegramUserId: nullIfEmpty(paymentRecord.telegram_user_id),
-          telegramUsername: nullIfEmpty(paymentRecord.telegram_username),
-        },
+    // the access job writes. A payment for an invitation has no right at all: the
+    // invitation keeps the one access.
+    access:
+      isInspirationHubOfferId(paymentRecord.offer_id) || settlesInvitationId
+        ? null
+        : {
+            accessKey: "primary",
+            accessWorkflow: nullIfEmpty(paymentRecord.access_workflow),
+            currentTokenId: nullIfEmpty(paymentRecord.telegram_token_id),
+            deliveryChannel: nullIfEmpty(paymentRecord.delivery_channel),
+            expiresAt: parseDate(paymentRecord.telegram_access_expires_at),
+            externalTargetType: getExternalTargetType(paymentRecord),
+            revokedAt: parseDate(paymentRecord.telegram_access_revoked_at),
+            startsAt: parseDate(paymentRecord.telegram_token_used_at),
+            status: normalizeAccessStatus(
+              paymentRecord.telegram_access_status,
+              paymentRecord,
+            ),
+            telegramChatId: nullIfEmpty(paymentRecord.telegram_channel_chat_id),
+            telegramUserId: nullIfEmpty(paymentRecord.telegram_user_id),
+            telegramUsername: nullIfEmpty(paymentRecord.telegram_username),
+          },
     catalog: {
       offerExternalId: nullIfEmpty(paymentRecord.offer_id),
       productExternalId: nullIfEmpty(paymentRecord.product_id),
@@ -371,6 +376,7 @@ export const createStripePaymentProjectionCommand = ({
       outcome: normalizeOutcome(paymentRecord.outcome),
       productTitleSnapshot: nullIfEmpty(paymentRecord.product_title),
       purchaseItemSnapshot: nullIfEmpty(paymentRecord.purchase_item),
+      settlesInvitationId,
       settlementAmountMinor: settlementSnapshot.settlementAmountMinor,
       settlementCurrency: settlementSnapshot.settlementCurrency,
       source: getPurchaseSource(paymentIntentId),

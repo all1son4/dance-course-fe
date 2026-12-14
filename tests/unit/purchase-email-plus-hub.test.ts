@@ -43,3 +43,33 @@ test("the «Мой доступ» button appears only with a link", () => {
   assert.match(withLink.text, /Мой доступ: https:\/\/example\.test\/ru\/access\?k=abc/u);
   assert.match(withLink.html, /access\?k=abc/u);
 });
+
+test("a payment for an invitation says the access stays and promises no Telegram link", () => {
+  const email = buildPurchaseSuccessEmail({
+    accessKind: "invitation-payment",
+    amountMinor: "22000",
+    checkoutCurrency: "pln",
+    checkoutLocale: "ru",
+    myAccessUrl: "https://example.test/ru/access?k=abc",
+    offerLabel: "Standard",
+    productTitle: "Онлайн-группа",
+    receiptLink: null,
+  });
+
+  assert.match(email.text, /Доступ остаётся прежним/u);
+  assert.match(email.text, /Мой доступ: https:\/\/example\.test/u);
+  assert.doesNotMatch(email.text, /t\.me|Telegram-групп|ссылк[аиу]-приглашени/u);
+
+  for (const checkoutLocale of ["en", "pl"]) {
+    const other = buildPurchaseSuccessEmail({
+      accessKind: "invitation-payment",
+      amountMinor: "5000",
+      checkoutCurrency: "eur",
+      checkoutLocale,
+      offerLabel: "Standard",
+      productTitle: "Online Group",
+      receiptLink: null,
+    });
+    assert.match(other.text, /Anna/u);
+  }
+});

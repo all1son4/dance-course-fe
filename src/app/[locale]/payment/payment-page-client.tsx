@@ -102,6 +102,9 @@ const PaymentPage = observer(function PaymentPage({
   const renewalSlug = new URLSearchParams(searchKey).get("renewal")?.trim() ?? "";
   const isRenewalCheckout = Boolean(renewalSlug);
   const isHubDiscountCheckout = renewalSlug === INSPIRATION_HUB_DISCOUNT_SLUG;
+  // The pay link of an invitation: its own product and tariff, closed sales or not.
+  const { invitation } = paymentStore;
+  const isInvitationCheckout = invitation !== null;
   // A product may name itself for the checkout - the drop is sold under its
   // campaign name, not the track in quotes. Otherwise the wide card keeps the
   // full title and the narrow one falls back to the quoted short name.
@@ -110,6 +113,7 @@ const PaymentPage = observer(function PaymentPage({
   const selectedProductCompactTitle =
     checkoutTitle || getCompactSummaryTitle(selectedProductTitle);
   const visiblePaymentInputs = getVisiblePaymentInputs({
+    isInvitationCheckout,
     isRenewalCheckout,
     showsLessonLanguage,
   });
@@ -140,12 +144,14 @@ const PaymentPage = observer(function PaymentPage({
   const isStaleCheckoutLink =
     paymentStore.hasAuthoritativeCatalog &&
     !isRenewalCheckout &&
+    !isInvitationCheckout &&
     isCheckoutLinkStale({
       products: paymentStore.sellableProducts,
       productId: requestedSelection.get("product") ?? "",
       offerId: requestedSelection.get("offer") ?? "",
     });
   const checkoutBlockReason = getCheckoutBlockReason({
+    invitationState: invitation?.state ?? null,
     isCatalogUnavailable: paymentStore.isCatalogUnavailable,
     isRenewalUnavailable,
     isSalesClosed: paymentStore.isSalesClosed,
@@ -193,6 +199,9 @@ const PaymentPage = observer(function PaymentPage({
   }, []);
 
   useEffect(() => {
+    // A pay link's selection is its invitation's, set by the server.
+    if (paymentStore.invitation) return;
+
     const searchParams = new URLSearchParams(searchKey);
 
     paymentStore.configureCheckoutSelection(getCheckoutSelectionFromSearch(searchParams));
@@ -481,6 +490,7 @@ const PaymentPage = observer(function PaymentPage({
   const { namedOfferLabel, summaryProps } = getCheckoutSummaryProps({
     analyticsCommerceProperties,
     blackFridayT,
+    invitation,
     isHubDiscountCheckout,
     isPaymentSubmitting,
     isRenewalCheckout,
@@ -499,6 +509,7 @@ const PaymentPage = observer(function PaymentPage({
     <PaymentSection>
       <InteractiveBox>
         <CheckoutHeading
+          invitation={invitation}
           isCheckoutBlocked={isCheckoutBlocked}
           isCheckoutReady={isCheckoutReady}
           isHubDiscountCheckout={isHubDiscountCheckout}
@@ -526,6 +537,7 @@ const PaymentPage = observer(function PaymentPage({
           <CheckoutBlockedNotice
             alternativeTariffHref={alternativeTariffHref}
             analyticsCommerceProperties={analyticsCommerceProperties}
+            invitation={invitation}
             reason={checkoutBlockReason}
             selectedProductCompactTitle={selectedProductCompactTitle}
           />

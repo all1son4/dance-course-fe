@@ -716,6 +716,7 @@ export const readPersonCard = async (
       purchases: bought.filter(
         (purchase) =>
           purchase.outcome === "succeeded" &&
+          purchase.settlesInvitationId === null &&
           (purchase.customerId === row.id ||
             (row.normalizedEmail !== null &&
               purchase.customerEmailSnapshot?.trim().toLowerCase() ===
@@ -746,6 +747,7 @@ export const readPersonCard = async (
             cohortTitle: null,
             invitation: purchase.source === "admin_offer_link",
             offerExternalId: purchase.offerExternalId,
+            paysInvitation: purchase.settlesInvitationId !== null,
             succeeded: purchase.outcome === "succeeded",
             title: purchaseTitle(purchase),
           })),
@@ -783,7 +785,9 @@ export const readPersonCard = async (
       id: purchase.id,
       invoiceNumber: invoiceNumber ?? "",
       paid: purchase.outcome === "succeeded",
-      title: purchaseTitle(purchase),
+      title: purchase.settlesInvitationId
+        ? `${purchaseTitle(purchase)} (оплата приглашения)`
+        : purchaseTitle(purchase),
     })),
     sameTelegram: [...sameTelegram.values()],
     telegram: unique([

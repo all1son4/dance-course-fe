@@ -904,7 +904,8 @@
     "steps": {
       "access": {
         "title": "Gdzie wysłać dostęp",
-        "titleVerify": "Potwierdź, że to Ty"
+        "titleVerify": "Potwierdź, że to Ty",
+        "titleInvitation": "Gdzie wysłać fakturę"
       },
       "billing": {
         "title": "Dane do paragonu"
@@ -925,6 +926,25 @@
     "paymentLocked": {
       "title": "Tu otworzy się płatność",
       "text": "Uzupełnij dane i zaakceptuj warunki, a formularz płatności pojawi się od razu. Płatność zabezpiecza Stripe."
+    },
+    "invitation": {
+      "title": "Opłata za udział",
+      "descriptionCohort": "Anna zaprosiła Cię do cyklu {cohort}. Tutaj możesz opłacić udział, dostęp zostaje bez zmian.",
+      "descriptionPlace": "Anna zaprosiła Cię do {product}. Tutaj możesz opłacić udział, dostęp zostaje bez zmian.",
+      "summaryEyebrow": "Płatność za zaproszenie",
+      "summaryDescription": "Udział, do którego zaprosiła Cię Anna.",
+      "summaryAccessNote": "Dostęp jest już otwarty, płatność go nie zmienia.",
+      "summaryCohort": "Cykl {cohort}",
+      "paid": {
+        "title": "Udział jest już opłacony",
+        "description": "Płatność za ten udział już do nas dotarła. Nie trzeba płacić ponownie.",
+        "myAccess": "Mój dostęp"
+      },
+      "unavailable": {
+        "title": "Link już nie działa",
+        "description": "Ten link do płatności jest zamknięty. Jeśli chcesz opłacić udział, napisz do Anny."
+      },
+      "emailHint": "Tu przyjdą e-mail o płatności i faktura"
     }
   },
   "PaymentSuccessPage": {
@@ -963,6 +983,10 @@
       "inspirationHub": {
         "line1": "Przygotowujemy Twój osobisty dostęp do Inspiration Hub.",
         "line2": "Link pojawi się poniżej i trafi też na Twój email."
+      },
+      "invitation": {
+        "line1": "Udział opłacony, dziękujemy! Dostęp zostaje bez zmian, nic więcej nie trzeba robić.",
+        "line2": "Faktura przyjdzie e-mailem."
       }
     },
     "accessNotice": {
@@ -1037,7 +1061,8 @@
       "renewalPaymentContextMismatch": "Ten link do przedłużenia jest niedostępny.",
       "confirmPaymentFailed": "Nie udało się dokończyć płatności. Spróbuj ponownie.",
       "paymentFormBlocked": "Nie udało się wczytać formularza płatności: może go blokować rozszerzenie lub sieć. Wyłącz blokowanie albo otwórz stronę w innej przeglądarce.",
-      "rateLimited": "Zbyt wiele prób. Odczekaj minutę i spróbuj ponownie."
+      "rateLimited": "Zbyt wiele prób. Odczekaj minutę i spróbuj ponownie.",
+      "invitationPaymentInProgress": "Płatność przez ten link już trwa. Poczekaj na e-mail lub napisz do Anny."
     },
     "decline": {
       "declined": {
