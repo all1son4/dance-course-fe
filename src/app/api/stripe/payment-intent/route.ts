@@ -17,6 +17,7 @@ import {
   type SellableProductOffer,
   type SupportedCheckoutCurrency,
 } from "@/constants/sellable-products";
+import { readAccessInvitation } from "@/db/access-invitations";
 import { recordCheckoutConsentEvidence } from "@/db/checkout-consent-evidence";
 import { getDatabase } from "@/db/client";
 import {
@@ -33,6 +34,12 @@ import {
 } from "@/db/online-group-cohort-sale";
 import { findValidRenewalVerification } from "@/db/renewal-campaigns";
 import { getCheckoutSelectionFromDatabase } from "@/db/sellable-products";
+import {
+  type InvitationCheckoutRefusal,
+  openInvitationCheckout,
+} from "@/lib/access-invitations/checkout";
+import { verifyInvitationPayToken } from "@/lib/access-invitations/pay-link";
+import { SETTLES_INVITATION_METADATA_KEY } from "@/lib/access-invitations/pay-metadata";
 import { BLACK_FRIDAY_CAMPAIGN, isBlackFridayOffer } from "@/lib/black-friday";
 import { getPaymentContactField } from "@/lib/checkout/payment.constants";
 import {
@@ -85,6 +92,8 @@ type CreatePaymentIntentBody = {
     postalCode?: string;
   };
   currency?: string;
+  /** The pay link of an invitation: its signed token (see `pay-link.ts`). */
+  invitationToken?: string;
   offerId?: string;
   productId?: string;
   renewalCampaignSlug?: string;
@@ -97,6 +106,7 @@ const TEXT_FIELDS = [
   "checkoutLocale",
   "checkoutSessionId",
   "currency",
+  "invitationToken",
   "offerId",
   "productId",
   "renewalCampaignSlug",
@@ -156,6 +166,8 @@ type PaymentIntentContext = CheckoutSelection & {
   renewalCampaignSlug: string;
   renewalOnlineGroupSettings: OnlineGroupSettings;
   renewalVerification: RenewalVerification;
+  /** The invitation this payment pays for (its pay link); null for every other checkout. */
+  settlesInvitationId: string | null;
   shownOffer: { campaign: string; price: number } | null;
 };
 
@@ -290,14 +302,61 @@ const resolvePaymentIntentContext = async (
     renewalCampaignSlug,
     renewalOnlineGroupSettings,
     renewalVerification,
-    shownOffer:
-      typeof body.shownPrice === "number"
-        ? {
-            campaign: typeof body.shownCampaign === "string" ? body.shownCampaign : "",
-            price: body.shownPrice,
-          }
-        : null,
+    settlesInvitationId: null,
+    shownOffer: readShownOffer(body),
   };
+};
+
+const readShownOffer = (body: CreatePaymentIntentBody) =>
+  typeof body.shownPrice === "number"
+    ? {
+        campaign: typeof body.shownCampaign === "string" ? body.shownCampaign : "",
+        price: body.shownPrice,
+      }
+    : null;
+
+/**
+ * The checkout of an invitation's pay link: the invitation's own product and tariff
+ * at today's catalogue price, whatever the sales switches say; no access of its own
+ * (the invitation keeps it), so no renewal, Hub or cohort context.
+ */
+const resolveInvitationPaymentContext = async (
+  body: CreatePaymentIntentBody,
+  validatedCheckout: ValidatedCheckoutInput,
+  purchaseId: string,
+): Promise<PaymentIntentContext | null> => {
+  const invitation = await readAccessInvitation(purchaseId);
+  if (!invitation?.productExternalId || !invitation.offerExternalId) return null;
+
+  const currency = getResolvedCheckoutCurrency(body.currency);
+  return {
+    ...(await getCheckoutSelection({
+      currency,
+      offerId: invitation.offerExternalId,
+      productId: invitation.productExternalId,
+    })),
+    checkoutLocale: validatedCheckout.checkoutLocale,
+    checkoutSessionId: normalizeCheckoutSessionId(body.checkoutSessionId),
+    consentAcceptance: { agreements: validatedCheckout.agreements },
+    currency,
+    customerData: normalizePaymentIntentCustomerData(validatedCheckout.customerData),
+    hubDiscountVerification: null,
+    isHubDiscountStillValid: false,
+    onlineGroupCohortSale: null,
+    onlineGroupTarget: null,
+    renewalCampaignSlug: "",
+    renewalOnlineGroupSettings: null,
+    renewalVerification: null,
+    settlesInvitationId: invitation.id,
+    shownOffer: readShownOffer(body),
+  };
+};
+
+const INVITATION_REFUSAL_STATUS: Record<InvitationCheckoutRefusal, 403 | 409> = {
+  invitation_invalid: 403,
+  invitation_paid: 409,
+  invitation_payment_in_progress: 409,
+  invitation_unavailable: 409,
 };
 
 const requiresHubDiscount = (offer: SellableProductOffer) =>
@@ -559,6 +618,9 @@ const createPaymentIntentMetadata = (
   ...createCheckoutConsentMetadata(context.consentAcceptance),
   ...getAccessMetadata(context),
   ...getCampaignMetadata(context.offer),
+  ...(context.settlesInvitationId
+    ? { [SETTLES_INVITATION_METADATA_KEY]: context.settlesInvitationId }
+    : {}),
   offer_code: context.offer.code,
   offer_id: context.offer.id,
   offer_label: offerLabel,
@@ -603,10 +665,13 @@ const getPaymentIntentContextKey = ({
   onlineGroupCohortSale,
   onlineGroupTarget,
   renewalVerification,
+  settlesInvitationId,
 }: PaymentIntentContext): string => {
   let accessContextKey = "";
 
-  if (hubDiscountVerification) {
+  if (settlesInvitationId) {
+    accessContextKey = `invitation:${settlesInvitationId}`;
+  } else if (hubDiscountVerification) {
     accessContextKey = `hub-discount:${hubDiscountVerification.updatedAt.toISOString()}`;
   } else if (renewalVerification) {
     accessContextKey = `renewal:${renewalVerification.campaign.slug}:${renewalVerification.verification.updatedAt.toISOString()}`;
@@ -689,10 +754,19 @@ export async function POST(request: Request): Promise<Response> {
     }
 
     const checkoutLocale = getResolvedCheckoutLocale(body.checkoutLocale);
+    const isInvitationPayment = body.invitationToken !== undefined;
+    const invitationPurchaseId = isInvitationPayment
+      ? verifyInvitationPayToken(body.invitationToken)
+      : null;
+
+    if (isInvitationPayment && !invitationPurchaseId) {
+      return jsonErrorNoStore("invitation_invalid", { status: 403 });
+    }
+
     const validatedCheckout = validateCheckoutCustomerAndConsent({
       agreements: body.agreements,
       checkoutLocale,
-      contactField: getPaymentContactField(body.renewalCampaignSlug),
+      contactField: getPaymentContactField(body.renewalCampaignSlug, isInvitationPayment),
       customerData: body.customerData,
     });
 
@@ -700,12 +774,24 @@ export async function POST(request: Request): Promise<Response> {
       return jsonErrorNoStore(validatedCheckout.errorCode, { status: 400 });
     }
 
-    const context = await resolvePaymentIntentContext(body, {
+    const validatedInput = {
       agreements: validatedCheckout.agreements,
       checkoutLocale,
       customerData: validatedCheckout.customerData,
-    });
-    const contextErrorResponse = getPaymentIntentContextErrorResponse(context);
+    };
+    const context = invitationPurchaseId
+      ? await resolveInvitationPaymentContext(body, validatedInput, invitationPurchaseId)
+      : await resolvePaymentIntentContext(body, validatedInput);
+
+    if (!context) {
+      return jsonErrorNoStore("invitation_invalid", { status: 403 });
+    }
+
+    // A pay link is not a sale of the catalogue: the switches and the cohort do not
+    // apply; only the price on screen must still be today's.
+    const contextErrorResponse = context.settlesInvitationId
+      ? getShownOfferErrorResponse(context)
+      : getPaymentIntentContextErrorResponse(context);
 
     if (contextErrorResponse) {
       return contextErrorResponse;
@@ -719,11 +805,33 @@ export async function POST(request: Request): Promise<Response> {
     }
 
     const paymentIntentParams = createPaymentIntentParams(context, localizedCheckout);
-    const paymentIntent = await createUsablePaymentIntent(
-      stripe.paymentIntents,
-      paymentIntentParams,
-      createPaymentIntentRequestOptions(context, paymentIntentParams),
-    );
+    const mintPaymentIntent = () =>
+      createUsablePaymentIntent(
+        stripe.paymentIntents,
+        paymentIntentParams,
+        createPaymentIntentRequestOptions(context, paymentIntentParams),
+        // A pay link cancels its earlier intents itself, seconds apart (a currency
+        // switched there and back): any replay may be canceled, however young.
+        context.settlesInvitationId ? () => Number.POSITIVE_INFINITY : undefined,
+      );
+    // One open checkout per invitation: the previous one closes, or a payment of it
+    // already at the bank refuses this one.
+    const invitationCheckout = context.settlesInvitationId
+      ? await openInvitationCheckout({
+          mint: mintPaymentIntent,
+          purchaseId: context.settlesInvitationId,
+        })
+      : null;
+
+    if (invitationCheckout && "refusal" in invitationCheckout) {
+      return jsonErrorNoStore(invitationCheckout.refusal, {
+        status: INVITATION_REFUSAL_STATUS[invitationCheckout.refusal],
+      });
+    }
+
+    const paymentIntent = invitationCheckout
+      ? invitationCheckout.paymentIntent
+      : await mintPaymentIntent();
 
     if (!paymentIntent.client_secret) {
       return jsonErrorNoStore("missing_client_secret", { status: 500 });

@@ -564,8 +564,18 @@ export const purchases = pgTable(
      * every other purchase. For the admin's own count only, never for the reports.
      */
     invitationPayment: text("invitation_payment").$type<
-      "gift" | "awaiting" | "paid_offsite"
+      "gift" | "awaiting" | "paid_offsite" | "paid_site"
     >(),
+    /**
+     * The PaymentIntent of an invitation's open checkout by its pay link, one at a
+     * time: a second tab reuses it, so Stripe lets the invitation be paid once.
+     */
+    invitationPaymentIntentId: text("invitation_payment_intent_id"),
+    /**
+     * A Stripe sale that pays for an invitation (its pay link, owner 2026-12-13): a
+     * sale in every report, never a participation — no cohort, no access of its own.
+     */
+    settlesInvitationId: uuid("settles_invitation_id"),
     /** «Убрать из журнала»: hidden from the admin journals; the purchase itself stays. */
     adminArchivedAt: timestamp("admin_archived_at", { withTimezone: true }),
     succeededAt: timestamp("succeeded_at", { withTimezone: true }),
@@ -615,8 +625,21 @@ export const purchases = pgTable(
     check(
       "purchases_invitation_payment_check",
       sql`${table.invitationPayment} IS NULL
-        OR (${table.invitationPayment} IN ('gift', 'awaiting', 'paid_offsite')
+        OR (${table.invitationPayment} IN ('gift', 'awaiting', 'paid_offsite', 'paid_site')
           AND ${table.source} = 'admin_offer_link')`,
+    ),
+    check(
+      "purchases_invitation_payment_intent_check",
+      sql`${table.invitationPaymentIntentId} IS NULL
+        OR (${table.source} = 'admin_offer_link'
+          AND BTRIM(${table.invitationPaymentIntentId}) <> '')`,
+    ),
+    check(
+      "purchases_settles_invitation_check",
+      sql`${table.settlesInvitationId} IS NULL
+        OR (${table.source} = 'stripe'
+          AND ${table.onlineGroupCohortId} IS NULL
+          AND ${table.settlesInvitationId} <> ${table.id})`,
     ),
     check(
       "purchases_telegram_user_id_check",
@@ -632,7 +655,18 @@ export const purchases = pgTable(
       foreignColumns: [onlineGroupCohorts.id],
       name: "purchases_online_group_cohort_fk",
     }).onDelete("restrict"),
+    foreignKey({
+      columns: [table.settlesInvitationId],
+      foreignColumns: [table.id],
+      name: "purchases_settles_invitation_fk",
+    }).onDelete("restrict"),
     uniqueIndex("purchases_payment_intent_id_idx").on(table.paymentIntentId),
+    index("purchases_settles_invitation_idx")
+      .on(table.settlesInvitationId)
+      .where(sql`${table.settlesInvitationId} IS NOT NULL`),
+    uniqueIndex("purchases_invitation_payment_intent_idx")
+      .on(table.invitationPaymentIntentId)
+      .where(sql`${table.invitationPaymentIntentId} IS NOT NULL`),
     index("purchases_checkout_session_id_idx").on(table.checkoutSessionId),
     index("purchases_customer_id_idx").on(table.customerId),
     index("purchases_customer_email_snapshot_idx").on(table.customerEmailSnapshot),

@@ -92,11 +92,13 @@ export async function listClientBase(now = new Date()): Promise<ClientList> {
     item: string | null;
     name: string | null;
     offer_id: string | null;
+    pays_invitation: boolean;
     product_title: string | null;
     source: string;
     succeeded: boolean;
   }>(sql`
     SELECT c.id AS customer_id, p.source, p.outcome = 'succeeded' AS succeeded,
+      p.settles_invitation_id IS NOT NULL AS pays_invitation,
       coalesce(p.succeeded_at, p.first_seen_at) AS at,
       p.offer_external_id AS offer_id, p.purchase_item_snapshot AS item,
       p.product_title_snapshot AS product_title, p.online_group_cohort_id AS cohort_id,
@@ -183,6 +185,7 @@ export async function listClientBase(now = new Date()): Promise<ClientList> {
         cohortTitle: row.cohort_title,
         invitation: row.source === "admin_offer_link",
         offerExternalId: row.offer_id,
+        paysInvitation: row.pays_invitation,
         succeeded: row.succeeded,
         title:
           (row.offer_id ? getAdminPurchaseLine(row.offer_id) : null) ??

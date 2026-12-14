@@ -29,7 +29,7 @@ import {
   PaymentSelect,
 } from "../styles/access-invitations.styles";
 import { CopyField, useCopy } from "../ui/copy";
-import { AdminButton, Badge, Disclosure, Meta, Stack } from "../ui/primitives";
+import { AdminButton, Badge, Disclosure, FieldNote, Meta, Stack } from "../ui/primitives";
 
 /* One entry of «Журнал приглашений»: to whom, the way to the chat, the accesses. */
 
@@ -115,10 +115,14 @@ export const Entry = ({
   onRevoke: () => void;
 }) => {
   const isLegacy = entry.kind === null;
+  const isPaying = entry.sitePayment?.state === "processing";
   const states = [
-    ...(entry.payment === "awaiting" && !entry.revoked
-      ? [{ label: PAYMENT_LABELS.awaiting, tone: "warning" as const }]
-      : []),
+    // At the bank: the payment through the pay link holds the mark until it ends.
+    ...(isPaying && !entry.revoked
+      ? [{ label: "Оплачивает на сайте", tone: "info" as const }]
+      : entry.payment === "awaiting" && !entry.revoked
+        ? [{ label: PAYMENT_LABELS.awaiting, tone: "warning" as const }]
+        : []),
     ...(entry.next ? [{ label: entry.next.label, tone: entry.next.tone }] : []),
     ...entry.inChats.map((chat) => ({
       label: `В чате «${chat}»`,
@@ -165,7 +169,21 @@ export const Entry = ({
         )}
         {isLegacy && entry.note && <Meta>Заметка: {entry.note}</Meta>}
 
-        {!entry.revoked && (
+        {entry.payment === "paid_site" && (
+          <>
+            <BlockLabel>Оплата</BlockLabel>
+            {/* Paid through the pay link: final, the sale is in «Покупки». */}
+            <Meta>
+              Оплачено на сайте
+              {entry.sitePayment?.state === "paid" &&
+                ` ${formatDateTime(entry.sitePayment.atIso)}, ${entry.sitePayment.amountLabel}`}
+            </Meta>
+            {entry.sitePayment?.invoiceNumber && (
+              <Meta>Инвойс {entry.sitePayment.invoiceNumber}</Meta>
+            )}
+          </>
+        )}
+        {!entry.revoked && entry.payment !== "paid_site" && (
           <>
             <BlockLabel>Оплата</BlockLabel>
             <PaymentSelect
@@ -188,6 +206,23 @@ export const Entry = ({
                 </option>
               ))}
             </PaymentSelect>
+            {isPaying && entry.sitePayment ? (
+              <FieldNote>
+                Оплата на сайте началась {formatDateTime(entry.sitePayment.atIso)} и ждёт
+                подтверждения банка.
+              </FieldNote>
+            ) : (
+              entry.payUrl && (
+                <>
+                  <CopyField label="Ссылка на оплату" value={entry.payUrl} />
+                  <FieldNote>
+                    Ссылка на оплату через сайт
+                    {entry.payPrice ? `: ${entry.payPrice} (${entry.offerLabel})` : ""}.
+                    Работает, пока стоит «Оплатит позже».
+                  </FieldNote>
+                </>
+              )
+            )}
           </>
         )}
 

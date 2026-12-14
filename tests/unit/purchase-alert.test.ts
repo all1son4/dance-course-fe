@@ -363,3 +363,37 @@ test("a private lesson whose email failed still says so first", () => {
   assert.match(summary ?? "", /^Ошибка · Письмо: не отправлено/u);
   assert.doesNotMatch(summary ?? "", /выбрать время/u);
 });
+
+test("a payment for an invitation says so, with its access already given and no closed-sales alarm", () => {
+  const alert = buildPurchaseAlertText({
+    eventCreatedAtIso: "2026-12-12T20:47:05.000Z",
+    eventId: "evt_invitation000000000",
+    eventType: "payment_intent.succeeded",
+    hasClosedSales: false,
+    invitationPayment: { cohortTitle: "3.0" },
+    onlineGroupAccessStates: null,
+    paymentRecord: {
+      ...createEmptyPaymentRecord(),
+      access_workflow: "telegram-online-group",
+      amount: "22000",
+      checkout_currency: "pln",
+      checkout_locale: "ru",
+      customer_email: "buyer@example.com",
+      customer_full_name: "Anna Test",
+      email_delivery_status: "sent",
+      invoice_issued_at: "2026-12-12T20:47:18.000Z",
+      invoice_number: "FV/2026/12/007",
+      offer_id: "off_R6vN2cH9sW4y",
+      outcome: "succeeded",
+      payment_intent_id: PAYMENT_INTENT_ID,
+      product_id: "prd_L9aK3mT7qP2x",
+    },
+    processedAtIso: "2026-12-12T20:47:20.039Z",
+  });
+  const readable = asPlainText(getReadablePart(alert));
+
+  assert.match(readable, /Оплата приглашения в поток 3\.0, доступ уже был/u);
+  assert.match(readable, /Доступ.*был по приглашению/u);
+  assert.doesNotMatch(readable, /продажи были закрыты|после закрытия продаж/u);
+  assert.doesNotMatch(readable, /запись доступа не создана/u);
+});

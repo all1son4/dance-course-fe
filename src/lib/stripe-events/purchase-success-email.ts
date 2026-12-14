@@ -62,6 +62,10 @@ const EMAIL_COPY = {
     subjectPrefix: "Payment confirmed",
     summaryTitle: "Purchase summary",
     access: {
+      invitationPayment: {
+        title: "Your access",
+        body: "This is the payment for the place Anna invited you to. Your access stays as it is, there is nothing else to do.",
+      },
       manualAdmin: {
         title: "Next step",
         body: "The admin will contact you and add you to the online group manually. No Telegram access link is required for this purchase.",
@@ -177,6 +181,10 @@ const EMAIL_COPY = {
     subjectPrefix: "Płatność potwierdzona",
     summaryTitle: "Podsumowanie zakupu",
     access: {
+      invitationPayment: {
+        title: "Twój dostęp",
+        body: "To płatność za udział, do którego zaprosiła Cię Anna. Dostęp zostaje bez zmian, nic więcej nie trzeba robić.",
+      },
       manualAdmin: {
         title: "Następny krok",
         body: "Administrator skontaktuje się z Tobą i ręcznie doda Cię do grupy online. Ta płatność nie wymaga linku dostępu do Telegrama.",
@@ -294,6 +302,10 @@ const EMAIL_COPY = {
     subjectPrefix: "Оплата подтверждена",
     summaryTitle: "Кратко о покупке",
     access: {
+      invitationPayment: {
+        title: "Твой доступ",
+        body: "Это оплата участия, куда тебя пригласила Анна. Доступ остаётся прежним, больше ничего делать не нужно.",
+      },
       manualAdmin: {
         title: "Следующий шаг",
         body: "Администратор свяжется с тобой и вручную добавит тебя в онлайн-группу. Для этой покупки ссылка доступа в Telegram не нужна.",
@@ -368,6 +380,8 @@ const EMAIL_COPY = {
 } as const;
 
 export type PurchaseSuccessEmailAccessKind =
+  /** A payment through an invitation's pay link: the access already exists. */
+  | "invitation-payment"
   | "manual-admin"
   | "private-lesson"
   | "support"
@@ -580,6 +594,13 @@ const resolveAccessContent = ({
             : copy.access.telegramOnlineGroup.pending,
         mentorFollowupNote: "",
         title: copy.access.telegramOnlineGroup.title,
+      };
+    case "invitation-payment":
+      return {
+        cta: "",
+        description: copy.access.invitationPayment.body,
+        mentorFollowupNote: "",
+        title: copy.access.invitationPayment.title,
       };
     case "manual-admin":
       return {
@@ -840,6 +861,7 @@ const getAccessSummary = ({
         : copy.formatDays(accessDurationDays);
     case "private-lesson":
       return [offerLabel, copy.accessSummary.privateLesson].filter(Boolean).join(", ");
+    case "invitation-payment":
     case "manual-admin":
     case "support":
       return "";

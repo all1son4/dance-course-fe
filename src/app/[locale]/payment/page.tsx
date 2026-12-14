@@ -2,13 +2,21 @@ import { getLocale } from "next-intl/server";
 
 import { getLocalizedCountryOptions } from "@/constants/countries";
 import {
+  DEFAULT_CHECKOUT_PRODUCT,
   getDefaultCheckoutCurrencyByLocale,
   getResolvedCheckoutCurrency,
   type SellableProduct,
 } from "@/constants/sellable-products";
+import {
+  getInvitationCheckoutState,
+  readAccessInvitation,
+} from "@/db/access-invitations";
 import { getSellableProductsWithDatabaseCommercialData } from "@/db/sellable-products";
+import { verifyInvitationPayToken } from "@/lib/access-invitations/pay-link";
 import { applyBlackFridayToProducts } from "@/lib/black-friday";
+import { buildMyAccessPath } from "@/lib/my-access/link";
 import { logSafeError } from "@/lib/safe-error-log";
+import type { CheckoutInvitation } from "@/stores/payment-store";
 
 import { getCheckoutSelectionFromSearch } from "./payment.helpers";
 import PaymentRouteClient from "./payment-page-client";
@@ -59,6 +67,43 @@ const loadAuthoritativeCheckoutCatalog = async (): Promise<SellableProduct[] | n
   return null;
 };
 
+/**
+ * The pay link of an invitation (`?invitation=`): its own product and tariff, the
+ * person's name and email, and whether it is still open. A link the site did not
+ * sign, or one naming no invitation, says it no longer works.
+ */
+const loadCheckoutInvitation = async (token: string): Promise<CheckoutInvitation> => {
+  const unavailable: CheckoutInvitation = {
+    cohortTitle: null,
+    email: "",
+    fullName: "",
+    myAccessPath: null,
+    offerId: DEFAULT_CHECKOUT_PRODUCT.defaultOfferId,
+    productId: DEFAULT_CHECKOUT_PRODUCT.id,
+    state: "unavailable",
+    token,
+  };
+  const purchaseId = verifyInvitationPayToken(token);
+  if (!purchaseId) return unavailable;
+
+  // A failed read is no answer about the link: the error page offers to try again.
+  const invitation = await readAccessInvitation(purchaseId);
+  if (!invitation?.productExternalId || !invitation.offerExternalId) return unavailable;
+
+  const state = getInvitationCheckoutState(invitation);
+  return {
+    cohortTitle: invitation.cohortTitle,
+    email: invitation.customerEmailSnapshot ?? "",
+    fullName: invitation.customerFullNameSnapshot ?? "",
+    // «Мой доступ» opens the person's page: only for «already paid», never on the form.
+    myAccessPath: state === "paid" ? buildMyAccessPath(invitation.customerId) : null,
+    offerId: invitation.offerExternalId,
+    productId: invitation.productExternalId,
+    state,
+    token,
+  };
+};
+
 export default async function PaymentPage({ searchParams }: PaymentPageProps) {
   // The catalogue read does not depend on locale or the query string, so the
   // database round trip overlaps them instead of queueing behind them.
@@ -74,6 +119,10 @@ export default async function PaymentPage({ searchParams }: PaymentPageProps) {
   const initialSelection = getCheckoutSelectionFromSearch(
     new URLSearchParams(initialSearchKey),
   );
+  const invitationToken = firstSearchParam(resolvedSearchParams.invitation)?.trim();
+  const invitation = invitationToken
+    ? await loadCheckoutInvitation(invitationToken)
+    : null;
   const currencyParam = firstSearchParam(resolvedSearchParams.currency);
   const currency = currencyParam
     ? getResolvedCheckoutCurrency(currencyParam)
@@ -87,6 +136,7 @@ export default async function PaymentPage({ searchParams }: PaymentPageProps) {
       initialSearchKey={initialSearchKey}
       paymentInitialization={{
         currency,
+        invitation,
         offerId: initialSelection.offerId ?? undefined,
         productId: initialSelection.productId ?? undefined,
         renewalCampaignSlug: firstSearchParam(resolvedSearchParams.renewal),

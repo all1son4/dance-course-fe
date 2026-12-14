@@ -31,3 +31,33 @@ test("the checkout is blocked by the first true reason, in notice order", () => 
     );
   }
 });
+
+test("an invitation's pay link says paid or closed before anything else", () => {
+  const none = {
+    isCatalogUnavailable: true,
+    isRenewalUnavailable: false,
+    isSalesClosed: true,
+    isStaleCheckoutLink: false,
+  };
+
+  assert.equal(
+    getCheckoutBlockReason({ ...none, invitationState: "paid" }),
+    "invitation_paid",
+  );
+  assert.equal(
+    getCheckoutBlockReason({ ...none, invitationState: "unavailable" }),
+    "invitation_unavailable",
+  );
+  // An open pay link is blocked only by what blocks every checkout, never closed sales:
+  // the store keeps its catalogue ready, so here only the flags set below would speak.
+  assert.equal(
+    getCheckoutBlockReason({
+      invitationState: "ready",
+      isCatalogUnavailable: false,
+      isRenewalUnavailable: false,
+      isSalesClosed: false,
+      isStaleCheckoutLink: false,
+    }),
+    null,
+  );
+});
