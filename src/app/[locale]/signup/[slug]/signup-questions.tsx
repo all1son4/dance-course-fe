@@ -115,7 +115,7 @@ export const SignupChoices = ({
   );
 };
 
-/** One of the questions Anna added to the form. */
+/** One of the questions the admin added to the form. */
 export const SignupQuestion = ({
   blur,
   copy,

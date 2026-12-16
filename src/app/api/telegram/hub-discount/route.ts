@@ -59,9 +59,9 @@ const checkCohortMembership = async (
 });
 
 /**
- * HUB-D17/D36 in their order: an active paid Hub of this account, then the chat of
- * the latest started cohort, then chats of cohorts that ended at most 7 days ago.
- * A Telegram failure is not an absence: without a confirmed basis it fails the check.
+ * The grounds in their order: an active paid Hub of this account, then the chat of the
+ * latest started cohort, then chats of cohorts that ended at most 7 days ago. A Telegram
+ * failure is not an absence: without a confirmed basis it fails the check.
  */
 const resolveHubDiscountBasis = async (
   telegramUserId: string,
@@ -77,8 +77,8 @@ const resolveHubDiscountBasis = async (
   const checks = await Promise.all(
     cohorts.map((cohort) => checkCohortMembership(cohort, telegramUserId)),
   );
-  // A Plus member of a just-ended cohort continues that Plus Hub (plan §3), even if
-  // she is also in the latest started cohort; otherwise the order above decides.
+  // A Plus member of a just-ended cohort continues that Plus Hub, even if also in the
+  // latest started cohort; otherwise the order above decides.
   const endedMatches = checks
     .filter((check) => check.isMember)
     .map((check) => check.cohortId)
@@ -112,7 +112,7 @@ const verifyHubDiscount = async (body: HubDiscountVerifyBody) => {
     return jsonErrorNoStore("invalid_telegram_login_nonce", { status: 403 });
   }
 
-  // The Telegram ID from the login is enough; no @username is required (handoff §7).
+  // The Telegram ID from the login is enough; no @username is required.
   const claims = await readTelegramLoginClaims(idToken, nonce);
   if (!claims) {
     return jsonErrorNoStore("telegram_login_failed", { status: 403 });

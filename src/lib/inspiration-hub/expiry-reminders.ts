@@ -1,5 +1,5 @@
 /*
- * HUB-06, plan section 9: emails 7 and 3 Warsaw calendar days before a self-paid
+ * Emails 7 and 3 Warsaw calendar days before a self-paid
  * Hub ends. Pure planning: the cron and the delivery job both ask it, so a reminder
  * is sent only while it is still true (not renewed, not covered by Plus).
  */
@@ -22,7 +22,10 @@ export type HubReminderPeriod = {
 export type HubReminderPlusRight = {
   telegramUserId: string;
   expiresAt: Date | null;
-  /** When the Plus opened the library (its payment, HUB-D49); a later one does not cover an earlier end. */
+  /**
+   * When the Plus opened the library (its payment); a later one does not cover an
+   * earlier end.
+   */
   startsAt: Date | null;
 };
 

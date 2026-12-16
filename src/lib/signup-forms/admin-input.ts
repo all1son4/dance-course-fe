@@ -305,7 +305,7 @@ export const parseSignupMarkLabel = (value: unknown): AdminInputResult<string> =
     : fail("mark_label_invalid");
 };
 
-/** A row Anna adds herself: a name is enough, everything else is optional. */
+/** A row added by hand: a name is enough, everything else is optional. */
 export type SignupManualAnswerInput = {
   country: string | null;
   email: string | null;

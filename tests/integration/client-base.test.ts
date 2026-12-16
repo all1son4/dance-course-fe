@@ -12,7 +12,7 @@ import { erasePerson } from "@/db/person-erasure";
 import { getRequiredTestDatabaseUrl } from "../helpers/test-database";
 
 /*
- * The client base (owner decisions 2026-12-12) against a real database: the list
+ * The client base against a real database: the list
  * holds every client with what the filters need, the card is opened by the client
  * record (an email is not required), and erasing a client takes their marks, form
  * lines and «разные люди» pairs with them.
@@ -196,7 +196,7 @@ test("several Telegram handles: one main in the card, the others offered with so
       RETURNING id`;
     return row!.id;
   };
-  // An old manual access kept Anna's «Для кого» label in the Telegram field.
+  // An old manual access kept the admin's «Для кого» label in the Telegram field.
   await purchase("label", {
     at: "2026-08-07T10:00:00Z",
     source: "admin_offer_link",
@@ -242,7 +242,7 @@ test("several Telegram handles: one main in the card, the others offered with so
     [`В поле Telegram: Ola ${run}`, null, `Для кого: Ola Nowak ${run}`],
   );
 
-  // Anna puts the paid handle in the card; the previous one was only in the record.
+  // The admin puts the paid handle in the card; the previous one was only in the record.
   assert.deepEqual(await takeClientValue(person, "telegram", `@paid_${run}`), {
     ok: true,
   });
@@ -264,7 +264,7 @@ test("several Telegram handles: one main in the card, the others offered with so
     ok: false,
   });
 
-  // What Anna turned down goes with the person.
+  // What the admin turned down goes with the person.
   await client`DELETE FROM purchases WHERE customer_id = ${person}`;
   assert.equal(await erasePerson({ id: person, kind: "customer" }), "erased");
   const [left] = await client<{ total: number }[]>`

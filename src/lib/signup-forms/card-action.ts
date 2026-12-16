@@ -3,7 +3,7 @@ import type { SignupFormPlace } from "@/db/schema";
 import type { SignupRoundState } from "./form-state";
 
 /*
- * One rule for the button a card shows (owner, 2026-11-29):
+ * One rule for the button a card shows:
  * - a product card: «Купить» while its sales are open; when they are closed and
  *   the product's sign-up form is open, «Записаться»; otherwise no button (the
  *   page's own «Продажи недоступны» notice speaks for it);

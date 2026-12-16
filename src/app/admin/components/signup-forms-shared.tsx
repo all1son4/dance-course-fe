@@ -16,8 +16,8 @@ import { Callout } from "../ui/primitives";
 /* ---------- Opening a round with every seat paid ---------- */
 
 /**
- * «Все N мест оплачены»: the only way to open such a round is a higher limit,
- * asked in place (mockup AdminEditor, the dialog under «Новый набор»).
+ * «Все N мест оплачены»: the only way to open such a round is a higher limit, asked in
+ * place.
  */
 export const RaiseLimitDialog = ({
   busy,

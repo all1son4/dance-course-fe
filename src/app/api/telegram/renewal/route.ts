@@ -84,8 +84,8 @@ const resolveActiveRenewalCampaign = async (
     };
   }
 
-  // HUB-D13 (П9): the renewal sells the cohort of the active campaign, so it is
-  // offered only when the payment would accept that cohort.
+  // The renewal sells the cohort of the active campaign, so it is offered only when the
+  // payment would accept that cohort.
   const onlineGroupSale = await getOnlineGroupSale();
 
   if (

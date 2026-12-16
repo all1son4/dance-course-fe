@@ -39,7 +39,7 @@ const planReminders = async (now: Date, telegramUserId?: string) => {
   return planHubExpiryReminders({ now, periods, plusRights });
 };
 
-/** HUB-06, run daily: one job per chain that is 7 or 3 days from its end. */
+/** Run daily: one job per chain that is 7 or 3 days from its end. */
 export const enqueueDueHubExpiryReminders = async (now = new Date()) => {
   const result = {
     due: 0,

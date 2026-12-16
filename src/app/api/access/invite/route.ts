@@ -30,12 +30,11 @@ const TEN_MINUTES_MS = 10 * 60 * 1000;
 type InviteBody = { card?: unknown; k?: unknown };
 
 /**
- * «Прислать новую ссылку» on «Мой доступ»: the buyer's own version of the admin
- * repair (HUB-D38) — a fresh invite of an access never joined whose emailed link
- * has expired, delivered by resending the payment email to the purchase's address
- * (an admin invitation: its links email, see `sendInvitationLinks`).
- * The link never reaches the page. Only for a card that offers it right now, and
- * limited per address, per customer and per card.
+ * «Прислать новую ссылку» on «Мой доступ»: the buyer's own version of the admin repair —
+ * a fresh invite of an access never joined whose emailed link has expired, delivered by
+ * resending the payment email to the purchase's address (an admin invitation: its links
+ * email, see `sendInvitationLinks`). The link never reaches the page. Only for a card
+ * that offers it right now, and limited per address, per customer and per card.
  */
 export async function POST(request: Request) {
   if (!isMyAccessLinkConfigured()) return jsonErrorNoStore("not_found", { status: 404 });

@@ -220,10 +220,10 @@ const CAMPAIGN_ORDER = [
 ] as const;
 
 /**
- * One letter per person (owner, 2026-12-12): addresses of records Anna joined
- * become one row — the address of the newest purchase, paid and Hub facts over
- * all of them, unsubscribed if any of them unsubscribed, and already handled in
- * this campaign if any of them was. Addresses of different people stay apart.
+ * One letter per person: addresses of records the admin joined become one row — the
+ * address of the newest purchase, paid and Hub facts over all of them, unsubscribed if
+ * any of them unsubscribed, and already handled in this campaign if any of them was.
+ * Addresses of different people stay apart.
  */
 export const onePerPerson = (
   rows: AudienceRowWithDate[],

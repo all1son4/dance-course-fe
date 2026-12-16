@@ -362,7 +362,7 @@ const INVITATION_REFUSAL_STATUS: Record<InvitationCheckoutRefusal, 403 | 409> = 
 const requiresHubDiscount = (offer: SellableProductOffer) =>
   offer.accessWorkflow === "telegram-hub-renewal";
 
-/** П7: the discounted Hub is paid only after this session passed the Hub check. */
+/** The discounted Hub is paid only after this session passed the Hub check. */
 const getHubDiscountErrorResponse = ({
   hubDiscountVerification,
   isHubDiscountStillValid,
@@ -548,7 +548,7 @@ const getOnlineGroupAccessMetadata = (
     : {}),
 });
 
-// The access job (А4) reads these keys to place the period and name its owner.
+// The access job reads these keys to place the period and name its owner.
 const getHubDiscountAccessMetadata = (
   verification: NonNullable<HubDiscountVerification>,
 ): Stripe.MetadataParam => ({

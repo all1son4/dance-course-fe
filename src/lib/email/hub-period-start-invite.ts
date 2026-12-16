@@ -44,7 +44,7 @@ const COPY = {
   },
 } as const;
 
-/** HUB-D43: the same invite for Plus, sent when the cohort starts. */
+/** The same invite for Plus, sent when the cohort starts. */
 const PLUS_COPY = {
   ru: {
     subject: "Поток стартовал, и Inspiration Hub открыт",
@@ -66,7 +66,7 @@ const PLUS_COPY = {
   },
 } as const;
 
-/** HUB-D37: the invite of a paid Hub period, sent on the day the period begins. */
+/** The invite of a paid Hub period, sent on the day the period begins. */
 export const buildHubPeriodStartInviteEmail = ({
   accessUrl,
   expiresAt,
@@ -78,7 +78,7 @@ export const buildHubPeriodStartInviteEmail = ({
   expiresAt: Date | null;
   locale: string | null;
   myAccessUrl?: string | null;
-  /** "plus": the Hub of a Plus cohort that started today (HUB-D43). */
+  /** "plus": the Hub of a Plus cohort that started today. */
   variant?: "period" | "plus";
 }) => {
   const resolvedLocale = resolveSellableProductsLocale(locale);

@@ -6,8 +6,8 @@ import { formatEmailDate } from "./dates";
 import { buildMyAccessEmailBlock } from "./my-access";
 
 /*
- * «Приглашение в поток»: Anna's letter to everyone who ever bought something,
- * with the three ways into the cohort on sale. EN is Anna's text word for word;
+ * «Приглашение в поток»: the letter to everyone who ever bought something,
+ * with the three ways into the cohort on sale. EN is the source text;
  * RU and PL are translations she proofreads. The cohort's title, start date and
  * length come from its row; the rest of the round is in `ROUND` below.
  */
@@ -29,7 +29,7 @@ export type CohortInviteEmailInput = {
 
 /*
  * UPDATE BEFORE THE NEXT COHORT: phrases true only of this round (3.0) — its winter
- * break, which round it is and what the Hub holds. Ask Anna for the new wording.
+ * break, which round it is and what the Hub holds.
  */
 const ROUND: Record<
   CohortInviteLocale,
@@ -123,7 +123,7 @@ const COPY = {
   },
 } as const;
 
-/** "Online Group 3.0" → "Online 3.0", the option names Anna uses. */
+/** "Online Group 3.0" → "Online 3.0", the short option names. */
 export const getCohortShortTitle = (title: string) =>
   title.trim().replace(/^Online Group\s+/iu, "Online ");
 

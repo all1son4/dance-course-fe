@@ -85,7 +85,7 @@ export default async function OnlineGroupPage() {
       getTranslations("OnlinePage"),
       getProductSaleState(configuredProduct.id),
       getStorefrontSellableProducts(),
-      // HUB-D50: «Длительность потока — N недель» follows the cohort set in the admin.
+      // «Длительность потока — N недель» follows the cohort set in the admin.
       readNewestCohortDurationWeeks(),
       // With sales closed, an open sign-up form gives the plans «Записаться».
       getPublicSignupLinks(),

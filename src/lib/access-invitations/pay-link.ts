@@ -5,7 +5,7 @@ import { normalizedSiteUrl } from "@/lib/seo";
 import { isUuid } from "@/lib/uuid";
 
 /*
- * The pay link of an invitation (owner, 2026-12-13): the checkout for that one
+ * The pay link of an invitation: the checkout for that one
  * invitation, signed and stored nowhere, like the invitation page link. It has no
  * date of its own: it works while the invitation says «Оплатит позже» and is not
  * revoked, so changing the mark or revoking is what closes it.

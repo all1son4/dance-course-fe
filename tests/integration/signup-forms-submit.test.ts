@@ -12,7 +12,8 @@ import { getRequiredTestDatabaseUrl } from "../helpers/test-database";
 /*
  * Taking an answer: accepted once, the same submission replayed returns the same
  * row, a repeat by email or Instagram inside the round is refused, a closed round
- * takes nothing, seats are taken by payments (Anna's tick or a site purchase after
+ * takes nothing, seats are taken by payments (the admin's tick or a site purchase
+ * after
  * the round opened), not by sign-ups, and a buyer is recognised even when two
  * customers share an email.
  * Every form carries this run's slug prefix and is deleted afterwards.

@@ -4,7 +4,7 @@ import { normalizedSiteUrl } from "@/lib/seo";
 import { isUuid } from "@/lib/uuid";
 
 /*
- * «Мой доступ» opens by a personal link from our emails (HUB-D30, HUB-D31): the
+ * «Мой доступ» opens by a personal link from our emails: the
  * customer id plus an HMAC of it under a server secret. Nothing is stored, the
  * link never expires, and changing ACCESS_LINK_SECRET revokes every link at once.
  * Without the secret the feature stays off: no buttons, no links.

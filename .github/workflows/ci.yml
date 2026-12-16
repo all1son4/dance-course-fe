@@ -87,8 +87,7 @@ jobs:
           DATABASE_ENV: development
           DATABASE_DEV_DATABASE_URL_UNPOOLED: ${{ env.TEST_DATABASE_URL }}
 
-      # Unit tests with a coverage floor just under the 2026-11-15 level on main
-      # (lines 52.3%, branches 78.7%, functions 45.8%), so coverage cannot quietly drop.
+      # Unit tests with a coverage floor, so coverage cannot quietly drop.
       - name: Test
         run: npm run test:coverage
 

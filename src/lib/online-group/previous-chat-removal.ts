@@ -7,10 +7,9 @@ import { kickUnexpectedMember } from "@/lib/telegram/bot-api";
 import { isUnknownChatParticipantError } from "@/lib/telegram/chat-membership";
 
 /**
- * HUB-D44, plan section 6.5: removes the buyer from the previous cohort's chat with
- * a short ban, so the person could come back by a valid invite later. The creator,
- * administrators and anyone already gone are left alone; a failed role check is
- * retried, never guessed (section 6.6).
+ * Removes the buyer from the previous cohort's chat with a short ban, so the person
+ * could come back by a valid invite later. The creator, administrators and anyone
+ * already gone are left alone; a failed role check is retried, never guessed.
  */
 export const deliverPreviousChatRemoval = async (job: ClaimedOutboxJob) => {
   const cohortId = typeof job.payload.cohortId === "string" ? job.payload.cohortId : "";

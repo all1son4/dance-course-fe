@@ -35,7 +35,7 @@ export const generateMetadata = () =>
   buildLocalizedPageMetadata({ pageKey: "offline", path: "/offline" });
 
 export default async function Offline() {
-  // The cards' sign-up buttons follow the forms Anna opens and closes in the admin.
+  // The cards' sign-up buttons follow the forms opened and closed in the admin.
   const [t, metadataT, signupLinks] = await Promise.all([
     getTranslations("OfflinePage"),
     getTranslations("Metadata"),

@@ -5,7 +5,7 @@ import { onlineGroupCohorts } from "./schema";
 import type { DatabaseExecutor } from "./transaction";
 
 /*
- * HUB-D44, plan section 6.5: after a confirmed join into a new cohort's main chat
+ * After a confirmed join into a new cohort's main chat
  * the buyer leaves the previous cohort's chat. The previous chat comes from the
  * cohort link of the purchase, never from whatever old chats the person is in.
  */

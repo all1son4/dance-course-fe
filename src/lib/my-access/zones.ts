@@ -4,7 +4,7 @@ import { phaseOf } from "./journey";
 /*
  * The zones of «Мой доступ»: what waits for the reader, the accesses already
  * paid (running or starting later, all of them hers), what has ended. A card's
- * zone follows its state. Inside a zone (owner, 2026-11-18): what asks the reader
+ * zone follows its state. Inside a zone: what asks the reader
  * to act comes first, then the rest by the day it was bought, newest first — so a
  * cycle just bought tops the list even before it starts, and the group card comes
  * before the Hub of the same purchase. «Завершено» goes by the day it ended, the

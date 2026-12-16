@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 /*
- * Audit 2026-12-08, section 5: a request without Telegram's secret header must stop
+ * A request without Telegram's secret header must stop
  * at the door. Nothing behind it runs: no Telegram call, no database.
  */
 

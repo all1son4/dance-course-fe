@@ -64,7 +64,7 @@ const getPaymentContextErrorResponse = ({
   return null;
 };
 
-/** «Мой доступ» of the buyer (HUB-D31); a lookup failure only hides the button. */
+/** «Мой доступ» of the buyer; a lookup failure only hides the button. */
 const resolveMyAccessPath = async (paymentRecord: PaymentRecord) => {
   try {
     const customerId = await findMyAccessCustomerIdForPaymentIntent(
@@ -97,7 +97,7 @@ const resolveTelegramAccessResponse = async (
     return jsonNoStore({
       accesses: onlineGroupAccess,
       myAccessUrl,
-      // A scheduled Hub period (HUB-D37) is a settled answer, not a failure.
+      // A scheduled Hub period is a settled answer, not a failure.
       status: onlineGroupAccess.some(
         (access) =>
           access.status === "ready" ||

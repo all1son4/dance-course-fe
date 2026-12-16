@@ -20,7 +20,7 @@ import {
 } from "../ui/primitives";
 
 /*
- * Duplicates and joining (owner decisions 2026-12-12, mockups approved): two
+ * Duplicates and joining: two
  * labelled levels with what matched, never joined by themselves; the compare
  * window shows both people side by side; «Разъединить» puts a record back.
  */

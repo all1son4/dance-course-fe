@@ -5,7 +5,7 @@ import { pickLocalizedText } from "./form-state";
 /*
  * How an answers table reads, the same in the admin and in the CSV: which of the
  * form's questions get a column in a round, and how one answer to a question is
- * written. Choices are stored as codes and shown in Russian (English where Anna
+ * written. Choices are stored as codes and shown in Russian (English where the admin
  * left Russian empty); free text is shown as the person wrote it.
  */
 

@@ -14,8 +14,8 @@ import { formatEmailDate } from "./dates";
 import { buildMyAccessEmailBlock } from "./my-access";
 
 /*
- * HUB-06: the reminder 7 and 3 days before a self-paid Hub ends (plan, section 9).
- * The renewal goes through the Telegram check (HUB-D16), and the Online Group is
+ * The reminder 7 and 3 days before a self-paid Hub ends.
+ * The renewal goes through the Telegram check, and the Online Group is
  * suggested only when a new cohort is on sale and starts within a week.
  */
 
@@ -116,7 +116,7 @@ export const buildHubExpiryReminderEmail = ({
   kind: 7 | 3;
   locale: string | null;
   myAccessUrl?: string | null;
-  /** Set only when a new cohort is on sale and starts within 7 days (section 9). */
+  /** Set only when a new cohort is on sale and starts within 7 days. */
   onlineCohortStartsAt?: Date | null;
 }) => {
   const resolvedLocale = resolveSellableProductsLocale(locale);

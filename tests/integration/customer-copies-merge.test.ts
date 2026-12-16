@@ -15,7 +15,7 @@ import { getRequiredTestDatabaseUrl } from "../helpers/test-database";
  * run again here on rows made for the purpose, inside a transaction that is rolled
  * back. Since migration 0040 the email index is unique, so the replay runs on
  * temporary copies of the four tables it touches, without their indexes and keys:
- * the rows of 2026-12-09, two per address, can only exist there.
+ * two rows per address can only exist there.
  */
 
 /** The tables 0038 reads and writes; a temporary table of the same name hides the real one. */

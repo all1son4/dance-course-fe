@@ -3,7 +3,7 @@ import { escapeHtml } from "@/lib/html";
 import { resolveSellableProductsLocale } from "@/lib/sellable-products-localization";
 
 /*
- * «Мой доступ» in emails (HUB-D31, plan section 8, texts 4 and 6): the button every
+ * «Мой доступ» in emails: the button every
  * purchase and reminder email carries, and the email with the link on request.
  */
 
@@ -67,7 +67,7 @@ export const buildMyAccessEmailBlock = ({
   };
 };
 
-/** The email sent from the /access form (text 6). */
+/** The email sent from the /access form. */
 export const buildMyAccessLinkEmail = ({
   locale,
   url,

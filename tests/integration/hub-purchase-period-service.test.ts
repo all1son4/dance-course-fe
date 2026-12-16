@@ -268,7 +268,7 @@ test("a continuation after a closed cohort starts at the Standard/Plus end", asy
   });
 });
 
-test("an active standalone chain wins over the continuation cohort (HUB-D15)", async () => {
+test("an active standalone chain wins over the continuation cohort", async () => {
   await withFixture(async (fixture) => {
     const active = await insertPaymentPeriod(fixture, ACTIVE_PAID_AT);
     const { cohortId } = await insertCohortPrimary(fixture, COHORT_END);

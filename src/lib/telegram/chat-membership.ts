@@ -18,8 +18,8 @@ export const isActiveTelegramMember = (member: TelegramChatMember | undefined) =
 };
 
 /**
- * Telegram's answer to getChatMember for an account it does not find in that chat
- * (seen 2026-11-20 for people never in it): an absence, not a failure.
+ * Telegram's answer to getChatMember for an account it does not find in that chat: an
+ * absence, not a failure.
  */
 export const isUnknownChatParticipantError = (error: unknown) =>
   error instanceof Error && error.message.includes("PARTICIPANT_ID_INVALID");

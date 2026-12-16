@@ -9,8 +9,7 @@ import { getDatabaseClient } from "@/db/client";
 import { getRequiredTestDatabaseUrl } from "../helpers/test-database";
 
 /*
- * The public door of a sign-up form, `/api/signup/[slug]` (audit 2026-12-08,
- * section 5): a foreign site, a filled bot trap, a forged submission key, a form
+ * The public door of a sign-up form, `/api/signup/[slug]`: a foreign site, a filled bot trap, a forged submission key, a form
  * that is not published and a missing consent all leave the database untouched;
  * a real answer is stored once and its repeat is told apart.
  * Every form carries this run's slug prefix and is deleted afterwards.

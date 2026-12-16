@@ -38,7 +38,7 @@ import {
 
 type OnlineGroupMembershipResult = {
   handled: boolean;
-  /** HUB-D44: the job that removes the member from the previous cohort's chat. */
+  /** The job that removes the member from the previous cohort's chat. */
   previousChatRemovalKey?: string;
   shouldKick: boolean;
   shouldRevokeInvite: boolean;
@@ -333,8 +333,8 @@ const syncOnlineGroupMemberJoinedInTransaction = async ({
 };
 
 /**
- * А5: the purchase learns its owner at the first join, under the owner lock the Hub
- * period writers take, and only into an empty field.
+ * The purchase learns its owner at the first join, under the owner lock the Hub period
+ * writers take, and only into an empty field.
  */
 const recordMemberOwnerInTransaction = async (
   transaction: DatabaseTransaction,
@@ -356,9 +356,9 @@ const recordMemberOwnerInTransaction = async (
 };
 
 /**
- * What a join writes after its owner, by an invite or found by a live check: the
- * right activated, the binding, and HUB-D44's removal from the previous cohort's chat
- * after a join into the new cohort's main chat.
+ * What a join writes after its owner, by an invite or found by a live check: the right
+ * activated, the binding, and the removal from the previous cohort's chat after a join
+ * into the new cohort's main chat.
  */
 const recordMemberInChatInTransaction = async ({
   accessExpiresAt,
@@ -399,9 +399,9 @@ const recordMemberInChatInTransaction = async ({
     telegramUsername: identity.telegramUsername,
   });
 
-  // HUB-D44 (section 6.5): a confirmed join into the new cohort's main chat sends the
-  // member out of the previous cohort's chat — by this purchase's own invite, or
-  // found there by the invitation page's live check (the same renewal rule).
+  // A confirmed join into the new cohort's main chat sends the member out of the
+  // previous cohort's chat — by this purchase's own invite, or found there by the
+  // invitation page's live check (the same renewal rule).
   const removal =
     accessKey === "main-group" && purchase.onlineGroupCohortId
       ? await findPreviousChatRemoval(transaction, {

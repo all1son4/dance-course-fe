@@ -59,7 +59,7 @@ test("the last own action is the newest purchase, attempt, form or hand entry", 
     ).what,
     "попытка оплаты: Choreo bundle",
   );
-  // Anna's own entry counts from the day she added the person, nothing later.
+  // The admin's own entry counts from the day the person was added, nothing later.
   assert.deepEqual(lastActivityOf(facts({ addedByHand: true })), {
     at: new Date("2026-05-01T10:00:00Z"),
     what: "добавлено вручную",

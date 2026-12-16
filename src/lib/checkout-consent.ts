@@ -17,16 +17,15 @@ export const CHECKOUT_CONSENT_SCHEMA_VERSION = "checkout-consent-v1";
 export const CHECKOUT_CONSENT_SOURCE = "internal-checkout";
 // v2 of the privacy policy: section 3 names the Telegram account ID and username that
 // Telegram provides when the buyer joins a course chat or channel by a personal link.
-// v3 (2026-12-10): sign-up forms, messages to past participants about the next cohorts
-// (legitimate interest, opt-out in every email), the renewal Telegram check, recipients
-// by category and the retention periods of 2026-12-09; the cookie policy lists the
-// sign-up form draft.
-// v4 (2026-12-12): the participant base — who is in it, what it keeps (Anna's notes
-// without health data, form history after the answer is gone, linked records), 24
-// months for people without a purchase and Anna's yearly keep with a stated reason.
-// v5 (2026-12-14): the participant base also names people taking part in offline
-// classes whom Anna adds by hand from the contacts they gave when signing up.
-// Checkouts and form answers record this version from now on.
+// v3: sign-up forms, messages to past participants about the next cohorts (legitimate
+// interest, opt-out in every email), the renewal Telegram check, recipients by category
+// and the retention periods; the cookie policy lists the sign-up form draft. v4: the
+// participant base — who is in it, what it keeps (the admin's notes without health data,
+// form history after the answer is gone, linked records), 24 months for people without a
+// purchase and the admin's yearly keep with a stated reason. v5: the participant base
+// also names people taking part in offline classes whom the admin adds by hand from the
+// contacts they gave when signing up. Checkouts and form answers record this version
+// from now on.
 export const CHECKOUT_PRIVACY_POLICY_VERSION = "privacy-policy-v5";
 export const CHECKOUT_AGREEMENT_VERSIONS = {
   digitalContentAgreement: "digital-content-agreement-v2",

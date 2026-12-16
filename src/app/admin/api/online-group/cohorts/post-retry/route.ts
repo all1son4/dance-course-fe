@@ -7,7 +7,7 @@ export const runtime = "nodejs";
 
 const MAX_BODY_BYTES = 2 * 1024;
 
-/** "Повторить" for a closure post the bot could not publish (HUB-D29). */
+/** "Повторить" for a closure post the bot could not publish. */
 export async function POST(request: Request) {
   const write = await readAdminWrite<{ cohortId?: unknown }>(request, {
     keyPrefix: "admin:online-group-cohort-post-retry",

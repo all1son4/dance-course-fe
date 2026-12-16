@@ -43,7 +43,7 @@ export async function GET(request: Request) {
   }
 }
 
-/** The "Закрыть поток" window (section 6.2, HUB-D19, D20, D27, D29). */
+/** The "Закрыть поток" window. */
 export async function POST(request: Request) {
   const write = await readAdminWrite<CloseCohortBody>(request, {
     keyPrefix: "admin:online-group-cohort-close",
@@ -87,7 +87,7 @@ export async function POST(request: Request) {
   }
 }
 
-/** HUB-D44: turns the removal from the previous cohort's chat on or off. */
+/** Turns the removal from the previous cohort's chat on or off. */
 export async function PATCH(request: Request) {
   const write = await readAdminWrite<{
     cohortId?: unknown;
@@ -105,7 +105,7 @@ export async function PATCH(request: Request) {
     const cohortId = typeof body?.cohortId === "string" ? body.cohortId.trim() : "";
     if (!cohortId) return jsonErrorNoStore("invalid_request_body", { status: 400 });
 
-    // One setting per request: the cohort length (HUB-D50) or the HUB-D44 switch.
+    // One setting per request: the cohort length or the previous-chat removal switch.
     if (typeof body?.durationWeeks === "number") {
       return jsonNoStore(
         await setCohortDurationWeeks({ cohortId, durationWeeks: body.durationWeeks }),

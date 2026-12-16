@@ -5,9 +5,9 @@ import { DAY_MS } from "@/lib/time";
 import { getDatabase } from "./client";
 
 /*
- * How long personal data stays once its job is done (owner decisions 2026-12-09).
+ * How long personal data stays once its job is done.
  * Nothing a purchase, an invoice or the sales book stands on is removed here.
- * Clients without a purchase (24 months after their own last action, or Anna's
+ * Clients without a purchase (24 months after their own last action, or the admin's
  * yearly keep) are erased by `client-retention.ts`; sign-up answers by
  * `deleteExpiredSignupAnswers`.
  */

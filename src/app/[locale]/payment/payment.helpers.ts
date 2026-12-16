@@ -46,7 +46,7 @@ export const getCheckoutSelectionFromSearch = (searchParams: URLSearchParams) =>
   };
 };
 
-/** The discounted Hub runs the same form against its own check (HUB-D17). */
+/** The discounted Hub runs the same form against its own check. */
 export const getTelegramRenewalEndpoint = (slug: string) =>
   slug === INSPIRATION_HUB_DISCOUNT_SLUG
     ? PAYMENT_API_ENDPOINTS.hubDiscount
@@ -416,9 +416,9 @@ export const shouldMoveCheckoutFocus = (intent: CheckoutIntent) =>
   intent === "keyboard" || !isTouchPrimary();
 
 /**
- * A step that opens puts the cursor in its first field only when the buyer is
- * going by keyboard (Enter, Tab). After a click or a tap the step itself takes
- * the focus, without a ring (owner, 2026-12-07: nothing gets focus by itself).
+ * A step that opens puts the cursor in its first field only when the buyer is going by
+ * keyboard (Enter, Tab). After a click or a tap the step itself takes the focus, without
+ * a ring (nothing gets focus by itself).
  */
 export const shouldFocusOpenedStepField = (intent: CheckoutIntent) =>
   intent === "keyboard";

@@ -51,7 +51,7 @@ import { DAY_MS } from "@/lib/time";
  */
 
 /*
- * The daily ceiling. Resend's limit (100 a day, owner 2026-11-18): 60 of them go
+ * The daily ceiling. Resend's limit (100 a day): 60 of them go
  * to the broadcasts, the other 40 stay for purchase emails, «Мой доступ» links
  * and test sends, which this counter does not see.
  */

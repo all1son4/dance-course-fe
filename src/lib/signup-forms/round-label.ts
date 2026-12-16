@@ -1,5 +1,5 @@
 /*
- * The name a new round gets before Anna changes it (owner, 2026-11-29: «по
+ * The name a new round gets before the admin changes it («по
  * привязке»). The Online Group counts cohorts («4.0» → «5.0»); an offline place
  * counts months («Декабрь» → «Январь»); any other form counts months with the year
  * («Декабрь 2026»). Months are Warsaw months, like every date in the admin.

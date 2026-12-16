@@ -631,8 +631,8 @@ test("a new link by email only where the invite is issued by the bot", () => {
 });
 
 test("one Hub at a time: a Hub that is renewed and still open hides the one ending sooner", () => {
-  // The owner's case (2026-11-18): Plus of cycle 2.0 closed, its Hub ends on 23
-  // November; Plus of cycle 3.0 is paid, so its library is open already.
+  // Plus of cycle 2.0 closed, its Hub ends on 23 November; Plus of cycle 3.0 is paid, so
+  // its library is open already.
   const now = new Date("2026-11-18T20:00:00.000Z");
   const cohort2 = {
     accessEndsAt: new Date("2026-11-16T23:00:00.000Z"),

@@ -69,7 +69,10 @@ const choiceField = (value: unknown) =>
     ? (value as "country" | "fullName" | "instagram" | "telegram")
     : null;
 
-/** The answer to one of Anna's tools: done, or why not (a field error, a taken email). */
+/**
+ * The answer to one of the admin's tools: done, or why not (a field error, a taken
+ * email).
+ */
 const errorWith = (errorCode: string, details: object | undefined, status: number) =>
   jsonNoStore({ errorCode, ...(details ? { details } : {}) }, { status });
 
@@ -139,7 +142,7 @@ export async function POST(request: Request) {
     if (body.action === "add") {
       const { contacts, errors } = parseClientContacts(body.contacts);
       if (Object.keys(errors).length) return errorWith("fields_invalid", errors, 422);
-      // Before the first save Anna sees who may already be this person; the same
+      // Before the first save the admin sees who may already be this person; the same
       // address is refused by the save itself, with its holder.
       if (body.confirmed !== true) {
         const similar = (

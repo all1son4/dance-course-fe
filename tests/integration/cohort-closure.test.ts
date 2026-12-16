@@ -216,7 +216,7 @@ for (const invalid of [
   });
 }
 
-test("a closed cohort is never closed again (HUB-D20)", async () => {
+test("a closed cohort is never closed again", async () => {
   await withTransaction(async (tx) => {
     const { cohortId } = await insertCohort(tx);
     await closeOnlineGroupCohortInTransaction(tx, command(cohortId));
@@ -231,7 +231,7 @@ test("a closed cohort is never closed again (HUB-D20)", async () => {
   });
 });
 
-test("closing can open sales of the following cohort at once (HUB-D27)", async () => {
+test("closing can open sales of the following cohort at once", async () => {
   await withTransaction(async (tx) => {
     const { cohortId } = await insertCohort(tx);
     const next = await insertCohort(tx, {

@@ -207,7 +207,7 @@ for (const scenario of [
   });
 }
 
-test("Plus → Plus bought within 7 days is bridged however long the pause (HUB-D24)", async () => {
+test("Plus → Plus bought within 7 days is bridged however long the pause", async () => {
   await withFixture(async (fixture) => {
     const { purchaseId } = await insertNewPlus(fixture, {
       withPreviousPlus: true,
@@ -287,7 +287,7 @@ test("Standard never gets a Hub bridge", async () => {
   });
 });
 
-test("moving the start keeps bridges reaching the new date (HUB-D14)", async () => {
+test("moving the start keeps bridges reaching the new date", async () => {
   await withFixture(async (fixture) => {
     const standaloneEnd = new Date("2026-11-12T11:00:00.000Z");
     await insertStandaloneEndingAt(fixture, standaloneEnd);

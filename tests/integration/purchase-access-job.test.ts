@@ -286,7 +286,7 @@ const configureHubChat = async (tx: DatabaseTransaction) => {
   return chatId;
 };
 
-test("HUB-D35: a buyer already in the Hub is recognised by the earlier binding", async () => {
+test("a buyer already in the Hub is recognised by the earlier binding", async () => {
   await withTransaction(async (tx) => {
     const chatId = await configureHubChat(tx);
     const customerId = await insertCustomer(tx);
@@ -379,7 +379,7 @@ test("an Online purchase is tied to its cohort and its main right joins the peri
         right.sourceKind,
       ]),
       [
-        // Owner, 2026-11-26: the Hub of a Plus joins the period model at purchase too.
+        // The Hub of a Plus joins the period model at purchase too.
         ["inspiration-hub", "online_group"],
         ["primary", "online_group"],
       ],

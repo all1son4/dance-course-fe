@@ -671,7 +671,7 @@ test("a waiting standalone predecessor keeps its following paid period waiting",
   );
 });
 
-// HUB-D26: cohort #2 ends at 00:00 on 16 November; cohort #3 starts on 23 November.
+// Cohort #2 ends at 00:00 on 16 November; cohort #3 starts on 23 November.
 const NEXT_START = "2026-11-23T18:00:00+01:00";
 
 const makeLegacyPlus = (
@@ -685,29 +685,29 @@ const makeLegacyPlus = (
   return input;
 };
 
-test("HUB-D26: a legacy Plus buyer's Hub-only continuation waits for the next start", () => {
+test("a legacy Plus buyer's Hub-only continuation waits for the next start", () => {
   assertValid(makeLegacyPlus(), new Date(NEXT_START));
 });
 
-test("HUB-D26: a boundary later than the next start still wins", () => {
+test("a boundary later than the next start still wins", () => {
   assertValid(
     makeLegacyPlus("2026-11-25T00:00:00+01:00"),
     new Date("2026-11-25T00:00:00+01:00"),
   );
 });
 
-test("HUB-D26: without a next cohort or a boundary the end is not known yet", () => {
+test("without a next cohort or a boundary the end is not known yet", () => {
   assertValid(makeLegacyPlus(ONLINE_END, null), null);
   assertValid(makeLegacyPlus(null), null);
 });
 
-test("HUB-D26: Standard and new-model Plus keep the cohort boundary", () => {
+test("Standard and new-model Plus keep the cohort boundary", () => {
   const standard = makeOnline();
   assert.ok(standard.cohort);
   standard.cohort.nextCohortStartsAt = new Date(NEXT_START);
   assertValid(standard, new Date(ONLINE_END));
 });
 
-test("HUB-D26: an invalid next start is rejected", () => {
+test("an invalid next start is rejected", () => {
   assertInvalid(makeLegacyPlus(ONLINE_END, "not a date"));
 });

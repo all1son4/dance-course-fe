@@ -25,7 +25,7 @@ export type EnsureHubPurchasePeriodCommand = {
    * 112 days for a full-price purchase). Omitted means the regular 56 days.
    */
   paidDurationDays?: HubPeriodDays;
-  /** Moment of processing: stamps updatedAt only. The chain is picked at payment (К11). */
+  /** Moment of processing: stamps updatedAt only. The chain is picked at payment. */
   processedAt: Date;
 };
 
@@ -160,12 +160,12 @@ async function replayStoredRight(
 /**
  * Ensures the paid standalone Hub period of one successful Hub purchase.
  *
- * Without a confirmed Telegram owner the period counts from payment. With one, the
- * owner lock serializes this owner's Hub writers; the new period follows the right
- * chosen by HUB-D15 and its dates are resolved at once when the predecessor end is
- * known. A replay returns the stored right. Run in a fresh Read Committed
- * transaction; errors abort it and conflicts are retried by the database wrapper.
- * The caller has selected the Hub product; delivery checks the returned status.
+ * Without a confirmed Telegram owner the period counts from payment. With one, the owner
+ * lock serializes this owner's Hub writers; the new period follows the right chosen by
+ * `hub-period-selection` and its dates are resolved at once when the predecessor end is
+ * known. A replay returns the stored right. Run in a fresh Read Committed transaction;
+ * errors abort it and conflicts are retried by the database wrapper. The caller has
+ * selected the Hub product; delivery checks the returned status.
  */
 export async function ensureHubPurchasePeriodInTransaction(
   tx: DatabaseTransaction,

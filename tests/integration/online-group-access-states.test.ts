@@ -10,7 +10,7 @@ import { listOnlineGroupAccessStatesForPayment } from "@/lib/telegram/online-gro
 
 import { getRequiredTestDatabaseUrl } from "../helpers/test-database";
 
-// Characterisation of the access states the purchase alert reads (HARD-05).
+// Characterisation of the access states the purchase alert reads.
 
 const databaseUrl = getRequiredTestDatabaseUrl();
 process.env.DATABASE_ENV = "development";

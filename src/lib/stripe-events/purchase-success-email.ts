@@ -11,7 +11,7 @@ import { escapeHtml } from "@/lib/html";
 import { pluralize } from "@/lib/plural";
 import { getResolvedCheckoutLocale } from "@/lib/stripe-checkout";
 
-/** HUB-D43: the Plus Hub of a cohort that has not started opens on its start day. */
+/** The Plus Hub of a cohort that has not started opens on its start day. */
 const PLUS_HUB_SCHEDULED_COPY = {
   en: "Inspiration Hub opens when your cycle starts, on {date}. That day your personal Hub invite will arrive at this address.",
   pl: "Inspiration Hub otworzy się wraz ze startem cyklu, {date}. Tego dnia na ten adres przyjdzie osobisty link do Hub.",
@@ -443,7 +443,7 @@ export type BuildPurchaseSuccessEmailInput = {
   /** One-line name for the subject: "Разбор «Her Lies»"; the product title when absent. */
   subjectLine?: string;
   accessKind: PurchaseSuccessEmailAccessKind;
-  /** The buyer's «Мой доступ» link (HUB-D31); no button without it. */
+  /** The buyer's «Мой доступ» link; no button without it. */
   myAccessUrl?: string | null;
   telegramAccessUrl?: string | null;
   telegramAccessLinks?: Array<{
@@ -481,7 +481,7 @@ const hasCompleteOnlineGroupAccess = (
 ): boolean =>
   telegramAccessLinks.length > 0 &&
   telegramAccessLinks.every(
-    // "scheduled" is settled too: the Hub invite comes on its start day (HUB-D37/D43).
+    // "scheduled" is settled too: the Hub invite comes on its start day.
     (access) =>
       access.status === "ready" ||
       access.status === "active" ||
@@ -512,7 +512,7 @@ const resolveAccessContent = ({
   /** False when every invite is already used, so the email renders no button. */
   hasAccessButton: boolean;
   hasOnlineGroupAccess: boolean;
-  /** HUB-D37: the formatted start of a paid period not begun yet, "" if unknown. */
+  /** The formatted start of a paid period not begun yet, "" if unknown. */
   scheduledStart: string | null;
   showMentorFollowupNote: boolean;
   telegramLink: string | null;

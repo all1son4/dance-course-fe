@@ -1,6 +1,6 @@
 /*
  * A form's address on the site: lowercase Latin letters, digits and single
- * hyphens. Shared by the admin (as a suggestion while Anna types the title) and
+ * hyphens. Shared by the admin panel (as a suggestion while the title is typed) and
  * the server (as the rule), with nothing else imported so the browser bundle
  * stays small.
  */
@@ -9,8 +9,7 @@ export const SIGNUP_SLUG_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/u;
 export const SIGNUP_SLUG_MAX = 60;
 
 /*
- * The suggestion reads like an address a person would write (owner, 2026-12-07:
- * «не жёсткая транслитерация»): words the site uses become English, small words
+ * The suggestion reads like an address a person would write: words the site uses become English, small words
  * drop out, «4.0» is «4», and only what is left is spelled in Latin letters.
  */
 
@@ -167,7 +166,7 @@ const toAddressWord = (word: string) => {
 
 /**
  * «Online Group 4.0» → «online-group-4», «Воркшоп в январе» → «workshop-january»,
- * «Начинающие — январь» → «beginners-january»: a suggestion Anna can change.
+ * «Начинающие — январь» → «beginners-january»: a suggestion the admin can change.
  */
 export const slugFromTitle = (title: string) => {
   const words = title

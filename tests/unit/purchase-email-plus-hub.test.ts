@@ -24,7 +24,7 @@ const plusEmail = (myAccessUrl?: string) =>
     ],
   });
 
-test("HUB-D43: a Plus email gives the group invite and says when the Hub opens", () => {
+test("a Plus email gives the group invite and says when the Hub opens", () => {
   const email = plusEmail();
 
   assert.match(email.html, /https:\/\/t\.me\/\+group/u);

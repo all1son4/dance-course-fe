@@ -433,7 +433,7 @@ test("the Hub of a classified Plus keeps a member whose standalone period ended"
   });
 });
 
-test("the Hub of a Plus paid before its cohort starts keeps its member from payment (HUB-D49)", async (t) => {
+test("the Hub of a Plus paid before its cohort starts keeps its member from payment", async (t) => {
   const calls = stubTelegram(t);
   await withFixture(async (fixture) => {
     const standalone = await insertStandalone(fixture);
@@ -455,9 +455,9 @@ test("the Hub of a Plus paid before its cohort starts keeps its member from paym
       telegramUserId: fixture.ownerId,
       onlineGroupCohortId: cohort.id,
     });
-    // The right carries no start. Owner, 2026-12-10: the Hub of a Plus keeps its
-    // member from payment, as its invite comes at payment (HUB-D49), so the days
-    // between the member's own period and the cohort start are covered.
+    // The right carries no start. The Hub of a Plus keeps its member from payment, as
+    // its invite comes at payment, so the days between the member's own period and the
+    // cohort start are covered.
     await insertRight(fixture, {
       purchaseId: plusPurchaseId,
       sourceKind: "online_group",

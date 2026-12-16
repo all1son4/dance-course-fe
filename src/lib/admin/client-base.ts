@@ -1,7 +1,7 @@
 import { getLocalizedOfferMetadataByOfferId } from "@/lib/sellable-products-localization";
 
 /*
- * The client base list (owner decisions 2026-12-12), from plain rows: each
+ * The client base list, from plain rows: each
  * client's last own action, a line of what happened with them, and what the
  * «Продукт или поток» filter knows them by. No database here.
  */
@@ -47,8 +47,8 @@ const latest = <T extends { at: Date }>(items: T[]) =>
   );
 
 /**
- * The person's own last action: a payment attempt, an invitation, a form, or the
- * day Anna added them. Anna's later edits never count (owner, 2026-12-12).
+ * The person's own last action: a payment attempt, an invitation, a form, or the day the
+ * admin added them. The admin's later edits never count.
  */
 export const lastActivityOf = ({
   addedByHand,
@@ -88,7 +88,7 @@ export const firstSeenOf = ({ addedByHand, createdAt, forms, purchases }: Client
         createdAt,
       );
 
-/** A buyer is anyone with a succeeded purchase, an invitation of Anna's included. */
+/** A buyer is anyone with a succeeded purchase, an admin invitation included. */
 export const isBuyer = (facts: Pick<ClientFacts, "purchases">) =>
   facts.purchases.some((purchase) => purchase.succeeded);
 
@@ -98,16 +98,16 @@ const addMonths = (date: Date, months: number) => {
   return next;
 };
 
-/** Until when a client without purchases is kept: 24 months, or Anna's longer keep. */
+/** Until when a client without purchases is kept: 24 months, or the admin's longer keep. */
 export const keptUntilOf = (activity: ClientActivity, keptUntil: Date | null) => {
   const byActivity = addMonths(activity.at, CLIENT_RETENTION_MONTHS);
   return keptUntil && keptUntil > byActivity ? keptUntil : byActivity;
 };
 
 /**
- * What the list shows of a person, as facts the screen words itself: their last
- * purchase (or Anna's invitation, when that is all they have), else their last
- * form, else how they came into the base.
+ * What the list shows of a person, as facts the screen words itself: their last purchase
+ * (or an admin invitation, when that is all they have), else their last form, else how
+ * they came into the base.
  */
 export type ClientHighlight =
   | { atIso: string; kind: "purchase" | "invitation"; title: string }
@@ -139,7 +139,7 @@ export const highlightOf = (facts: ClientFacts): ClientHighlight => {
   };
 };
 
-/** Succeeded purchases, Anna's invitations included; a paid invitation counts once. */
+/** Succeeded purchases, admin invitations included; a paid invitation counts once. */
 export const purchaseCountOf = (facts: Pick<ClientFacts, "purchases">) =>
   facts.purchases.filter((purchase) => purchase.succeeded && !purchase.paysInvitation)
     .length;

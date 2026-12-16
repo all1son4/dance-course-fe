@@ -49,7 +49,10 @@ const PRODUCT_TYPE_LABELS: Record<SalesProductEntry["type"], string> = {
   course: "Курс",
 };
 
-/** What a product is to Anna: the catalogue type alone calls the group and the library «курс». */
+/**
+ * What a product is to the admin: the catalogue type alone calls the group and the
+ * library «курс».
+ */
 const PRODUCT_KIND_BY_CODE: Record<string, string> = {
   "inspiration-hub": "Библиотека",
   "online-group-anna-strok": "Онлайн-группа",

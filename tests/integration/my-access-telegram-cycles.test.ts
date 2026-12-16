@@ -10,7 +10,7 @@ import { getRequiredTestDatabaseUrl } from "../helpers/test-database";
 
 /*
  * «Твой путь» counts the Online Group cycles behind a customer from purchase data
- * only (owner, 2026-11-19): purchases of the customer or of their Telegram account
+ * only: purchases of the customer or of their Telegram account
  * (an admin offer link carries nothing else), a renewal proving the cycle of its
  * campaign's source chat, and membership the site verified in a cycle's chat.
  */
@@ -167,7 +167,7 @@ test("a purchase without a payment moment dates «Мой доступ» by the d
           stripe_status: "succeeded",
           succeeded_at: new Date("2026-11-19T12:00:00Z"),
         },
-        // Anna's personal link of an earlier cycle: no payment moment on record.
+        // The admin's personal link of an earlier cycle: no payment moment on record.
         {
           amount_minor: 0,
           currency: "pln",

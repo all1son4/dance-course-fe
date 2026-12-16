@@ -122,8 +122,8 @@ export default function VideoPlayer({
   const resolvedPlayLabel = playLabel ?? t("playVideo");
   const knownDuration = parseIsoDuration(PAGE_VIDEOS[src]?.duration);
   const hasControls = !isInstagram;
-  // They follow the pointer or a tap; a pause clears them, so a small player
-  // shows only the big glass button then, as on the variant A mockup.
+  // They follow the pointer or a tap; a pause clears them, so a small player shows only
+  // the big glass button then.
   const isControlsVisible = hasStarted && areControlsShown;
 
   const showControls = useCallback(() => {
@@ -280,8 +280,8 @@ export default function VideoPlayer({
       return;
     }
     if (target?.closest("[data-video-controls]")) return;
-    // On a touch screen the first tap brings the controls, the next one pauses
-    // (owner, 2026-12-10); a mouse click pauses at once, as before.
+    // On a touch screen the first tap brings the controls, the next one pauses; a mouse
+    // click pauses at once, as before.
     if (hasControls && lastPointerTypeRef.current !== "mouse" && !areControlsShown) {
       showControls();
       return;

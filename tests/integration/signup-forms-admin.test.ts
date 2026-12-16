@@ -839,7 +839,7 @@ test("a round past its date is closed for every lock, and a new date does not re
   } = await admin();
   const formId = await createDraft("ended");
   assert.equal((await openSignupForm(formId)).ok, true);
-  // The date passes while the round is open: `is_open` stays true until Anna acts.
+  // The date passes while the round is open: `is_open` stays true until the admin acts.
   const passed = new Date(Date.now() - 60 * 60_000);
   await client`
     UPDATE signup_form_rounds SET closes_at = ${passed}

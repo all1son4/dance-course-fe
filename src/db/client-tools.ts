@@ -13,7 +13,7 @@ import {
 } from "./schema";
 
 /*
- * Anna's tools in the client base (owner decisions 2026-12-12): her note, her
+ * The admin's tools in the client base: the note, the
  * marks, the contacts she corrects, people she adds by hand. Every input is
  * already normalized by `src/lib/admin/client-input.ts`; here only the rules the
  * database decides: one record per address, one mark per name.
@@ -80,7 +80,7 @@ export async function saveClientNote(
   return rows.length ? { ok: true } : refuse("not_found");
 }
 
-/** Contacts as Anna corrects them; the purchases keep what was typed at payment. */
+/** Contacts as the admin corrects them; the purchases keep what was typed at payment. */
 export async function updateClientContacts(
   customerId: string,
   contacts: ClientContacts,
@@ -147,7 +147,7 @@ export async function takeClientValue(
   return rows.length ? { ok: true } : refuse("not_found");
 }
 
-/** A value Anna turned down (the cross): no longer offered for this person. */
+/** A value the admin turned down (the cross): no longer offered for this person. */
 export async function dismissClientValue(
   customerId: string,
   field: ClientChoiceField,
@@ -166,8 +166,8 @@ export async function dismissClientValue(
 }
 
 /**
- * A person Anna adds herself: a name and at least one contact. Their 24 months
- * count from today. An address already in the base is refused with its holder.
+ * A person added by hand: a name and at least one contact. Their 24 months count from
+ * today. An address already in the base is refused with its holder.
  */
 export async function addClientByHand(
   contacts: ClientContacts,
@@ -210,9 +210,9 @@ export async function addClientByHand(
 }
 
 /**
- * «Оставить ещё на год» (owner's idea, 2026-12-12): kept a year from today, for the
- * reason Anna gives. Her keep is weaker than the person's own action, so it needs
- * one; a later own action of the person counts from that day again.
+ * «Оставить ещё на год»: kept a year from today, for a stated reason. This keep is
+ * weaker than the person's own action, so it needs one; a later own action of the person
+ * counts from that day again.
  */
 export async function keepClientOneMoreYear(
   customerId: string,

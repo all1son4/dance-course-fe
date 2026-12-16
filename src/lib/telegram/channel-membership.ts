@@ -196,7 +196,7 @@ const resolveTelegramJoinRecords = async ({
       tokenRecord: TelegramAccessTokenRecord;
     }
 > => {
-  // By hash: the clear link is erased once the token is used or expires (HARD-03).
+  // By hash: the clear link is erased once the token is used or expires.
   const tokenRecord = await findTelegramAccessTokenRecordByTokenHash(
     hashAccessToken(normalizedInviteLink),
   );

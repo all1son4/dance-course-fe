@@ -56,8 +56,8 @@ test("zones keep their order and skip the empty ones", () => {
 
 test("inside a zone: what asks to act, then newest purchase first; group before its Hub", () => {
   const day = (iso: string) => Date.parse(iso);
-  // The owner's screen (2026-11-19): Plus of cycle 3.0 bought on 18 November — its
-  // group starts later, its Hub is open now — and the Birthday Drop from August.
+  // Plus of cycle 3.0 bought on 18 November — its group starts later, its Hub is open
+  // now — and the Birthday Drop from August.
   const groups = groupMyAccessCards([
     card({
       boughtAt: day("2026-08-24"),

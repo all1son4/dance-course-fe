@@ -43,8 +43,8 @@ import {
 type Translate = (key: string) => string;
 
 /**
- * The Online Group's name is a brand, like the cycles' own «Online Group 3.0»: the
- * page shows it untranslated in every language (owner, 2026-11-19).
+ * The Online Group's name is a brand, like the cycles' own «Online Group 3.0»: the page
+ * shows it untranslated in every language.
  */
 const ONLINE_GROUP_NAME = "Online Group";
 
@@ -84,8 +84,7 @@ export const getAccessCardTitle = (
   const product = getSellableProductById(card.title.productExternalId);
 
   // The group goes by its cycle's name (the brand without one) and the tariff only,
-  // «Online Group 3.0 · Plus»: whether it was a renewal does not matter on the card
-  // (owner, 2026-11-18).
+  // «Online Group 3.0 · Plus»: whether it was a renewal does not matter on the card.
   if (product?.code === "online-group-anna-strok") {
     return `${card.title.cohortName ?? ONLINE_GROUP_NAME} · ${
       isOnlineGroupLibraryOfferId(card.title.offerExternalId) ? "Plus" : "Standard"

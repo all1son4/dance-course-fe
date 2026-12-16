@@ -11,9 +11,9 @@ import { buildClientGroups } from "./client-groups";
 import { customerDistinctPairs, customers } from "./schema";
 
 /*
- * Possible duplicates in the client base (owner decisions 2026-12-12). The whole
+ * Possible duplicates in the client base. The whole
  * base is a few hundred records, so they are compared in memory with the rules of
- * `client-match.ts`; nothing is stored but the pairs Anna marks «разные люди».
+ * `client-match.ts`; nothing is stored but the pairs the admin marks «разные люди».
  */
 
 export type SimilarClient = {
@@ -73,8 +73,8 @@ const viewOf = (person: MatchPerson) => ({
 });
 
 /**
- * Every pair worth a look, «почти наверняка» first, and the pairs Anna marked
- * «это разные люди» (kept apart, never offered again unless she brings them back).
+ * Every pair worth a look, «почти наверняка» first, and the pairs the admin marked «это
+ * разные люди» (kept apart, never offered again unless brought back).
  */
 export async function listSimilarPairs(): Promise<{
   dismissed: SimilarPairView[];
@@ -124,7 +124,7 @@ export async function listSimilarPairs(): Promise<{
   return { dismissed, pairs };
 }
 
-/** Clients who may be the person Anna is about to add, «почти наверняка» first. */
+/** Clients who may be the person the admin is about to add, «почти наверняка» first. */
 export async function findClientsLike(
   draft: Omit<MatchPerson, "id">,
 ): Promise<SimilarClient[]> {

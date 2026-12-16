@@ -32,9 +32,9 @@ type ToggleSalesBody = {
   salesEnabled?: unknown;
 };
 
-// The Online Group is the one product whose sale needs a second, independent
-// switch: without an active cycle whose cohort is open (HUB-D13) the checkout
-// refuses the payment, so selling is refused until the cycle can be sold.
+// The Online Group is the one product whose sale needs a second, independent switch:
+// without an active cycle whose cohort is open the checkout refuses the payment, so
+// selling is refused until the cycle can be sold.
 const requiresActiveCampaign = (productId: string) =>
   productId === ONLINE_GROUP_PRODUCT.id;
 

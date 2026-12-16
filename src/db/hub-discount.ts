@@ -17,7 +17,7 @@ import {
 } from "./schema";
 import type { DatabaseExecutor } from "./transaction";
 
-/** HUB-D36: a cohort's chat still grants the discount this many calendar days. */
+/** A cohort's chat still grants the discount this many calendar days. */
 const ENDED_COHORT_DISCOUNT_DAYS = 7;
 const VERIFICATION_TTL_MS = 60 * 60 * 1000;
 
@@ -34,8 +34,8 @@ export type HubDiscountBasis =
 export type HubDiscountVerification = typeof hubDiscountVerifications.$inferSelect;
 
 /**
- * Basis 1 (HUB-D17): a paid standalone Hub period of this Telegram account is
- * running right now. A period still waiting for its dates does not count yet.
+ * Basis 1: a paid standalone Hub period of this Telegram account is running right now. A
+ * period still waiting for its dates does not count yet.
  */
 export async function hasActiveStandaloneHub(
   executor: DatabaseExecutor,
@@ -71,9 +71,9 @@ export async function hasActiveStandaloneHub(
 }
 
 /**
- * Bases 2 and 3 (HUB-D17, HUB-D36), in this order: the latest cohort that has
- * started, then every cohort whose boundary passed at most 7 calendar days ago.
- * Older cohorts never grant the discount.
+ * Bases 2 and 3, in this order: the latest cohort that has started, then every cohort
+ * whose boundary passed at most 7 calendar days ago. Older cohorts never grant the
+ * discount.
  */
 export async function listHubDiscountCohorts(
   executor: DatabaseExecutor,
@@ -129,9 +129,9 @@ export async function listHubDiscountCohorts(
 
 /**
  * The ended cohorts among these where this Telegram account bought Plus. A Plus member
- * buying "Hub only" continues the Plus Hub (plan §3: from the end of Plus), so such a
- * cohort wins over the latest started one — otherwise a Plus #3 member who also
- * bought Standard #4 would wait for #4 to end, with a gap after the 7-day grace.
+ * buying "Hub only" continues the Plus Hub (from the end of Plus), so such a cohort wins
+ * over the latest started one — otherwise a Plus #3 member who also bought Standard #4
+ * would wait for #4 to end, with a gap after the 7-day grace.
  */
 export async function listPlusCohortIdsOf(
   executor: DatabaseExecutor,

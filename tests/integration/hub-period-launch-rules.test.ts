@@ -162,7 +162,7 @@ const buyHub = async (
   });
 };
 
-test("HUB-D26: a Plus #2 member's Hub-only continuation runs from 23 November to 18 January", async () => {
+test("a Plus #2 member's Hub-only continuation runs from 23 November to 18 January", async () => {
   await withTransaction(async (tx) => {
     const cohortId = await insertCohort2Buyer(tx, true);
 
@@ -181,7 +181,7 @@ test("HUB-D26: a Plus #2 member's Hub-only continuation runs from 23 November to
   });
 });
 
-test("HUB-D26: a Standard #2 member's continuation counts from payment", async () => {
+test("a Standard #2 member's continuation counts from payment", async () => {
   await withTransaction(async (tx) => {
     const cohortId = await insertCohort2Buyer(tx, false);
 
@@ -194,7 +194,7 @@ test("HUB-D26: a Standard #2 member's continuation counts from payment", async (
   });
 });
 
-test("HUB-D26: an early renewal after such a continuation follows its end", async () => {
+test("an early renewal after such a continuation follows its end", async () => {
   await withTransaction(async (tx) => {
     const cohortId = await insertCohort2Buyer(tx, true);
     const continuation = await buyHub(tx, {
@@ -204,14 +204,14 @@ test("HUB-D26: an early renewal after such a continuation follows its end", asyn
 
     const renewal = await buyHub(tx, { paidAt: new Date("2026-12-20T10:00:00.000Z") });
 
-    // The renewal revalidates the whole chain, cohort #2 included, with HUB-D26.
+    // The renewal revalidates the whole chain, cohort #2 included, under the same rule.
     assert.deepEqual(continuation.startsAt, COHORT_3_STARTS);
     assert.equal(renewal.startsAfterEntitlementId, continuation.id);
     assert.deepEqual(renewal.startsAt, continuation.expiresAt);
   });
 });
 
-test("HUB-D26: the renewal still follows the continuation after the cron revoked the #2 Plus Hub right", async () => {
+test("the renewal still follows the continuation after the cron revoked the #2 Plus Hub right", async () => {
   await withTransaction(async (tx) => {
     const cohortId = await insertCohort2Buyer(tx, true);
     const continuation = await buyHub(tx, {

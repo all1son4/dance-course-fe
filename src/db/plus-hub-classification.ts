@@ -16,10 +16,10 @@ const ROLLBACK = new Error("plus_hub_classification_dry_run");
 
 /**
  * Group В, step 27: moves the Hub rights of a cohort's Plus purchases into the period
- * model. From then on the Hub of these Plus purchases opens at the cohort start
- * (HUB-D33), ends where the closure of the cohort records it, and keeps its member
- * for the 7-day grace (HUB-D24). Runs before the cohort is closed; without `write`
- * the transaction is rolled back and the report shows what a real run would do.
+ * model. From then on the Hub of these Plus purchases opens at the cohort start, ends
+ * where the closure of the cohort records it, and keeps its member for the 7-day grace.
+ * Runs before the cohort is closed; without `write` the transaction is rolled back and
+ * the report shows what a real run would do.
  */
 export async function classifyCohortPlusHubRights(
   db: Pick<DatabaseTransaction, "transaction">,
