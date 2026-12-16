@@ -272,12 +272,12 @@ const DialogFooter = styled.div`
 `;
 
 /**
- * Opens a modal window with the focus on the window itself, not on its first
- * field (owner, 2026-12-07: nothing gets focus by itself). `showModal()` would
- * otherwise put the cursor, with its ring, in the first input. `autofocus` on
- * the dialog makes the browser focus the window; `focus()` covers a browser that
- * still picked a field. The title is read out by its aria-labelledby, and Tab
- * goes on to the first field. Every admin window opens through here.
+ * Opens a modal window with the focus on the window itself, not on its first field
+ * (nothing gets focus by itself). `showModal()` would otherwise put the cursor, with its
+ * ring, in the first input. `autofocus` on the dialog makes the browser focus the
+ * window; `focus()` covers a browser that still picked a field. The title is read out by
+ * its aria-labelledby, and Tab goes on to the first field. Every admin window opens
+ * through here.
  */
 export const openDialog = (dialog: HTMLDialogElement) => {
   dialog.setAttribute("autofocus", "");
@@ -306,8 +306,8 @@ const useBackdropClose = (close: () => void) => {
 
 /**
  * A modal confirmation for actions that cannot be undone. `requireText` asks the
- * operator to type a name first (HUB-D20), so a slip of the finger cannot close a
- * cohort or send a mailing.
+ * operator to type a name first, so a slip of the finger cannot close a cohort or send a
+ * mailing.
  */
 export const ConfirmDialog = ({
   busy = false,

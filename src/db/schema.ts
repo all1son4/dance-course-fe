@@ -224,15 +224,15 @@ export const onlineGroupCohorts = pgTable(
     lessonsClearedAt: timestamp("lessons_cleared_at", { withTimezone: true }),
     salesEnabled: boolean("sales_enabled").notNull().default(false),
     /**
-     * HUB-D44: a buyer who joins this cohort's main chat is removed from the previous
-     * cohort's chat (plan, section 6.5). Off until the owner turns it on.
+     * A buyer who joins this cohort's main chat is removed from the previous cohort's
+     * chat. Off until the owner turns it on.
      */
     removesPreviousChatMembers: boolean("removes_previous_chat_members")
       .notNull()
       .default(false),
     /**
-     * HUB-D50: how long the cohort runs, set in the admin. Shown on the group page and
-     * in «Мой доступ»; the closure window warns when closing before it is over.
+     * How long the cohort runs, set in the admin. Shown on the group page and in «Мой
+     * доступ»; the closure window warns when closing before it is over.
      */
     durationWeeks: integer("duration_weeks").notNull().default(6),
     createdAt: createdAt(),
@@ -442,18 +442,18 @@ export const customers = pgTable(
     stripeCustomerId: text("stripe_customer_id"),
     /** The Telegram account of someone known without an email (an old invitation). */
     telegramUserId: text("telegram_user_id"),
-    /** Anna's own note about the person; never health or other special data. */
+    /** The admin's own note about the person; never health or other special data. */
     note: text("note"),
-    /** Anna added the person herself: their 24 months count from that day. */
+    /** Added by hand: their 24 months count from that day. */
     addedByHand: boolean("added_by_hand").notNull().default(false),
     /**
-     * Joined to another record of the same person (owner, 2026-12-12): the person is
-     * the main record and every record pointing at it. Each keeps its own data, so
-     * clearing these two fields undoes the merge exactly.
+     * Joined to another record of the same person: the person is the main record and
+     * every record pointing at it. Each keeps its own data, so clearing these two fields
+     * undoes the merge exactly.
      */
     mergedIntoId: uuid("merged_into_id"),
     mergedAt: timestamp("merged_at", { withTimezone: true }),
-    /** «Оставить ещё на год»: kept at least until then, for the reason Anna gave. */
+    /** «Оставить ещё на год»: kept at least until then, for the reason the admin gave. */
     keptUntil: timestamp("kept_until", { withTimezone: true }),
     keptReason: text("kept_reason"),
     createdAt: createdAt(),
@@ -559,9 +559,9 @@ export const purchases = pgTable(
     adminNote: text("admin_note"),
     invitationKind: text("invitation_kind").$type<"join" | "renewal">(),
     /**
-     * How an admin invitation is paid for (owner, 2026-11-29): a gift, money still
-     * awaited, or paid past the site. Null on invitations from before the mark and on
-     * every other purchase. For the admin's own count only, never for the reports.
+     * How an admin invitation is paid for: a gift, money still awaited, or paid past the
+     * site. Null on invitations from before the mark and on every other purchase. For
+     * the admin's own count only, never for the reports.
      */
     invitationPayment: text("invitation_payment").$type<
       "gift" | "awaiting" | "paid_offsite" | "paid_site"
@@ -572,8 +572,8 @@ export const purchases = pgTable(
      */
     invitationPaymentIntentId: text("invitation_payment_intent_id"),
     /**
-     * A Stripe sale that pays for an invitation (its pay link, owner 2026-12-13): a
-     * sale in every report, never a participation — no cohort, no access of its own.
+     * A Stripe sale that pays for an invitation (its pay link): a sale in every report,
+     * never a participation — no cohort, no access of its own.
      */
     settlesInvitationId: uuid("settles_invitation_id"),
     /** «Убрать из журнала»: hidden from the admin journals; the purchase itself stays. */
@@ -1587,10 +1587,10 @@ export const signupFormQuestions = pgTable(
 );
 
 /**
- * One person's answer in a round. The standard fields are columns; a repeat by the
- * same email or the same Instagram inside a round is refused by the unique indexes,
- * so a double tap or a second visit never adds a row. Rows Anna adds by hand
- * (`source = 'admin'`) may lack the contacts a site answer always has.
+ * One person's answer in a round. The standard fields are columns; a repeat by the same
+ * email or the same Instagram inside a round is refused by the unique indexes, so a
+ * double tap or a second visit never adds a row. Rows the admin adds by hand (`source =
+ * 'admin'`) may lack the contacts a site answer always has.
  */
 export const signupAnswers = pgTable(
   "signup_answers",
@@ -1698,7 +1698,10 @@ export const signupAnswerValues = pgTable(
   ],
 );
 
-/** Anna's own marks for the answers table («Связалась», «В чате»); «оплачено» is built in. */
+/**
+ * The admin's own marks for the answers table («Связалась», «В чате»); «оплачено» is
+ * built in.
+ */
 export const signupFormMarks = pgTable(
   "signup_form_marks",
   {
@@ -1748,9 +1751,12 @@ export const signupAnswerMarks = pgTable(
   ],
 );
 
-/* ---------- Client base (owner decisions 2026-12-12) ---------- */
+/* ---------- Client base ---------- */
 
-/** Anna's marks for people, one set for the whole base; a mark's colour follows its position. */
+/**
+ * The admin's marks for people, one set for the whole base; a mark's colour follows its
+ * position.
+ */
 export const customerMarks = pgTable(
   "customer_marks",
   {
@@ -1811,7 +1817,7 @@ export const customerFormTraces = pgTable(
   (table) => [index("customer_form_traces_customer_idx").on(table.customerId)],
 );
 
-/** Two records Anna marked «Это разные люди»: their hint does not come back. */
+/** Two records the admin marked «Это разные люди»: their hint does not come back. */
 export const customerDistinctPairs = pgTable(
   "customer_distinct_pairs",
   {
@@ -1837,9 +1843,9 @@ export const customerDistinctPairs = pgTable(
 );
 
 /**
- * A value from a form, a payment or a chat join that Anna turned down in the card
- * («отклонить», owner 2026-12-14): it is no longer offered for that field. Kept as
- * the card compares it: trimmed, without «@», in lower case.
+ * A value from a form, a payment or a chat join that the admin turned down in the card
+ * («отклонить»): it is no longer offered for that field. Kept as the card compares it:
+ * trimmed, without «@», in lower case.
  */
 export const customerDismissedValues = pgTable(
   "customer_dismissed_values",

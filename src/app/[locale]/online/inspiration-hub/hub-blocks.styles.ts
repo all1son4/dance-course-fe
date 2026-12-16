@@ -166,7 +166,7 @@ export const LibraryPhoto = styled(Image)`
   }
 `;
 
-/** Anna's four other cards, small and side by side. */
+/** The four other cards, small and side by side. */
 export const FeatureRow = styled.ul`
   grid-column: 1 / -1;
   display: grid;
@@ -258,7 +258,7 @@ export const FeatureRow = styled.ul`
 /* ---------- The statement band ---------- */
 
 /**
- * Anna's line over the wide photo: she stands on the right, the light wall on the
+ * The quote over the wide photo: the figure stands on the right, the light wall on the
  * left carries the words, so no overlay is needed on wide screens.
  */
 export const StatementBand = styled.figure`

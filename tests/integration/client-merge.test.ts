@@ -9,7 +9,7 @@ import { getDatabase, getDatabaseClient } from "@/db/client";
 import { getRequiredTestDatabaseUrl } from "../helpers/test-database";
 
 /*
- * Joining two records of one person (owner decisions 2026-12-12) against a real
+ * Joining two records of one person against a real
  * database: the list shows one person with both records' purchases; «Мой доступ»
  * by either email shows both; the broadcast sends one letter; erasure takes both;
  * and «Разъединить» puts every record back exactly, even when a joined record had

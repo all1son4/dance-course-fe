@@ -123,9 +123,9 @@ export const VideoWrap = styled.div<VideoWrapProps>`
   --vp-icon-size: ${({ $iconSize }) => $iconSize};
   --vp-poster-color: ${({ $posterColor }) => $posterColor ?? "var(--ink)"};
 
-  /* The controls follow the player's own width (owner, 2026-12-10: right on
-     any screen), so a phone, a desktop page and full screen each get their
-     own scale. Used by the children, where cqw means this box. */
+  /* The controls follow the player's own width (right on any screen), so a phone, a
+     desktop page and full screen each get their own scale. Used by the children, where
+     cqw means this box. */
   container-type: inline-size;
   /* The glass play button keeps its own sizes (props, page rules). */
   --vp-play: var(--vp-button-size);
@@ -199,8 +199,8 @@ export const PosterOverlay = styled.div<{ $src: string; $isVisible: boolean }>`
   pointer-events: none;
 `;
 
-/* Variant A controls (owner, 2026-12-10). Insets follow the player's own size,
-   since pages round the player with an outer box (radius 0 here). */
+/* The controls. Insets follow the player's own size, since pages round the player with
+   an outer box (radius 0 here). */
 const controlsInsetX = "var(--vp-inset-x)";
 const controlsInsetY = "var(--vp-inset-y)";
 

@@ -76,8 +76,7 @@ import {
 } from "../ui/primitives";
 
 /*
- * A round's answers (mockups AdminAnswers / AdminMobile, owner corrections
- * 2026-11-30): a ticked mark tints the whole row softly, «Оплачено» green; ticks
+ * A round's answers: a ticked mark tints the whole row softly, «Оплачено» green; ticks
  * are small boxes in their mark's own colour. Seats are counted by payments, so
  * the line above the table says «оплачено N из лимита», then the sign-ups.
  * Ticks and notes save at once and show the change before the answer arrives.
@@ -130,8 +129,8 @@ const Tick = ({
 );
 
 /**
- * «Оплачено»: a site purchase, or an invitation marked «Оплачено вне сайта», is a
- * fixed tick; otherwise Anna's own tick.
+ * «Оплачено»: a site purchase, or an invitation marked «Оплачено вне сайта», is a fixed
+ * tick; otherwise the admin's own tick.
  */
 const PaidTick = ({
   answer,
@@ -239,9 +238,9 @@ const COUNTRY_NAMES = new Map(
 );
 
 /*
- * What else is known about the person, one line each (owner, 2026-12-07: no
+ * What else is known about the person, one line each (no
  * «a · b · c» strings): Telegram as a link, the country by name, a buyer's
- * purchases on the site, a row Anna added herself.
+ * purchases on the site, a row added by hand.
  */
 const PersonMeta = ({ answer }: { answer: SignupAnswer }) => (
   <>
@@ -803,8 +802,8 @@ export const SignupAnswersView = ({
               <thead>
                 <tr>
                   <th>Человек</th>
-                  {/* Her own columns come first (owner, 2026-12-07): with many
-                      questions the ticks would otherwise sit past the right edge. */}
+                  {/* The admin's own columns come first: with many questions the ticks
+                     would otherwise sit past the right edge. */}
                   <th data-paid>Оплачено</th>
                   {marks.map((mark) => (
                     <th key={mark.id} data-center>

@@ -1,9 +1,9 @@
 import { expect, type Page, test } from "@playwright/test";
 
 /**
- * The site's own sign-up forms on a live deployment, read-only: nothing is
- * submitted and nothing in the admin is changed. The specs adapt to what Anna
- * has open right now, so they hold whether a form is open, closed or absent.
+ * The site's own sign-up forms on a live deployment, read-only: nothing is submitted and
+ * nothing in the admin is changed. The specs adapt to what the admin has open right now,
+ * so they hold whether a form is open, closed or absent.
  */
 
 const NO_SUCH_FORM = "/signup/e2e-no-such-form";

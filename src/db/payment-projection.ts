@@ -143,7 +143,7 @@ const upsertCustomer = async (
 
   // Two events of one new buyer (the webhook and the success page, say) must not
   // each insert a customer: the lookup below and the insert run one at a time per
-  // email (migration 0038 folded the one pair this left in prod).
+  // email.
   const lockKey = customer.normalizedEmail ?? customer.stripeCustomerId;
   if (lockKey) {
     await transaction.execute(
@@ -177,11 +177,11 @@ const upsertCustomer = async (
   };
 
   if (customerId) {
-    // The record is the client base's (owner, 2026-12-12): a payment only fills
-    // fields still empty, as a sign-up form does, so Anna's corrections stay; the
-    // card shows what a payment said differently. The purchase keeps its own
-    // snapshot for the invoice and the letters. The Telegram handle is refreshed by
-    // the chat join (`rememberJoinedTelegramUsername`), never by a late event.
+    // The record is the client base's: a payment only fills fields still empty, as a
+    // sign-up form does, so the admin's corrections stay; the card shows what a payment
+    // said differently. The purchase keeps its own snapshot for the invoice and the
+    // letters. The Telegram handle is refreshed by the chat join
+    // (`rememberJoinedTelegramUsername`), never by a late event.
     const fillEmpty = (column: AnyPgColumn, value: string | null) =>
       value ? sql`COALESCE(NULLIF(BTRIM(${column}), ''), ${value})` : undefined;
     await transaction

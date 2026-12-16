@@ -28,10 +28,9 @@ const TEN_MINUTES_MS = 10 * 60 * 1000;
 type RequestLinkBody = { email?: unknown; locale?: unknown };
 
 /**
- * «Прислать ссылку» (HUB-D30): the answer is the same whether or not the address
- * has purchases, and the email itself is sent after the response, so neither the
- * body nor the timing tells. Limits per IP and per address; the address reaches
- * the limiter only as a hash.
+ * «Прислать ссылку»: the answer is the same whether or not the address has purchases,
+ * and the email itself is sent after the response, so neither the body nor the timing
+ * tells. Limits per IP and per address; the address reaches the limiter only as a hash.
  */
 export async function POST(request: Request) {
   const requestError = getBrowserJsonRequestErrorResponse(request, MAX_BODY_BYTES);

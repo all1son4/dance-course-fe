@@ -2,7 +2,7 @@ import { isOnlineGroupRenewalOfferId } from "@/constants/sellable-products";
 
 /*
  * Which Online Group cycles a customer went through, from purchase data only
- * (owner, 2026-11-19: nothing entered by hand). Three facts count:
+ * (nothing entered by hand). Three facts count:
  *  - a cycle bought: by the customer, or under their Telegram account (an admin
  *    offer link carries nothing else);
  *  - a renewal into a cycle: it is sold only to members of the campaign's source
@@ -78,11 +78,10 @@ export const collectCompletedCohortIds = (facts: CycleFacts): string[] => {
 export type StampCohort = { id: string; started: boolean };
 
 /**
- * The customer's unbroken run of cycles up to now, as positions in `cohorts`:
- * from the newest cycle bought back to the last one missed. A cycle that has not
- * started breaks nothing, and once bought it already counts (owner, 2026-11-22:
- * a stamp goes only when a new cycle starts without the customer). Null when the
- * newest started cycle went without them.
+ * The customer's unbroken run of cycles up to now, as positions in `cohorts`: from the
+ * newest cycle bought back to the last one missed. A cycle that has not started breaks
+ * nothing, and once bought it already counts (a stamp goes only when a new cycle starts
+ * without the customer). Null when the newest started cycle went without them.
  */
 const findCurrentRun = (
   cohorts: readonly StampCohort[],
@@ -97,9 +96,8 @@ const findCurrentRun = (
 };
 
 /**
- * «Легенда группы» (owner, 2026-11-19): in every cycle from the very first one up
- * to now. The stamp shows how many; one cycle missed and it is gone. Null below
- * two cycles: one is not a streak.
+ * «Легенда группы»: in every cycle from the very first one up to now. The stamp shows
+ * how many; one cycle missed and it is gone. Null below two cycles: one is not a streak.
  */
 export const countLegendCycles = (
   cohorts: readonly StampCohort[],
@@ -110,10 +108,10 @@ export const countLegendCycles = (
 };
 
 /**
- * «Подряд» (owner, 2026-11-22): at least two cycles in a row up to now, for
- * those who joined after the first one — a run from the first is «Легенда группы».
- * It grows with every next cycle and starts over after a missed one. `first` and
- * `last` are the cycle numbers: the N-th cycle is N.0.
+ * «Подряд»: at least two cycles in a row up to now, for those who joined after the first
+ * one — a run from the first is «Легенда группы». It grows with every next cycle and
+ * starts over after a missed one. `first` and `last` are the cycle numbers: the N-th
+ * cycle is N.0.
  */
 export const findCycleStreak = (
   cohorts: readonly StampCohort[],

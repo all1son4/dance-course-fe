@@ -82,9 +82,9 @@ const buildRenewalUrl = (campaign: {
 };
 
 /**
- * The three links of the closure post (HUB-D40): the active renewal campaigns that
- * lead members of this cohort's chat into the next cohort, one per tariff, and the
- * Hub at the special price.
+ * The three links of the closure post: the active renewal campaigns that lead members of
+ * this cohort's chat into the next cohort, one per tariff, and the Hub at the special
+ * price.
  */
 async function findCohortRenewalLinks(
   executor: DatabaseExecutor,
@@ -190,7 +190,7 @@ const countCohortFacts = async (executor: DatabaseExecutor, cohortId: string) =>
     continuations: continuations?.count ?? 0,
     legacyPlusHubRights: legacyPlusHub?.count ?? 0,
     invitedParticipants: sales?.invited ?? 0,
-    /** How the invited paid: Anna's mark, or their pay link; the rest have no mark. */
+    /** How the invited paid: the admin's mark, or their pay link; the rest have no mark. */
     invitedPayments: {
       awaiting: sales?.awaiting ?? 0,
       gift: sales?.gifts ?? 0,
@@ -205,9 +205,9 @@ const countCohortFacts = async (executor: DatabaseExecutor, cohortId: string) =>
 export type CohortOverview = Awaited<ReturnType<typeof getCohortsOverview>>[number];
 
 /**
- * Everything the Online Group tab shows about each cohort and needs to close one:
- * dates, sales state, what a closure would touch (HUB-D20), the warnings of
- * HUB-D27 and step 27, the links and the draft post (HUB-D29), and the post state.
+ * Everything the Online Group tab shows about each cohort and needs to close one: dates,
+ * sales state, what a closure would touch, the warnings before closing, the links and
+ * the draft post, and the post state.
  */
 export async function getCohortsOverview(now = new Date()) {
   const db = getDatabase();
@@ -286,7 +286,7 @@ export async function getCohortsOverview(now = new Date()) {
                 accessEndsAt,
                 links,
                 nextCohortStartsAt: next.startsAt,
-                // Old-model Plus Hub rights last until the next cohort starts (HUB-D26).
+                // Old-model Plus Hub rights last until the next cohort starts.
                 plusHubEndsOn: facts.legacyPlusHubRights > 0 ? next.startsAt : undefined,
               })
             : "",
@@ -414,9 +414,9 @@ async function switchCampaignToNextCohort(closed: { id: string; mainChatId: stri
 }
 
 /**
- * The closure window (section 6.2): closes the cohort with the cron-safe two-step
- * service, then publishes the post in the cohort chat if asked. A failed post never
- * undoes the closure: it stays in the queue for "Повторить".
+ * The closure window: closes the cohort with the cron-safe two-step service, then
+ * publishes the post in the cohort chat if asked. A failed post never undoes the
+ * closure: it stays in the queue for "Повторить".
  */
 export async function closeCohortFromAdmin({
   cohortId,
@@ -475,8 +475,8 @@ export async function retryCohortClosurePost(cohortId: string) {
 }
 
 /**
- * HUB-D29, run daily: the reminder on the day before the Plus Hub's last day, in
- * the chat of every cohort whose closure post the bot published.
+ * Run daily: the reminder on the day before the Plus Hub's last day, in the chat of
+ * every cohort whose closure post the bot published.
  */
 export async function enqueueDueCohortGraceReminders(now = new Date()) {
   const result = { due: 0, enqueued: 0, duplicates: 0, disabled: false };
@@ -676,7 +676,7 @@ export async function createNextCohortFromAdmin({
   });
 }
 
-/** HUB-D50: the planned length of a cohort, in weeks (the admin sets it). */
+/** The planned length of a cohort, in weeks (the admin sets it). */
 export async function setCohortDurationWeeks({
   cohortId,
   durationWeeks,
@@ -697,7 +697,7 @@ export async function setCohortDurationWeeks({
   return { durationWeeks };
 }
 
-/** HUB-D44: the switch «Удалять из чата прошлого потока» of one cohort. */
+/** The switch «Удалять из чата прошлого потока» of one cohort. */
 export async function setCohortPreviousChatRemoval({
   cohortId,
   enabled,

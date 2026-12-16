@@ -225,9 +225,9 @@ test("a new cohort stamps legacy Plus Hub deadlines but not period-model rights"
     await save(fixture, fixture.newMainChatId);
 
     assert.deepEqual(await readDeadlines(fixture, legacyPlus), allAt(NEW_START));
-    // A classified Plus right ends at closure plus the HUB-D24 grace, not at the next
-    // start, and its copies stay untouched too (К16): the email and the delivery read
-    // the end the closure records.
+    // A classified Plus right ends at closure plus the 7-day grace, not at the next
+    // start, and its copies stay untouched too: the email and the delivery read the end
+    // the closure records.
     assert.deepEqual(await readDeadlines(fixture, classifiedPlus), {
       purchase: null,
       rightStart: null,

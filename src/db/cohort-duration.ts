@@ -6,12 +6,15 @@ import { getDatabase } from "./client";
 import { retryTransientDatabaseRead } from "./database-read-retry";
 import { onlineGroupCohorts } from "./schema";
 
-/** What the page says when no cohort is recorded yet (the cohorts before HUB-D50). */
+/**
+ * What the page says when no cohort is recorded yet (cohorts from before durations were
+ * recorded).
+ */
 export const DEFAULT_COHORT_DURATION_WEEKS = 6;
 
 /**
- * HUB-D50: the length of the newest cohort, the one the group page sells. The page
- * still renders with the default when the database is out of reach.
+ * The length of the newest cohort, the one the group page sells. The page still renders
+ * with the default when the database is out of reach.
  */
 export async function readNewestCohortDurationWeeks(): Promise<number> {
   try {

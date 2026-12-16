@@ -44,8 +44,8 @@ export const shouldIgnoreKickFailure = (error: unknown) =>
   (error.message.includes("USER_NOT_PARTICIPANT") ||
     error.message.includes("user not found"));
 
-// Telegram's answer for an account it has never seen in this chat (2026-11-20): such
-// an account has no ban to lift and no membership to read.
+// Telegram's answer for an account it has never seen in this chat: such an account has
+// no ban to lift and no membership to read.
 export const isUnknownChatParticipantError = (error: unknown) =>
   error instanceof Error && error.message.includes("PARTICIPANT_ID_INVALID");
 
@@ -221,7 +221,7 @@ export const sendTelegramMessage = async ({
     },
   );
 
-/** HUB-D29: the cohort closure post is pinned in the old cohort chat. */
+/** The cohort closure post is pinned in the old cohort chat. */
 export const pinTelegramChatMessage = async ({
   botToken,
   chatId,
@@ -329,9 +329,9 @@ export const banTelegramChatMember = async ({
     },
   );
 
-// К15: Telegram treats a ban shorter than 30 seconds as permanent. The ban end is
-// computed once, and the API call may retry for about 31 seconds (three 10-second
-// timeouts plus backoff), so the end must leave 30+ seconds after the last attempt.
+// Telegram treats a ban shorter than 30 seconds as permanent. The ban end is computed
+// once, and the API call may retry for about 31 seconds (three 10-second timeouts plus
+// backoff), so the end must leave 30+ seconds after the last attempt.
 export const TEMP_KICK_SECONDS = 90;
 
 /** Removes a member with a short ban so the same person can rejoin later. */

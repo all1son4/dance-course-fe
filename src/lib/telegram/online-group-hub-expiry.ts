@@ -36,13 +36,13 @@ type HubExpiryGroup = {
 
 /** What the cron could not settle on its own; reported on every run until fixed. */
 export type HubExpiryProblems = {
-  /** К6: standalone rights exist but the shared Hub chat is not configured. */
+  /** Standalone rights exist but the shared Hub chat is not configured. */
   hubSettingsMissing: boolean;
-  /** К5: ended rights left unmarked because nobody can be removed for them. */
+  /** Ended rights left unmarked because nobody can be removed for them. */
   ownerlessEndedPaymentIntentIds: string[];
-  /** К5: running Hub purchases whose owner is unknown for over three days. */
+  /** Running Hub purchases whose owner is unknown for over three days. */
   ownerlessPurchasePaymentIntentIds: string[];
-  /** К13: paid continuations left without dates after their cohort closed. */
+  /** Paid continuations left without dates after their cohort closed. */
   stalledContinuationPaymentIntentIds: string[];
 };
 
@@ -289,8 +289,8 @@ export const revokeExpiredOnlineGroupHubAccess = async ({
     getGroup(row.binding.telegramUserId, row.binding.chatId ?? "").legacyRows.push(row);
   }
 
-  // An ended right nobody can be removed for stays unmarked, so it is reported on
-  // every run instead of disappearing from view (К5, К6).
+  // An ended right nobody can be removed for stays unmarked, so it is reported on every
+  // run instead of disappearing from view.
   for (const right of endedRights) {
     if (!right.telegramUserId) {
       problems.ownerlessEndedPaymentIntentIds.push(right.paymentIntentId);

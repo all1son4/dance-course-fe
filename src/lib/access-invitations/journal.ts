@@ -30,7 +30,7 @@ export type JournalView = {
   next: { label: string; tone: JournalTone } | null;
   /** The chats the person sits in now, by name; none after a leave or a removal. */
   inChats: string[];
-  /** Something only Anna can fix (a failed link or email, an expired link). */
+  /** Something only the admin can fix (a failed link or email, an expired link). */
   needsAnna: boolean;
   /** «Отправить ссылки ещё раз»: someone with an account to send links for. */
   canResendLinks: boolean;

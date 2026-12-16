@@ -31,10 +31,10 @@ import { useOpenRound } from "./signup-forms-shared";
 import { SignupQuestionDialog } from "./signup-question-dialog";
 
 /*
- * A form's card (mockup AdminEditor). Texts, address, binding, the round's name,
+ * A form's card. Texts, address, binding, the round's name,
  * end and limit and the Telegram/country fields are saved together by
  * «Сохранить»; questions, marks and the round's open/close act at once. A round
- * action with unsaved edits saves them first, so what opens is what Anna sees.
+ * action with unsaved edits saves them first, so what opens is what the admin sees.
  */
 
 export const SignupFormEditor = ({

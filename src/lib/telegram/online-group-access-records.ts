@@ -228,7 +228,7 @@ export const upsertBinding = async ({
   return binding;
 };
 
-/** The paid period of a Hub purchase (А4), if the access job has written it. */
+/** The paid period of a Hub purchase, if the access job has written it. */
 export const findStandaloneHubRight = async (purchaseId: string) => {
   const [right] = await getDatabase()
     .select({
@@ -249,9 +249,9 @@ export const findStandaloneHubRight = async (purchaseId: string) => {
 };
 
 /**
- * К10: the Hub of a Plus in the period model ends where its cohort closure recorded
- * the end on the right itself; the copy on the purchase is the old campaign deadline
- * and may still lie ahead, which would hand out an invite after the access ended.
+ * The Hub of a Plus in the period model ends where its cohort closure recorded the end
+ * on the right itself; the copy on the purchase is the old campaign deadline and may
+ * still lie ahead, which would hand out an invite after the access ended.
  */
 const findPlusHubEnd = async (purchase: OnlineGroupPurchase): Promise<Date | null> => {
   const [right] = await getDatabase()

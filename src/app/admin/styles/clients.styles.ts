@@ -2,7 +2,7 @@ import styled from "styled-components";
 
 import { FactGrid } from "../ui/forms";
 
-/* «Клиенты»: the list, its filters and the person's card (mockups approved 2026-12-12). */
+/* «Клиенты»: the list, its filters and the person's card. */
 
 /** Search, then «Кто», product and country; on a phone the three hide behind «Фильтры». */
 export const ClientsToolbar = styled.div`
@@ -337,9 +337,9 @@ export const FormHistory = styled.ol`
 `;
 
 /**
- * The card's other values for one field (owner 2026-12-14): the card's own value
- * on top, each other value with where and when it came from, and two icons at the
- * end of its row. The icons keep their column, so long values wrap, never shift.
+ * The card's other values for one field: the card's own value on top, each other value
+ * with where and when it came from, and two icons at the end of its row. The icons keep
+ * their column, so long values wrap, never shift.
  */
 export const ChoiceGroups = styled.div`
   display: grid;

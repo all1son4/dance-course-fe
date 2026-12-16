@@ -144,7 +144,7 @@ export const getProductSaleState = async (
   if (state !== "open" || productId !== SELLABLE_PRODUCTS["online-group-anna-strok"].id)
     return state;
   try {
-    // Open only when the payment would accept it: campaign and cohort (HUB-D13).
+    // Open only when the payment would accept it: campaign and cohort.
     return (await getOnlineGroupSale()).open ? "open" : "closed";
   } catch (error) {
     logSafeError("Failed to read Online Group availability", error);

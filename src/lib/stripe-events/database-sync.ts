@@ -286,9 +286,9 @@ export const createStripePaymentProjectionCommand = ({
   const checkoutCurrency = nullIfEmpty(paymentRecord.checkout_currency) as
     "pln" | "eur" | null;
   return {
-    // А9: a Hub purchase has no main-group right; its only right is the Hub period
-    // the access job writes. A payment for an invitation has no right at all: the
-    // invitation keeps the one access.
+    // A Hub purchase has no main-group right; its only right is the Hub period the
+    // access job writes. A payment for an invitation has no right at all: the invitation
+    // keeps the one access.
     access:
       isInspirationHubOfferId(paymentRecord.offer_id) || settlesInvitationId
         ? null

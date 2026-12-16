@@ -51,7 +51,7 @@ export async function POST(request: Request) {
       return jsonErrorNoStore("purchase_not_succeeded", { status: 409 });
     }
 
-    // A used or burnt invite of a running access is replaced by a fresh one (HUB-D38).
+    // A used or burnt invite of a running access is replaced by a fresh one.
     const onlineGroupAccess = await ensureOnlineGroupAccessForPayment(paymentRecord, {
       reissue: true,
     });

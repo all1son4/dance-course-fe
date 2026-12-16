@@ -41,8 +41,8 @@ export default defineConfig([
         },
       ],
 
-      // Nothing takes the focus by itself (owner, 2026-12-07): a field lit up on
-      // arrival is a surprise. Windows open with the focus on the window; see
+      // Nothing takes the focus by itself: a field lit up on arrival is a surprise.
+      // Windows open with the focus on the window; see
       // tests/unit/no-focus-on-open.test.ts.
       "jsx-a11y/no-autofocus": ["error", { ignoreNonDOM: false }],
 
@@ -52,7 +52,7 @@ export default defineConfig([
     },
   },
   globalIgnores([
-    ".claude/**",
+    "**/.*/**",
     ".next/**",
     "out/**",
     "build/**",

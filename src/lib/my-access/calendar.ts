@@ -71,7 +71,7 @@ const escapeText = (value: string) =>
     .replace(/,/g, "\\,")
     .replace(/\r?\n/g, "\\n");
 
-/** Lines longer than 75 octets continue on the next line after a space (§3.1). */
+/** Lines longer than 75 octets continue on the next line after a space. */
 const fold = (line: string) => {
   const encoder = new TextEncoder();
   const parts: string[] = [];

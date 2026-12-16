@@ -8,7 +8,7 @@ import {
 import { addWarsawCalendarDays, toWarsawDay } from "@/lib/inspiration-hub/calendar";
 import type { PostButton } from "@/lib/telegram/post-markup";
 
-/** HUB-D24: the Hub of a Plus stays open this many Warsaw days after the cohort ends. */
+/** The Hub of a Plus stays open this many Warsaw days after the cohort ends. */
 export const PLUS_HUB_GRACE_DAYS = 7;
 
 export type CohortRenewalLinks = {
@@ -17,7 +17,7 @@ export type CohortRenewalLinks = {
   standard: string | null;
 };
 
-// The posts are in English (2026-11-16): the group chats are international.
+// The posts are in English: the group chats are international.
 const formatDay = (date: Date) =>
   new Intl.DateTimeFormat("en-GB", {
     day: "numeric",
@@ -29,7 +29,7 @@ const formatDay = (date: Date) =>
 export const getPlusHubLastDay = (accessEndsAt: Date) =>
   new Date(addWarsawCalendarDays(accessEndsAt, PLUS_HUB_GRACE_DAYS).getTime() - 1);
 
-/** The bot posts the reminder on the day before that last day (HUB-D29). */
+/** The bot posts the reminder on the day before that last day. */
 export const getGraceReminderDay = (accessEndsAt: Date) =>
   toWarsawDay(addWarsawCalendarDays(getPlusHubLastDay(accessEndsAt), -1));
 
@@ -79,15 +79,15 @@ export const cohortPostButtons = (
   ].filter((button): button is PostButton => button !== null);
 
 /**
- * Section 8, text 2б: the bot's post in the closed cohort's chat, in English, in the
- * post markup (`*bold*`, `~struck~`, `> ` quote; see post-markup.ts). Copy of
- * 2026-11-16, laid out for Telegram the same day: prices bold against the struck
- * regular price, a sign per option, the library notes as a quote, the payment links
- * as buttons under the post. The admin can still edit it in the closure window.
+ * The bot's post in the closed cohort's chat, in English, in the post markup (`*bold*`,
+ * `~struck~`, `> ` quote; see post-markup.ts). Laid out for Telegram: prices bold
+ * against the struck regular price, a sign per option, the library notes as a quote, the
+ * payment links as buttons under the post. The admin can still edit it in the closure
+ * window.
  *
- * `plusHubEndsOn` is for a cohort whose Plus Hub keeps the old model (HUB-D26: it lasts
- * until the next cohort starts, not 7 days after closure); otherwise the date follows
- * from the closure. The special Hub price always follows the closure (HUB-D36).
+ * `plusHubEndsOn` is for a cohort whose Plus Hub keeps the old model (it lasts until the
+ * next cohort starts, not 7 days after closure); otherwise the date follows from the
+ * closure. The special Hub price always follows the closure.
  */
 export const buildCohortClosurePost = ({
   accessEndsAt,

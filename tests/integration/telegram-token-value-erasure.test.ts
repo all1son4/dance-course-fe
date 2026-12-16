@@ -15,7 +15,7 @@ import {
 
 import { getRequiredTestDatabaseUrl } from "../helpers/test-database";
 
-// HARD-03: a clear invite link is kept only while it can still be used.
+// A clear invite link is kept only while it can still be used.
 
 const databaseUrl = getRequiredTestDatabaseUrl();
 
@@ -344,7 +344,7 @@ test("admin invite history keeps used and expired links listed after erasure", a
     },
     { expiresAt: "2030-01-01T00:00:00Z", name: "used", status: "used", value: null },
     { expiresAt: "2026-09-10T00:00:00Z", name: "lapsed", status: "issued", value: null },
-    // Never had a link: was hidden before HARD-03 and stays hidden.
+    // Never had a link: was hidden before erasure existed and stays hidden.
     { expiresAt: "2030-01-01T00:00:00Z", name: "empty", status: "issued", value: null },
   ];
   const purchaseIds: string[] = [];

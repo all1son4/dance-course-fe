@@ -558,7 +558,7 @@ const PaymentPage = observer(function PaymentPage({
               status: renewalStatus,
               statusText:
                 isHubDiscountCheckout && renewalStatus === "not_member" ? (
-                  // П17: the same Hub at full price, in the currency already chosen.
+                  // The same Hub at full price, in the currency already chosen.
                   <HubDiscountNotEligible paymentStore={paymentStore} />
                 ) : (
                   renewalStatusText

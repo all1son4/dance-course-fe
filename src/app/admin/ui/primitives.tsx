@@ -169,8 +169,8 @@ export const AdminButton = ({
 );
 
 /**
- * A state action in its tone (owner rule): open = green, close = amber with a
- * lock, a new round = blue, «Ответы» = soft wine. Never the wine primary.
+ * A state action in its tone: open = green, close = amber with a lock, a new round =
+ * blue, «Ответы» = soft wine. Never the wine primary.
  */
 type ButtonTone = Extract<AdminTone, "accent" | "info" | "success" | "warning">;
 
@@ -998,8 +998,8 @@ export const TextButton = styled.button`
 `;
 
 /**
- * What is wrong with a value, right under its field (owner rule: toasts are for
- * results of actions; what a field needs stays at the field).
+ * What is wrong with a value, right under its field (toasts are for results of actions;
+ * what a field needs stays at the field).
  */
 export const FieldError = styled.p`
   margin: 0;
@@ -1026,9 +1026,9 @@ export const Mono = styled.span`
   overflow-wrap: anywhere;
 `;
 
-/* The site's own Instagram and Telegram marks (src/svg/Insta, Telegram) without
-   their wine circle: a thin outline as tall as a capital, in each network's own
-   colours (owner, 2026-12-12): Instagram's gradient, Telegram's blue. */
+/* The site's own Instagram and Telegram marks (src/svg/Insta, Telegram) without their
+   wine circle: a thin outline as tall as a capital, in each network's own colours:
+   Instagram's gradient, Telegram's blue. */
 const NetworkSvg = styled.svg`
   display: inline-block;
   flex-shrink: 0;
@@ -1115,7 +1115,7 @@ export const MailIcon = () => (
   </NetworkSvg>
 );
 
-/** An email led by the envelope (owner, 2026-12-13), the way a handle is led by its network. */
+/** An email led by the envelope, the way a handle is led by its network. */
 export const EmailText = ({ email }: { email: string }) => (
   <span>
     <MailIcon />
@@ -1137,10 +1137,10 @@ const HandleAnchor = styled.a`
 `;
 
 /**
- * A person's handle as a link to the profile, led by the network's mark instead of
- * its name (owner, 2026-12-12): no «Instagram»/«Telegram» words next to a handle.
- * A stored value that is not a handle (an old invitation's «Для кого» label, a
- * name typed at payment) stays plain text: no «@», no mark, no link.
+ * A person's handle as a link to the profile, led by the network's mark instead of its
+ * name: no «Instagram»/«Telegram» words next to a handle. A stored value that is not a
+ * handle (an old invitation's «Для кого» label, a name typed at payment) stays plain
+ * text: no «@», no mark, no link.
  */
 export const HandleLink = ({
   handle,

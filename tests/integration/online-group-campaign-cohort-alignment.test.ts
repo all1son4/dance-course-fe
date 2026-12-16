@@ -173,7 +173,7 @@ test("a closed cohort keeps its start", async () => {
   );
 });
 
-test("a start that paid Hub continuations begin at is not moved (HUB-D26)", async () => {
+test("a start that paid Hub continuations begin at is not moved", async () => {
   await withFixture(async (fixture) => {
     const [plusPurchase] = await fixture.tx
       .insert(purchases)

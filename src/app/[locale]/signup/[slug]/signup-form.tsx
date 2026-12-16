@@ -308,8 +308,8 @@ export default function SignupForm({
       } else if (response.status === 429) {
         setSubmitError(copy.errors.rateLimited);
       } else {
-        // The site answered, but not with a result: a failure on our side, not
-        // the person's connection, so the way to reach Anna is offered too.
+        // The site answered, but not with a result: a failure on our side, not the
+        // person's connection, so the way to reach the admin is offered too.
         setSubmitError(copy.errors.server);
         setSubmitContact(true);
       }
@@ -335,8 +335,8 @@ export default function SignupForm({
     setStatus("idle");
     if (result === "invalid") {
       setSubmitted(true);
-      // The server's rules differ from the ones on the page only when Anna
-      // changed the form meanwhile: the page reloads them and says so.
+      // The server's rules differ from the ones on the page only when the admin changed
+      // the form meanwhile: the page reloads them and says so.
       if (validation.ok && consent) {
         setSubmitError(copy.errors.formChanged);
         router.refresh();

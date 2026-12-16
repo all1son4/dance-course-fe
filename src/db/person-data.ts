@@ -198,7 +198,7 @@ export const collectPersonRecords = async (
         within(customers.id, keyCustomers),
       ),
     );
-  // Records Anna joined are one person: every record of the group comes along.
+  // Records the admin joined are one person: every record of the group comes along.
   const groups = await readClientGroups(db);
   const people = await db
     .select({
@@ -427,9 +427,9 @@ export type PersonAlternative = {
 };
 
 /**
- * One field of the card with the other values seen for it (owner 2026-12-14): the
- * card's own value stays the main one, Anna puts another in its place or turns it
- * down. Only fields with something to offer are listed.
+ * One field of the card with the other values seen for it: the card's own value stays
+ * the main one, the admin puts another in its place or turns it down. Only fields with
+ * something to offer are listed.
  */
 export type PersonFieldChoice = {
   current: string | null;
@@ -451,7 +451,7 @@ export type PersonCard = ErasureObstacles & {
   /** The client record behind the card, null for a waitlist address or a lone record. */
   client: {
     addedByHand: boolean;
-    /** The record's own values, as Anna edits them. */
+    /** The record's own values, as the admin edits them. */
     contacts: {
       country: string | null;
       email: string | null;
@@ -461,7 +461,10 @@ export type PersonCard = ErasureObstacles & {
     };
     country: string | null;
     choices: PersonFieldChoice[];
-    /** A client without purchases: kept until this day, and Anna's reason if she kept them. */
+    /**
+     * A client without purchases: kept until this day, and the reason if they were kept
+     * longer.
+     */
     keptReason: string | null;
     keptUntilIso: string | null;
     id: string;
@@ -497,7 +500,10 @@ export type PersonCard = ErasureObstacles & {
 
 const handle = (value: string | null) => value?.trim().replace(/^@+/u, "") ?? "";
 
-/** Before invitations, a manual access kept Anna's «Для кого» label in the Telegram field. */
+/**
+ * Before invitations, a manual access kept the admin's «Для кого» label in the Telegram
+ * field.
+ */
 const isOldInvitation = (purchase: typeof purchases.$inferSelect) =>
   purchase.source === "admin_offer_link" && purchase.invitationKind === null;
 
@@ -516,11 +522,11 @@ const purchaseLabel = (purchase: typeof purchases.$inferSelect) => {
 };
 
 /**
- * The client's own facts on the card: since when and how they came, their last
- * own action, how long they are kept without a purchase, and the other values
- * forms, payments, chat joins and joined records hold (owner: a form or a payment
- * only fills empty fields; Anna picks the main value or turns one down). A value
- * that is not a handle is never offered as one.
+ * The client's own facts on the card: since when and how they came, their last own
+ * action, how long they are kept without a purchase, and the other values forms,
+ * payments, chat joins and joined records hold (a form or a payment only fills empty
+ * fields; the admin picks the main value or turns one down). A value that is not a
+ * handle is never offered as one.
  */
 const describeClient = ({
   answers,
@@ -535,7 +541,7 @@ const describeClient = ({
 }: {
   answers: { answer: typeof signupAnswers.$inferSelect; title: string }[];
   customer: typeof customers.$inferSelect;
-  /** `field:value` pairs Anna turned down. */
+  /** `field:value` pairs the admin turned down. */
   dismissed: Set<string>;
   facts: ClientFacts;
   /** Handles Telegram reported when the person joined a chat. */
@@ -762,7 +768,7 @@ export const readPersonCard = async (
         .from(customerMarkLinks)
         .where(inArray(customerMarkLinks.customerId, records.customerIds))
     : [];
-  // A joined person came in with their first record; Anna's latest keep holds.
+  // A joined person came in with their first record; the admin's latest keep holds.
   const handAdded = customerRows.every((row) => row.addedByHand);
   const firstRecordAt = new Date(
     Math.min(...customerRows.map((row) => row.createdAt.getTime())),

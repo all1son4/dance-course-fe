@@ -1,6 +1,6 @@
 /*
  * The answers table as a CSV file: UTF-8 with a BOM, every cell quoted, cells
- * separated by «;» (owner, 2026-12-07). Excel splits a double-clicked file by the
+ * separated by «;». Excel splits a double-clicked file by the
  * system's list separator, which is «;» with Polish or Russian settings, so a
  * comma file opened there as one column; Numbers and a Google Sheets import
  * detect «;» on their own. Text people typed can start with «=», «+», «-» or

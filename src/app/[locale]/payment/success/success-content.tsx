@@ -29,7 +29,7 @@ type SuccessContentProps = {
   dateLocale: string;
   descriptionLine1: string;
   descriptionLine2: string;
-  /** «Мой доступ» button label (HUB-D31); the link itself arrives with the access answer. */
+  /** «Мой доступ» button label; the link itself arrives with the access answer. */
   myAccessButtonText: string;
   /** «Мой доступ» known up front (an invitation's pay link): no access answer to wait for. */
   initialMyAccessUrl?: string;

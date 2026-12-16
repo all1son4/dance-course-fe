@@ -28,7 +28,7 @@ const databaseUrl = getRequiredTestDatabaseUrl();
 process.env.DATABASE_ENV = "development";
 process.env.DATABASE_DEV_DATABASE_URL = databaseUrl;
 process.env.RESEND_API_KEY = "re_write06_fixture";
-// The sender has no built-in fallback since 2026-12-10.
+// The sender has no built-in fallback.
 process.env.RESEND_BILLING_EMAIL = "Anna Strok <billing@example.test>";
 
 const client = postgres(databaseUrl, {

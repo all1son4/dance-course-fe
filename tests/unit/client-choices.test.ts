@@ -8,8 +8,8 @@ import {
 } from "@/lib/admin/client-input";
 
 /*
- * What the client card counts as a handle (owner 2026-12-14): old invitations kept
- * Anna's «Для кого» label in the Telegram field and early payments a name or an
+ * What the client card counts as a handle: old invitations kept
+ * the admin's «Для кого» label in the Telegram field and early payments a name or an
  * address; those are never shown with «@», linked or offered as a handle.
  */
 

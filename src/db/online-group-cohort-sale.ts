@@ -12,10 +12,10 @@ export type OnlineGroupCohortSale =
   | { open: false; reason: OnlineGroupCohortSaleRefusal };
 
 /**
- * The cohort an Online Group payment is sold into: the one whose main chat is the
- * main chat of the active campaign. HUB-D13: a cohort is sold only after its
- * predecessor is closed, so continuation periods always know where they start.
- * A cohort without a predecessor has nothing to wait for.
+ * The cohort an Online Group payment is sold into: the one whose main chat is the main
+ * chat of the active campaign. A cohort is sold only after its predecessor is closed, so
+ * continuation periods always know where they start. A cohort without a predecessor has
+ * nothing to wait for.
  */
 export async function getOnlineGroupCohortSale(
   executor: DatabaseExecutor,

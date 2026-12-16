@@ -10,12 +10,12 @@ type CohortRow = Pick<
 >;
 
 /**
- * Adds what HUB-D26 needs to an Online predecessor's cohort: the next cohort's start
- * and whether the predecessor purchase came with a legacy Plus Hub right. That is a
- * fact of the purchase, not of the right's current state: the cron later revokes the
- * right ("expired", "left_channel"), and every new period revalidates the whole chain
- * with the same end — a state-based answer would break an early renewal months later.
- * Every place that builds an Online predecessor must use it.
+ * Adds what is needed to an Online predecessor's cohort: the next cohort's start and
+ * whether the predecessor purchase came with a legacy Plus Hub right. That is a fact of
+ * the purchase, not of the right's current state: the cron later revokes the right
+ * ("expired", "left_channel"), and every new period revalidates the whole chain with the
+ * same end — a state-based answer would break an early renewal months later. Every place
+ * that builds an Online predecessor must use it.
  */
 export async function loadHubPredecessorCohort(
   tx: DatabaseTransaction,

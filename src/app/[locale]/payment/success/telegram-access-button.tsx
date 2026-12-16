@@ -26,7 +26,7 @@ type TelegramAccessButtonProps = {
   paymentIntentId: string;
   pendingText: string;
   productId: string;
-  /** HUB-D37: when the invite of a paid period that starts later will come. */
+  /** When the invite of a paid period that starts later will come. */
   scheduledText: (accessStartsAt: string) => string;
   supportButtonText: string;
   supportHref: string;
@@ -45,7 +45,7 @@ type TelegramAccess = {
 type AccessLinkResponse = {
   accesses?: TelegramAccess[];
   accessUrl?: string;
-  /** The buyer's «Мой доступ» link (HUB-D31), once the purchase is recorded. */
+  /** The buyer's «Мой доступ» link, once the purchase is recorded. */
   myAccessUrl?: string;
   status: "not_available" | "pending" | "ready";
   tokenExpiresAt?: string;

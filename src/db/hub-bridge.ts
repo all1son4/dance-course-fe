@@ -9,9 +9,9 @@ import type { DatabaseTransaction } from "./transaction";
 
 type Entitlement = typeof accessEntitlements.$inferSelect;
 
-// Section 8 and HUB-D21: a gap up to 7 Warsaw calendar days after a standalone Hub
-// is bridged. HUB-D24: a Plus bought within 7 days after the previous Plus ended
-// is bridged however long the pause until its start.
+// A gap up to 7 Warsaw calendar days after a standalone Hub is bridged. A Plus bought
+// within 7 days after the previous Plus ended is bridged however long the pause until
+// its start.
 const GAP_DAYS = 7;
 const BRIDGE_KEY = "inspiration-hub-bridge";
 
@@ -49,8 +49,8 @@ async function findStandaloneCoverageEnd(
       ),
     );
 
-  // Paid periods of one owner form one gapless chain (HUB-D15), so the latest end
-  // counts once any period covers the payment moment.
+  // Paid periods of one owner form one gapless chain, so the latest end counts once any
+  // period covers the payment moment.
   const isActiveAtPayment = periods.some(
     (period) => period.startsAt !== null && period.startsAt.getTime() <= paidAt.getTime(),
   );
@@ -92,12 +92,12 @@ async function findPreviousPlusHubEnd(
 }
 
 /**
- * Grants the Hub between the owner's current Hub access and the start of a newly
- * bought Plus (section 8, HUB-D04, D21, D24). The bridge is a separate right of the
- * Plus purchase; the earlier rights keep their own dates. Returns null when no
- * bridge is due: no confirmed owner, the cohort already started, nothing to bridge
- * from, or a standalone gap longer than 7 days. A replay returns the stored bridge.
- * The caller has selected a Plus offer of a cohort and confirmed the payment.
+ * Grants the Hub between the owner's current Hub access and the start of a newly bought
+ * Plus. The bridge is a separate right of the Plus purchase; the earlier rights keep
+ * their own dates. Returns null when no bridge is due: no confirmed owner, the cohort
+ * already started, nothing to bridge from, or a standalone gap longer than 7 days. A
+ * replay returns the stored bridge. The caller has selected a Plus offer of a cohort and
+ * confirmed the payment.
  */
 export async function ensurePlusHubBridgeInTransaction(
   tx: DatabaseTransaction,
@@ -203,9 +203,9 @@ export type MoveCohortStartCommand = {
 
 /**
  * Moves the start of a not yet closed cohort and keeps every bridge granted to its
- * buyers reaching the new start (HUB-D14). A bridge whose start is not before the
- * new cohort start is closed to zero length: the Plus Hub itself takes over.
- * New purchases check the 7-day rule against the new date automatically.
+ * buyers reaching the new start. A bridge whose start is not before the new cohort start
+ * is closed to zero length: the Plus Hub itself takes over. New purchases check the
+ * 7-day rule against the new date automatically.
  */
 export async function moveCohortStartInTransaction(
   tx: DatabaseTransaction,

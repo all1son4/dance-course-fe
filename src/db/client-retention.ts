@@ -2,8 +2,8 @@ import { listClientBase } from "./client-base";
 import { erasePerson } from "./person-erasure";
 
 /*
- * The client base's retention (owner decisions 2026-12-12): a client without a
- * purchase is kept 24 months after their own last action, or until the day Anna
+ * The client base's retention: a client without a
+ * purchase is kept 24 months after their own last action, or until the day the admin
  * kept them to. A month before, they show in «Скоро удалятся»; on the day, the
  * nightly run erases them the way a request does, their waitlist rows aside.
  * Buyers are never touched here.

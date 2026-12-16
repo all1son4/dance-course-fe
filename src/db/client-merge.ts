@@ -6,8 +6,8 @@ import type { ClientToolResult } from "./client-tools";
 import { customerDistinctPairs, customers } from "./schema";
 
 /*
- * Joining two records of one person, and undoing it (owner decisions 2026-12-12):
- * only by Anna's button, never automatically. The record she keeps as the main one
+ * Joining two records of one person, and undoing it:
+ * only by the admin's button, never automatically. The record kept as the main one
  * stays at the top; the other person's top record points at it. Nothing is copied
  * or rewritten, so «Разъединить» puts every record back as it was.
  */

@@ -114,11 +114,11 @@ const isOnlineGroupCampaignUnchanged = ({
   campaign.title === title &&
   campaign.startsAt.getTime() === startsAt.getTime();
 
-// The campaign deadline belongs to Plus access. A standalone Hub purchase shares the
-// Hub chat but keeps the dates written by the Hub period services.
-// К16: the "until the next cohort start" deadline belongs to legacy Plus only. A
-// purchase whose Hub right is in the period model (a standalone period or a
-// classified Plus) keeps its copies: its end is written by the cohort closure.
+// The campaign deadline belongs to Plus access. A standalone Hub purchase shares the Hub
+// chat but keeps the dates written by the Hub period services. The "until the next
+// cohort start" deadline belongs to legacy Plus only. A purchase whose Hub right is in
+// the period model (a standalone period or a classified Plus) keeps its copies: its end
+// is written by the cohort closure.
 const hasNoPeriodModelHubRight = (purchaseId: AnyColumn) =>
   sql`NOT EXISTS (
     SELECT 1 FROM ${accessEntitlements} period_model_right
@@ -174,12 +174,12 @@ const findCohortByMainChat = async (tx: DatabaseTransaction, mainChatId: string)
 };
 
 /**
- * П11: the old form still edits the campaign, but once the current main chat has a
- * cohort record the cohort is the truth. The main chat may only follow the records:
- * from a closed cohort to the cohort recorded as its successor. A new start date
- * moves that cohort too, so bridges keep matching it. A start that paid Hub
- * continuations of the previous cohort already begin at (HUB-D26) is not moved: their
- * chains would stop validating, so the developer moves it with a recalculation.
+ * The old form still edits the campaign, but once the current main chat has a cohort
+ * record the cohort is the truth. The main chat may only follow the records: from a
+ * closed cohort to the cohort recorded as its successor. A new start date moves that
+ * cohort too, so bridges keep matching it. A start that paid Hub continuations of the
+ * previous cohort already begin at is not moved: their chains would stop validating, so
+ * the developer moves it with a recalculation.
  */
 export const alignCohortWithCampaignInTransaction = async ({
   existingCampaign,
@@ -302,8 +302,8 @@ export const saveOnlineGroupCampaignInTransaction = async ({
           eq(accessEntitlements.accessKey, "inspiration-hub"),
           eq(accessEntitlements.telegramChatId, existingCampaign.libraryChatId),
           entitlementDeadlineCondition,
-          // Period-model rights end at cohort closure (HUB-D19, HUB-D24); only
-          // legacy Plus rights keep "until the next cohort starts".
+          // Period-model rights end at cohort closure; only legacy Plus rights keep
+          // "until the next cohort starts".
           isNull(accessEntitlements.sourceKind),
         ),
       );

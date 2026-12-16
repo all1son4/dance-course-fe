@@ -9,7 +9,7 @@ export const SITE_HOME_URL =
 export const PERSONAL_TELEGRAM_HANDLE = "@annastrok_dance";
 export const PERSONAL_TELEGRAM_URL = "https://t.me/annastrok_dance";
 
-/** Support goes to Anna's own Telegram since 2026-11-16 (was @annastroksupport). */
+/** Support goes to the admin's own Telegram. */
 export const SUPPORT_TELEGRAM_URL = PERSONAL_TELEGRAM_URL;
 
 export const INSTAGRAM_PROFILE_HANDLE = "anna.strok_dance";

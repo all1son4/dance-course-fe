@@ -128,8 +128,8 @@ export type InvitationTargetRefusal =
   "group_not_configured" | "cohort_missing" | "cohort_closed" | "hub_not_configured";
 
 /**
- * The current cohort: the one in the main chat of the active campaign, while it is
- * not closed. Its sales switch does not matter — Anna invites after sales close too.
+ * The current cohort: the one in the main chat of the active campaign, while it is not
+ * closed. Its sales switch does not matter — the admin invites after sales close too.
  */
 export async function resolveInvitationTarget(
   scope: "group" | "hub",

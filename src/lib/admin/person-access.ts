@@ -3,7 +3,7 @@ import { getAdminPurchaseLine } from "@/lib/sellable-products-localization";
 import { DAY_MS } from "@/lib/time";
 
 /*
- * Which accesses keep a person's data from being erased (owner, 2026-12-11): a paid
+ * Which accesses keep a person's data from being erased: a paid
  * access with an end date is waited out, or the bot could no longer recognise the
  * member and remove them on time. A lifetime or never opened access only warns.
  */

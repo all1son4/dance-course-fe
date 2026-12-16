@@ -22,12 +22,12 @@ import { DAY_MS, WEEK_MS } from "@/lib/time";
 import { daysLeft } from "./count";
 
 /*
- * «Мой доступ» (HUB-D28): one card per current access, each product family by its
+ * «Мой доступ»: one card per current access, each product family by its
  * own rule. Pure: the page reads the snapshot and translates the keys. No sums,
  * Telegram IDs or invite links ever reach a card.
  */
 
-/** A standalone Hub this close to its end offers the renewal (section 11). */
+/** A standalone Hub this close to its end offers the renewal. */
 export const HUB_RENEWAL_WINDOW_DAYS = 7;
 /** A choreography channel is "ending soon" in its last week, like the Hub. */
 const CHANNEL_ENDS_SOON_DAYS = 7;
@@ -81,7 +81,7 @@ export type MyAccessCohort = {
   startsAt: Date;
   closedAt: Date | null;
   accessEndsAt: Date | null;
-  /** HUB-D50: the planned length; the real end is the closure. */
+  /** The planned length; the real end is the closure. */
   durationWeeks: number;
   /** The cohort's name, short and the same everywhere: «Online Group 3.0». */
   title?: string;
@@ -93,9 +93,9 @@ const cohortNameOf = (cohort: MyAccessCohort | null | undefined) =>
 
 export type MyAccessSnapshot = {
   /**
-   * The cohorts whose chat members get the Hub renewal price now (HUB-D17/D36: the
-   * latest started one and those ended at most 7 days ago). The checkout checks the
-   * membership itself; the page offers the price only to members of record.
+   * The cohorts whose chat members get the Hub renewal price now (the latest started one
+   * and those ended at most 7 days ago). The checkout checks the membership itself; the
+   * page offers the price only to members of record.
    */
   hubDiscountCohortIds?: readonly string[];
   /**
@@ -265,8 +265,8 @@ const buildStandaloneHubCard = ({
   if (current && paidUntil) {
     const left = daysLeft(paidUntil, now);
     // Renewing early loses no day, but the button waits for the second half of the
-    // period (owner, 2026-11-26): on day one of 112 days it read as a nudge to pay
-    // again. A running paid Hub is itself the basis of the renewal price (HUB-D17).
+    // period: on day one of 112 days it read as a nudge to pay again. A running paid Hub
+    // is itself the basis of the renewal price.
     const halfway =
       current.startsAt!.getTime() +
       (paidUntil.getTime() - current.startsAt!.getTime()) / 2;
@@ -355,7 +355,7 @@ const buildStandaloneHubCard = ({
   return null;
 };
 
-/** The Hub that comes with Plus (section 8, text 3). */
+/** The Hub that comes with Plus. */
 const buildPlusHubCard = ({
   canRenewHub,
   cohort,
@@ -367,15 +367,15 @@ const buildPlusHubCard = ({
   /** The renewal price is open to this buyer now and the Hub is on sale. */
   canRenewHub: boolean;
   cohort: MyAccessCohort | null;
-  /** A paid Hub period or a later Plus already keeps this buyer in the Hub (§11). */
+  /** A paid Hub period or a later Plus already keeps this buyer in the Hub. */
   hubContinues: boolean;
   now: Date;
   purchase: MyAccessPurchase;
   right: MyAccessRight;
 }): BaseCard | null => {
   const base = { id: `plus-hub:${purchase.id}`, title: "hub" as const };
-  // A legacy Plus right (cohort #2, HUB-D26) carries its own end, "until the next
-  // start"; a classified one ends a week after its cohort (HUB-D24).
+  // A legacy Plus right (cohort #2) carries its own end, "until the next start"; a
+  // classified one ends a week after its cohort.
   const legacyEnd = right.sourceKind === null ? right.expiresAt : null;
 
   if (cohort?.closedAt && cohort.accessEndsAt) {
@@ -429,9 +429,9 @@ const buildPlusHubCard = ({
       : null;
   }
 
-  // HUB-D49: the library is open from payment, before the start too; the note says
-  // until when, so «открыт сейчас» never stands without an end. No calendar date:
-  // the library is already open, the start is the group's own.
+  // The library is open from payment, before the start too; the note says until when, so
+  // «открыт сейчас» never stands without an end. No calendar date: the library is
+  // already open, the start is the group's own.
   const note = cohort
     ? {
         key: "plusHub.duringCohortUntil",
@@ -480,10 +480,10 @@ const hubOpenUntil = (card: BaseCard): number | null => {
 const PLUS_HUB_WEEK_AFTER_MS = 7 * DAY_MS;
 
 /**
- * One Hub at a time (owner, 2026-11-18): when the Hub is open now and goes on past
- * another open Hub card's end, that earlier card only confuses («осталось 5 дней»
- * next to a Hub that does not end) and is left out. Such a card never asks for
- * anything: next to an open Hub the rules above give it no button.
+ * One Hub at a time: when the Hub is open now and goes on past another open Hub card's
+ * end, that earlier card only confuses («осталось 5 дней» next to a Hub that does not
+ * end) and is left out. Such a card never asks for anything: next to an open Hub the
+ * rules above give it no button.
  */
 const withoutCoveredHubs = (
   cards: BaseCard[],
@@ -565,7 +565,7 @@ const buildOnlineGroupCard = ({
 
   return {
     ...base,
-    // HUB-D50: each cohort has its own planned length.
+    // Each cohort has its own planned length.
     cycleWeek: {
       current: Math.min(
         cohort.durationWeeks,

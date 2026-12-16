@@ -160,7 +160,7 @@ const resolvePurchaseEmailRecipient = ({
 }): string =>
   paymentRecord.customer_email || paymentIntent.receipt_email || receipt.recipientEmail;
 
-/** «Мой доступ» in the email (HUB-D31); a failed lookup only leaves the button out. */
+/** «Мой доступ» in the email; a failed lookup only leaves the button out. */
 const resolveMyAccessUrl = async (
   paymentRecord: PurchasePaymentRecord,
   checkoutLocale: CheckoutLocale,

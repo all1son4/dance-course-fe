@@ -9,13 +9,11 @@ type PostgresClient = ReturnType<typeof postgres>;
 
 // The whole budget for opening a connection: TCP, TLS, auth and, on Neon, waking a
 // compute that scaled to zero. A query waits in the driver's queue until then and is
-// never sent before, so waiting is safe for reads, writes and transactions alike.
-// Neon Free always scales to zero after 5 idle minutes (fixed on that plan), so a
-// wake is a normal part of a request, not an error. Most wakes take 0.4-0.9 s, but
-// the failures of 2026-11-24/25 waited about 5, 7.5 and 10 s for one (Neon logged
-// a 7 s compute start at the last one), so 20 s gives the slowest wake seen twice
-// its time. Only a request that would otherwise fail waits longer; the usual
-// connect still takes a fraction of a second.
+// never sent before, so waiting is safe for reads, writes and transactions alike. The
+// compute scales to zero after 5 idle minutes, so a wake is a normal part of a request,
+// not an error. Most wakes take 0.4-0.9 s, but the slowest seen took about 10 s, so 20 s
+// gives it twice its time. Only a request that would otherwise fail waits longer; the
+// usual connect still takes a fraction of a second.
 const RUNTIME_DATABASE_CONNECT_TIMEOUT_SECONDS = 20;
 
 const globalForDb = globalThis as typeof globalThis & {

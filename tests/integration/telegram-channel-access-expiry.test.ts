@@ -11,9 +11,9 @@ import { revokeExpiredTelegramChannelAccess } from "@/lib/telegram/channel-acces
 import { createTestTelegramUserId } from "../helpers/telegram-user-id";
 import { getRequiredTestDatabaseUrl } from "../helpers/test-database";
 
-// Characterisation of the nightly sweep that ends timed channel access (HARD-05).
-// The sweep reads every active binding in the database, so this file asserts only on
-// its own rows; other files keep no ended timed channel binding.
+// Characterisation of the nightly sweep that ends timed channel access. The sweep reads
+// every active binding in the database, so this file asserts only on its own rows; other
+// files keep no ended timed channel binding.
 
 const databaseUrl = getRequiredTestDatabaseUrl();
 process.env.DATABASE_ENV = "development";

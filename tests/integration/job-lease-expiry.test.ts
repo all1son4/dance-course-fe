@@ -19,7 +19,7 @@ import {
 import { getRequiredTestDatabaseUrl } from "../helpers/test-database";
 
 /*
- * A worker that dies after taking a job (audit 2026-12-08, section 5): while its
+ * A worker that dies after taking a job: while its
  * two-minute lease runs nobody else takes the job; once the lease is over the next
  * worker takes it under a new lease and delivers it once; the dead worker's late
  * answer cannot overwrite the result. Same for the Stripe event inbox.

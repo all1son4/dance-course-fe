@@ -21,8 +21,8 @@ type BotMember = {
 
 /**
  * "Проверить права бота": what the bot may do in a registered chat. The Hub and the
- * cohort chats need inviting and banning; the closure post needs pinning (HUB-D29).
- * Read-only: one getChatMember call about the bot itself.
+ * cohort chats need inviting and banning; the closure post needs pinning. Read-only: one
+ * getChatMember call about the bot itself.
  */
 export async function POST(request: Request) {
   const write = await readAdminWrite<{ chatId?: unknown }>(request, {

@@ -364,8 +364,8 @@ const toTokenRowValues = ({
     telegramUserId: nullIfEmpty(record.telegram_user_id),
     telegramUsername: nullIfEmpty(record.telegram_username),
     tokenHash: trim(record.token_hash),
-    // HARD-03: only an issued link is kept; Telegram links are single-use and
-    // time-limited, so a used, expired or revoked one is never shown again.
+    // Only an issued link is kept; Telegram links are single-use and time-limited, so a
+    // used, expired or revoked one is never shown again.
     tokenValue: status === "issued" ? nullIfEmpty(record.token_value) : null,
     updatedAt: now,
     usedAt: parseDate(record.used_at),
@@ -487,9 +487,9 @@ const isSpentTokenValue = (now: Date) =>
   );
 
 /**
- * HARD-03: erases the clear link of every token that can no longer be used: any
- * status other than `issued`, or an issued token past its expiry. Covers writers
- * that change the status directly, and old rows. Run daily; repeating it is a no-op.
+ * Erases the clear link of every token that can no longer be used: any status other than
+ * `issued`, or an issued token past its expiry. Covers writers that change the status
+ * directly, and old rows. Run daily; repeating it is a no-op.
  *
  * One row at a time: a legacy row that fails a check constraint (SQLSTATE class 23)
  * keeps its link and is counted in the event log, while all the others are erased.

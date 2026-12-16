@@ -12,7 +12,7 @@ process.env.DATABASE_ENV = "development";
 process.env.DATABASE_DEV_DATABASE_URL = databaseUrl;
 process.env.TELEGRAM_BOT_TOKEN = "hub-start-invite-test-token";
 process.env.RESEND_API_KEY = "re_test_hub_start_invite";
-// The sender has no built-in fallback since 2026-12-10.
+// The sender has no built-in fallback.
 process.env.RESEND_BILLING_EMAIL = "Anna Strok <billing@example.test>";
 process.env.ALLOW_TEST_MODE_NOTIFICATIONS = "1";
 
@@ -66,7 +66,7 @@ after(async () => {
 
 type Call = { url: string; body: Record<string, unknown> };
 
-test("a Hub period that starts later gets its invite on its start day (HUB-D37)", async (t) => {
+test("a Hub period that starts later gets its invite on its start day", async (t) => {
   const calls: Call[] = [];
   t.mock.method(globalThis, "fetch", async (url: string | URL, init?: RequestInit) => {
     const body = JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown>;

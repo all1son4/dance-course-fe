@@ -142,8 +142,8 @@ test("[BEH-TG-03] states the access term each offer actually grants", () => {
   );
 });
 
-// The first standalone Hub sale (2026-11-26): full price inside Black Friday, the
-// payment marked `campaign=black-friday-2026`, `hub_period_days=112`.
+// The first standalone Hub sale: full price inside Black Friday, the payment marked
+// `campaign=black-friday-2026`, `hub_period_days=112`.
 const blackFridayHub = {
   access_workflow: "telegram-inspiration-hub",
   amount: "20000",
@@ -317,8 +317,8 @@ test("the handle line links the buyer's Instagram, and Telegram only when no Ins
   assert.equal(instagramLine(telegramOnly), null);
 });
 
-// Sold by a Stripe link, past the site (owner, 2026-12-11): it reads like every other
-// purchase, and agreeing the time is the next step, not a problem.
+// Sold by a Stripe link, past the site: it reads like every other purchase, and agreeing
+// the time is the next step, not a problem.
 const privateLesson = {
   access_workflow: "private-lesson",
   amount: "3500",

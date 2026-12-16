@@ -1,10 +1,8 @@
-name: Hub launch scripts
-run-name: Hub launch ${{ inputs.task }} @ ${{ github.ref_name }}
+name: Production scripts
+run-name: Production script ${{ inputs.task }} @ ${{ github.ref_name }}
 
-# The production scripts of the Inspiration Hub launch (runbook А13), run from GitHub
-# because the owner's network may block the database port. Production only: the job
-# uses the Production environment, which requires the owner's approval and allows
-# only the main branch.
+# Maintenance scripts that run against production. The job uses the Production
+# environment, which requires an approval and allows only the main branch.
 
 on:
   workflow_dispatch:
@@ -32,7 +30,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: hub-launch-scripts
+  group: production-scripts
   cancel-in-progress: false
 
 jobs:

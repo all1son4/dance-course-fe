@@ -4,7 +4,7 @@ import { join, relative } from "node:path";
 import test from "node:test";
 
 /*
- * Nothing takes the focus by itself (owner, 2026-12-07). A window that opens
+ * Nothing takes the focus by itself. A window that opens
  * must not put the cursor, with its ring, in its first field: admin windows open
  * through `openDialog` (the window holds the focus), the site's Radix window
  * focuses its own content, and no element asks for autofocus. The lint rule

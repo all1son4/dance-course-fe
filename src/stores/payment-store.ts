@@ -90,8 +90,8 @@ export type PaymentCheckoutDraft = {
 };
 
 /**
- * The pay link of an invitation (owner, 2026-12-13): its own product and tariff,
- * whatever the sales switches say, with the invitation's name and email filled in.
+ * The pay link of an invitation: its own product and tariff, whatever the sales switches
+ * say, with the invitation's name and email filled in.
  */
 export type CheckoutInvitation = {
   cohortTitle: string | null;

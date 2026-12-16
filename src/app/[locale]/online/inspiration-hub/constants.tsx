@@ -6,7 +6,7 @@ import { OnlineCalendar, OnlineCreditCard, OnlineTelegram, OnlineVideo } from "@
  */
 export const HUB_TOPIC_COUNT = 6;
 
-/** Anna's other four cards (`inside.features.N`), one icon each. */
+/** The other four cards (`inside.features.N`), one icon each. */
 export const HUB_FEATURES = [
   { id: "extras", icon: OnlineVideo, highlight: false },
   { id: "own-pace", icon: OnlineCalendar, highlight: false },

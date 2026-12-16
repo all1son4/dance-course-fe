@@ -189,8 +189,8 @@ export async function getAdminOverview(now = new Date()) {
   const attention: AttentionItem[] = [];
   const add = (item: AttentionItem) => attention.push(item);
 
-  // Clients without a purchase the nightly run erases within the month: Anna may
-  // keep someone one more year (owner, 2026-12-12).
+  // Clients without a purchase the nightly run erases within the month: the admin may
+  // keep someone one more year.
   const firstDeleted = soonDeleted[0]?.deletesOnIso;
   if (firstDeleted) {
     add({
@@ -239,7 +239,7 @@ export async function getAdminOverview(now = new Date()) {
   // payments failing far more than usual.
   for (const item of getUrgentPulseItems(pulse.signals)) add(item);
 
-  // Inspiration Hub (К5, К6, К13).
+  // Inspiration Hub.
   if (hub.problems.settingsMissing) {
     add({
       id: "hub-settings",
@@ -275,7 +275,7 @@ export async function getAdminOverview(now = new Date()) {
     });
   }
 
-  // Online Group (HUB-D13, HUB-D29).
+  // Online Group.
   for (const cohort of cohorts) {
     if (cohort.post && ["failed", "dead_letter"].includes(cohort.post.status)) {
       add({

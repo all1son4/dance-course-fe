@@ -106,7 +106,7 @@ export const isOnlineGroupRenewalOfferId = (offerId: string) =>
 
 /**
  * The `renewal` value of the discounted Hub checkout link. The payment page uses the
- * Online renewal form for it, but the check runs against the Hub rules (HUB-D17).
+ * Online renewal form for it, but the check runs against the Hub rules.
  */
 export const INSPIRATION_HUB_DISCOUNT_SLUG = "inspiration-hub";
 

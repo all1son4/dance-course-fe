@@ -2,7 +2,7 @@ import type { SignupQuestionKind, SignupQuestionOption } from "@/db/schema";
 
 /*
  * What the sign-up page needs to know about a form, independent of the database:
- * the round's state at a moment, and Anna's texts in the visitor's language with
+ * the round's state at a moment, and the admin's texts in the visitor's language with
  * English standing in for a language she left empty.
  */
 
@@ -33,9 +33,9 @@ export type SignupRoundSnapshot = {
 export type SignupRoundState = "closed" | "draft" | "full" | "open";
 
 /**
- * The one rule for «taking answers»: the round is open and its date has not
- * passed. A round past its date keeps `isOpen` until Anna acts, so every lock
- * and every state reads this instead of `isOpen` alone.
+ * The one rule for «taking answers»: the round is open and its date has not passed. A
+ * round past its date keeps `isOpen` until the admin acts, so every lock and every state
+ * reads this instead of `isOpen` alone.
  */
 export const isRoundTakingAnswers = (
   round: Pick<SignupRoundSnapshot, "closesAt" | "isOpen">,

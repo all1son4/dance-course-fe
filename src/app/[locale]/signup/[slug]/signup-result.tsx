@@ -131,7 +131,7 @@ export const SignupResult = ({
         {isAccepted ? (
           <>
             {" "}
-            {/* The handle Anna will write to, with a way out for a typo. */}
+            {/* The handle the admin will write to, with a way out for a typo. */}
             {copy.accepted.fixHandle}{" "}
             <ResultLink
               href={SUPPORT_TELEGRAM_URL}

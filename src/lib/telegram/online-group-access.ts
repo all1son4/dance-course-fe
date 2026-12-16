@@ -45,7 +45,7 @@ type OnlineGroupAccessItem = {
   /** Set only when the access has not begun yet ("scheduled"); "" if its start is unknown. */
   accessStartsAt: string;
   accessUrl: string;
-  /** "scheduled": paid, not started; the invite comes on the start day (HUB-D37). */
+  /** "scheduled": paid, not started; the invite comes on the start day. */
   status: "active" | "expired" | "ready" | "scheduled" | "unavailable";
   tokenExpiresAt: string;
 };
@@ -231,7 +231,7 @@ type EnsureTargetAccessContext = {
   accessKey: OnlineGroupAccessKey;
   chatId: string;
   purchase: OnlineGroupPurchase;
-  /** The admin asks for a fresh invite in place of a used or burnt one (HUB-D38, П3). */
+  /** The admin asks for a fresh invite in place of a used or burnt one. */
   reissue: boolean;
   telegramUserId: string;
   telegramUsername: string;
@@ -261,8 +261,8 @@ const unbanKnownTelegramMember = async ({
   }
 
   // Only lifts an old short ban so the new invite works. Telegram refuses it for an
-  // account it does not find in this chat (PARTICIPANT_ID_INVALID, 2026-11-20), and
-  // such an account has no ban to lift: the invite must not depend on it.
+  // account it does not find in this chat (PARTICIPANT_ID_INVALID), and such an account
+  // has no ban to lift: the invite must not depend on it.
   try {
     await unbanTelegramChatMember({
       chatId,
@@ -270,7 +270,7 @@ const unbanKnownTelegramMember = async ({
       userId: telegramUserId,
     });
   } catch (error) {
-    // Every first invite into a chat gets this answer: not a failure (2026-11-23).
+    // Every first invite into a chat gets this answer: not a failure.
     if (isUnknownChatParticipantError(error)) return;
     logSafeError("Failed to unban a member before an Online Group invite", error);
   }
@@ -531,7 +531,7 @@ const ensureTargetAccess = async ({
   }
 
   const now = new Date();
-  // A Hub purchase names its owner on the purchase itself (А4/А5).
+  // A Hub purchase names its owner on the purchase itself.
   const expectedTelegramUserId =
     paymentRecord.telegram_user_id.trim() || purchase.telegramUserId?.trim() || "";
   const expectedTelegramUsername = paymentRecord.telegram_username.trim();
@@ -605,9 +605,9 @@ const ensureTargetAccess = async ({
     }
   }
 
-  // HUB-D37: a paid period that has not begun gets its invite on its start day from
-  // the daily job; an earlier invite would let the buyer in for free until then.
-  // Someone already in the Hub on another basis was answered "active" above.
+  // A paid period that has not begun gets its invite on its start day from the daily
+  // job; an earlier invite would let the buyer in for free until then. Someone already
+  // in the Hub on another basis was answered "active" above.
   if (
     accessStartsAt !== undefined &&
     (accessStartsAt === null || !isStartDayReached(accessStartsAt, now))
@@ -652,10 +652,10 @@ const ensureTargetAccess = async ({
 };
 
 /**
- * А9: a Hub purchase gets one personal invite into the shared Hub chat for the paid
- * period the access job (А4) wrote; without that period there is nothing to deliver
- * yet. The invite lives until the period ends, at most 30 days; a buyer already in
- * the Hub gets none. Expiry and revocation belong to the cron.
+ * A Hub purchase gets one personal invite into the shared Hub chat for the paid period
+ * the access job wrote; without that period there is nothing to deliver yet. The invite
+ * lives until the period ends, at most 30 days; a buyer already in the Hub gets none.
+ * Expiry and revocation belong to the cron.
  */
 const ensureHubPurchaseAccess = async (
   paymentRecord: PaymentRecordSnapshot,
@@ -729,8 +729,8 @@ const ensureOnlineGroupAccessForPaymentInternal = async (
 
   const targets = await getPlusAccessTargets(paymentRecord, purchase);
 
-  // HUB-D49 (replaces HUB-D43): Plus opens the library right at payment; the days
-  // before the cohort starts are a gift, so both invites go out at once.
+  // Plus opens the library right at payment; the days before the cohort starts are a
+  // gift, so both invites go out at once.
   return Promise.all(
     targets.map((target) =>
       ensureTargetAccess({
@@ -744,9 +744,9 @@ const ensureOnlineGroupAccessForPaymentInternal = async (
 };
 
 /**
- * The invites of an Online or Hub purchase. With `reissue` (admin only, HUB-D38) a
- * used or burnt invite of a still running access is replaced by a fresh one; an
- * ended or revoked access still gets none.
+ * The invites of an Online or Hub purchase. With `reissue` (admin only) a used or burnt
+ * invite of a still running access is replaced by a fresh one; an ended or revoked
+ * access still gets none.
  */
 export const ensureOnlineGroupAccessForPayment = (
   paymentRecord: PaymentRecordSnapshot,

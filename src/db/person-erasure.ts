@@ -25,7 +25,7 @@ import {
 } from "./schema";
 
 /*
- * Erases one person at their request (owner decisions 2026-12-11). Kept on purpose:
+ * Erases one person at their request. Kept on purpose:
  * the invoice with its buyer (the law keeps it for years), the purchase's date, sum,
  * product and country for the reports, the consent evidence (no name in it), and the
  * bare address of somebody who unsubscribed, so the site never writes there again.

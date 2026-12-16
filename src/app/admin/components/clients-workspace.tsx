@@ -236,9 +236,8 @@ const applyFilters = (clients: ClientListRow[], filters: ListFilters) =>
 type FacetOption = { count: number; label: string; value: string };
 
 /**
- * A filter's choices from the people the other filters leave, each with how many
- * it would show (owner, 2026-12-13): no choice that finds nobody, except the one
- * already chosen.
+ * A filter's choices from the people the other filters leave, each with how many it
+ * would show: no choice that finds nobody, except the one already chosen.
  */
 const facetOptions = (
   clients: ClientListRow[],
@@ -262,8 +261,8 @@ const facetOptions = (
 const peopleWord = (count: number) => plural(count, "человек", "человека", "человек");
 
 /**
- * The order as a word in the sentence over the list (owner's pick, 2026-12-13): the
- * word opens a small menu; arrows move in it, Escape and a click elsewhere close it.
+ * The order as a word in the sentence over the list: the word opens a small menu; arrows
+ * move in it, Escape and a click elsewhere close it.
  */
 const SortMenu = ({
   onChange,
@@ -355,8 +354,8 @@ const ofPurchases = (count: number) =>
   count % 10 === 1 && count % 100 !== 11 ? "покупки" : "покупок";
 
 /**
- * What the list says of a person in two lines (owner, 2026-12-13: readable at a
- * glance, no run-on sentence): a small label of what and when, then the thing.
+ * What the list says of a person in two lines (readable at a glance, no run-on
+ * sentence): a small label of what and when, then the thing.
  */
 const highlightLines = ({ highlight, purchases }: ClientListRow) => {
   const when = shortDate(highlight.atIso);
@@ -395,9 +394,9 @@ const Highlight = ({ client }: { client: ClientListRow }) => {
 const selectingText = () => Boolean(window.getSelection()?.toString());
 
 /**
- * An email or handle in a list row (owner, 2026-12-13): a click copies it with a
- * toast instead of opening the card, a drag selects it as usual. No button look:
- * a quiet underline and the copy cursor on hover.
+ * An email or handle in a list row: a click copies it with a toast instead of opening
+ * the card, a drag selects it as usual. No button look: a quiet underline and the copy
+ * cursor on hover.
  */
 const CopyContact = ({
   children,
@@ -778,8 +777,8 @@ const ClientsListPanel = ({
 /* ---------- Soon deleted ---------- */
 
 /**
- * «Скоро удалятся» (owner, 2026-12-12): clients without a purchase whose day comes
- * within the month. Anna keeps someone one more year, with a reason.
+ * «Скоро удалятся»: clients without a purchase whose day comes within the month. The
+ * admin keeps someone one more year, with a reason.
  */
 const SoonDeletedPanel = ({
   busy,
@@ -925,9 +924,9 @@ const spoken = (field: ClientChoiceField, value: string) =>
       : value;
 
 /**
- * The other values forms, payments, chat joins and joined records hold (owner
- * 2026-12-14): the card's own value on top, the tick puts a value in its place,
- * the cross stops offering it. The sources themselves never change.
+ * The other values forms, payments, chat joins and joined records hold: the card's own
+ * value on top, the tick puts a value in its place, the cross stops offering it. The
+ * sources themselves never change.
  */
 const FieldChoices = ({
   busy,
@@ -1518,7 +1517,7 @@ export const ClientsWorkspace = ({ onUnauthorized }: ClientsWorkspaceProps) => {
     window.scrollTo({ top: 0 });
   };
 
-  /* ---------- Anna's tools ---------- */
+  /* ---------- the admin's tools ---------- */
 
   /** One tool call: a toast for its result; field problems go back to the dialog. */
   const tool = async <T,>(body: Record<string, unknown>, done?: string) => {

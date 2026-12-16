@@ -23,10 +23,10 @@ export type StartedHubPeriodWithoutInvite = {
 };
 
 /**
- * HUB-D37: paid Hub periods that have begun while their buyer still has no invite.
- * Such a period was answered "scheduled" at payment; a buyer who was already in the
- * Hub was answered "active" and is no longer pending, so only the ones who need a
- * link are listed. `livemode` keeps test purchases out of production mail.
+ * Paid Hub periods that have begun while their buyer still has no invite. Such a period
+ * was answered "scheduled" at payment; a buyer who was already in the Hub was answered
+ * "active" and is no longer pending, so only the ones who need a link are listed.
+ * `livemode` keeps test purchases out of production mail.
  */
 export async function listStartedHubPeriodsWithoutInvite(
   database: DatabaseExecutor,
@@ -47,7 +47,7 @@ export async function listStartedHubPeriodsWithoutInvite(
         eq(accessEntitlements.accessKey, "inspiration-hub"),
         eq(accessEntitlements.status, "pending"),
         isNull(accessEntitlements.revokedAt),
-        // The whole start day counts (HUB-D37): the 03:00 UTC run sends it that morning.
+        // The whole start day counts: the 03:00 UTC run sends it that morning.
         lt(accessEntitlements.startsAt, getStartOfNextWarsawDay(now)),
         or(isNull(accessEntitlements.expiresAt), gt(accessEntitlements.expiresAt, now)),
         eq(purchases.outcome, "succeeded"),
@@ -88,10 +88,9 @@ export type StartedPlusHubWithoutInvite = {
 const PLUS_HUB_INVITE_CATCH_UP_DAYS = 14;
 
 /**
- * HUB-D43: Plus purchases of a cohort that has started whose buyer has no Hub invite
- * yet: at payment they were answered "scheduled". Plus bought before the rule got
- * its invite at payment and is left out by the token check; the window keeps old
- * cohorts out entirely.
+ * Plus purchases of a cohort that has started whose buyer has no Hub invite yet: at
+ * payment they were answered "scheduled". Plus bought before the rule got its invite at
+ * payment and is left out by the token check; the window keeps old cohorts out entirely.
  */
 export async function listStartedPlusHubsWithoutInvite(
   database: DatabaseExecutor,

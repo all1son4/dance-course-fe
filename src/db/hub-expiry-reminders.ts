@@ -9,7 +9,7 @@ import { accessEntitlements, purchases } from "./schema";
 import type { DatabaseExecutor } from "./transaction";
 
 /*
- * Read side of the Hub expiry reminders (HUB-06). `livemode` keeps test purchases
+ * Read side of the Hub expiry reminders. `livemode` keeps test purchases
  * out of production mail, as for the start-day invites.
  */
 
@@ -85,7 +85,7 @@ export async function listHubReminderPlusRights(
       ? [
           {
             expiresAt: row.expiresAt,
-            // HUB-D49: Plus opens the library at payment, not at the cohort start.
+            // Plus opens the library at payment, not at the cohort start.
             startsAt: row.paidAt,
             telegramUserId: owner,
           },

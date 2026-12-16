@@ -30,8 +30,8 @@ import type { DatabaseExecutor } from "./transaction";
 const HUB_ACCESS_KEYS = ["inspiration-hub", "inspiration-hub-bridge"];
 const FINISHED_STATUSES: ("expired" | "revoked")[] = ["expired", "revoked"];
 
-// HUB-D24: after the Hub included in Plus ends, removal waits 7 calendar days so a
-// member who renews Plus in time never leaves the Hub.
+// After the Hub included in Plus ends, removal waits 7 calendar days so a member who
+// renews Plus in time never leaves the Hub.
 const PLUS_HUB_REMOVAL_GRACE_DAYS = 7;
 
 /** The moment a right stops keeping its owner in the Hub chat. */
@@ -43,11 +43,11 @@ function getRemovalBoundary(right: HubAccessRight): Date | null {
 }
 
 /**
- * When the Hub included in Plus starts keeping its member (owner, 2026-12-10): at
- * payment, as HUB-D49 opens it with the invite, so a member whose own Hub period
- * ends before the cohort starts is not removed in between. An admin invitation has
- * no payment time and counts from its creation. Paid after the start, the cohort
- * start (HUB-D33, read from the cohort) already covers it.
+ * When the Hub included in Plus starts keeping its member: at payment, when the invite
+ * opens it, so a member whose own Hub period ends before the cohort starts is not
+ * removed in between. An admin invitation has no payment time and counts from its
+ * creation. Paid after the start, the cohort start (read from the cohort) already covers
+ * it.
  */
 function getPlusHubCoverageStart(right: {
   purchaseFirstSeenAt: Date;
@@ -72,7 +72,7 @@ export type EndedHubAccessRight = {
   chatId: string | null;
 };
 
-// К5: a Hub purchase whose owner is still unknown after this long needs a person.
+// A Hub purchase whose owner is still unknown after this long needs a person.
 const OWNERLESS_PURCHASE_REPORT_AFTER_MS = 3 * DAY_MS;
 
 // A paid, unrevoked Hub right of the period model. Legacy rows (no source_kind)
@@ -140,7 +140,7 @@ export async function listEndedHubAccessRights(
     }));
 }
 
-/** К6: standalone rights exist, so the shared Hub chat must be configured. */
+/** Standalone rights exist, so the shared Hub chat must be configured. */
 export async function hasUnfinishedStandaloneHubRight(
   database: DatabaseExecutor,
 ): Promise<boolean> {
@@ -161,9 +161,9 @@ export async function hasUnfinishedStandaloneHubRight(
 }
 
 /**
- * К5: paid Hub periods still running whose buyer has not been identified for three
- * days: no join came and no earlier binding named them, so the cron could never
- * remove them. Ended ones are reported by the expiry run itself.
+ * Paid Hub periods still running whose buyer has not been identified for three days: no
+ * join came and no earlier binding named them, so the cron could never remove them.
+ * Ended ones are reported by the expiry run itself.
  */
 export async function listOwnerlessHubPurchases(
   database: DatabaseExecutor,
@@ -301,11 +301,11 @@ export async function findHubAccessCoverage(
 }
 
 /**
- * К13: paid continuations still waiting for their dates although the predecessor's
- * end is known. Cohort closure fixes those dates in the same operation, so any such
- * row is stalled. Listed on every cron run, not only while its owner has an ended
- * right to process: after the first run the Plus right is marked and the owner would
- * drop out of view.
+ * Paid continuations still waiting for their dates although the predecessor's end is
+ * known. Cohort closure fixes those dates in the same operation, so any such row is
+ * stalled. Listed on every cron run, not only while its owner has an ended right to
+ * process: after the first run the Plus right is marked and the owner would drop out of
+ * view.
  */
 export async function listStalledHubContinuations(
   database: DatabaseExecutor,
