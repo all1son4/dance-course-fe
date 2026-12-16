@@ -7,7 +7,7 @@ import { accessEntitlements, customers, purchases, signupAnswers } from "./schem
 import type { DatabaseTransaction } from "./transaction";
 
 /*
- * One-off for the client base (owner decisions 2026-12-12): everyone already known
+ * One-off for the client base: everyone already known
  * gets a client record. Answers without a client get one by their email (or their
  * handle); invitations known only by a Telegram account get a client of that
  * account. A Telegram account that is also on an existing client's purchase is

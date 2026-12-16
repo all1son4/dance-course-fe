@@ -26,9 +26,9 @@ type VideoControlsProps = {
 type FullscreenVideo = HTMLVideoElement & { webkitEnterFullscreen?: () => void };
 
 /**
- * Variant A (owner, 2026-12-10): a thin seekable line along the bottom, the
- * time on the left, sound and full screen as two glass buttons on the right.
- * Shown while the pointer is over the video and after a tap; a pause clears them.
+ * The controls: a thin seekable line along the bottom, the time on the left, sound and
+ * full screen as two glass buttons on the right. Shown while the pointer is over the
+ * video and after a tap; a pause clears them.
  */
 export default function VideoControls({
   videoRef,

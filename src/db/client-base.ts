@@ -30,11 +30,11 @@ import { customerMarkLinks, customers } from "./schema";
 
 export type ClientListRow = {
   buyer: boolean;
-  /** Without a purchase: the day the nightly cleanup erases them (owner, 2026-12-12). */
+  /** Without a purchase: the day the nightly cleanup erases them. */
   deletesOnIso: string | null;
   /** Addresses of records joined to this person beyond the shown one. */
   otherEmails: string[];
-  /** Anna's reason when she kept them one more year. */
+  /** The admin's reason for keeping them one more year. */
   keptReason: string | null;
   /** Their day comes within the month: listed in «Скоро удалятся». */
   soon: boolean;
@@ -158,7 +158,8 @@ export async function listClientBase(now = new Date()): Promise<ClientList> {
     const bought = ofGroup(purchasesOf);
     const answered = ofGroup(formsOf);
     const records = members.flatMap((id) => recordById.get(id) ?? []);
-    // The person came in with their first record; Anna's keep holds to its latest day.
+    // The person came in with their first record; the admin's keep holds to its latest
+    // day.
     const createdAt = new Date(
       Math.min(...records.map((row) => row.createdAt.getTime())),
     );

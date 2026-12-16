@@ -8,7 +8,7 @@ import type { PendingHubChainSnapshotInput } from "./hub-period-chain-input";
 import type { HubPeriodNodeSnapshot } from "./hub-period-nodes";
 import type { onlineGroupCohorts } from "./schema";
 
-/** The cohort of an Online predecessor, with what HUB-D26 needs to place its end. */
+/** The cohort of an Online predecessor, with what is needed to place its end. */
 export type HubPredecessorCohort = Pick<
   typeof onlineGroupCohorts.$inferSelect,
   "id" | "mainChatId" | "accessEndsAt"
@@ -50,12 +50,12 @@ function validatePredecessorNode(
   }
 }
 
-// The cohort is the only source of an Online end. Dates recorded on the Online right
-// are delivery projections that legacy writers rewrite, so they never decide the
-// calendar here. A free admin grant has no payment time and still anchors a period.
-// HUB-D26: a Plus buyer sold under the old promise keeps the Hub until the next cohort
-// starts, so a Hub-only continuation begins at the later of the boundary and that
-// start; without a configured next cohort the end is not known yet.
+// The cohort is the only source of an Online end. Dates recorded on the Online right are
+// delivery projections that legacy writers rewrite, so they never decide the calendar
+// here. A free admin grant has no payment time and still anchors a period. A Plus buyer
+// sold under the old promise keeps the Hub until the next cohort starts, so a Hub-only
+// continuation begins at the later of the boundary and that start; without a configured
+// next cohort the end is not known yet.
 function getOnlinePredecessorEnd(
   { entitlement, purchase }: HubPeriodNodeSnapshot,
   cohort: HubPeriodPredecessorInput["cohort"],

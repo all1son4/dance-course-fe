@@ -105,7 +105,7 @@ test("a cohort without a predecessor is sold without waiting for anything", asyn
   });
 });
 
-test("HUB-D13: a cohort is not sold while its predecessor is still open", async () => {
+test("a cohort is not sold while its predecessor is still open", async () => {
   await withTransaction(async (tx) => {
     const previous = await insertPreviousCohort(tx);
     const next = await insertCohort(tx, { previousCohortId: previous.cohortId });

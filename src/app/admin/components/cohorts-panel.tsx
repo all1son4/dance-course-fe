@@ -54,7 +54,7 @@ type CohortsPanelProps = {
   retryingId: string;
 };
 
-/** The cohort records and the "Закрыть поток" window (section 6.2). */
+/** The cohort records and the "Закрыть поток" window. */
 export const CohortsPanel = ({
   cohorts,
   failed,
@@ -75,7 +75,7 @@ export const CohortsPanel = ({
 }: CohortsPanelProps) => {
   const toast = useToast();
   const [switchingId, setSwitchingId] = useState("");
-  // HUB-D50: the length being typed per cohort, until it is saved.
+  // The length being typed per cohort, until it is saved.
   const [durationDrafts, setDurationDrafts] = useState<Record<string, string>>({});
   const [savingDurationId, setSavingDurationId] = useState("");
 

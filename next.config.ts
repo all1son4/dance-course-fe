@@ -55,6 +55,7 @@ const publicAssetCacheControl =
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  agentRules: false,
   poweredByHeader: false,
   env: {
     NEXT_PUBLIC_APP_RELEASE_ID: publicReleaseId,

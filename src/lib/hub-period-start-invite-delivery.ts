@@ -18,8 +18,8 @@ import { buildMyAccessUrl } from "@/lib/my-access/link";
 import { ensureOnlineGroupAccessForPayment } from "@/lib/telegram/online-group-access";
 
 /**
- * HUB-D37, run daily: one job per paid Hub period that began without an invite. The
- * key names the start, so a period whose start moved gets its own job.
+ * Run daily: one job per paid Hub period that began without an invite. The key names the
+ * start, so a period whose start moved gets its own job.
  */
 export const enqueueStartedHubPeriodInvites = async (now = new Date()) => {
   const result = {
@@ -36,7 +36,7 @@ export const enqueueStartedHubPeriodInvites = async (now = new Date()) => {
   });
   result.due = periods.length;
 
-  // HUB-D43: Plus buyers outside the Hub get their invite on the cohort start day.
+  // Plus buyers outside the Hub get their invite on the cohort start day.
   const plusHubs = await listStartedPlusHubsWithoutInvite(getDatabase(), {
     livemode: isProductionDeployment(),
     now,

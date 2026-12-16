@@ -36,9 +36,9 @@ function getUniqueViolationConstraint(error: unknown): string | null {
 }
 
 /**
- * Inserts a new paid Hub period that starts after an existing right (HUB-01T values).
- * Both dates stay null here; the caller resolves the chain in the same transaction.
- * The caller holds the owner lock and has checked that the purchase has no Hub right.
+ * Inserts a new paid Hub period that starts after an existing right. Both dates stay
+ * null here; the caller resolves the chain in the same transaction. The caller holds the
+ * owner lock and has checked that the purchase has no Hub right.
  */
 export async function insertHubDependentPeriodInTransaction(
   tx: DatabaseTransaction,

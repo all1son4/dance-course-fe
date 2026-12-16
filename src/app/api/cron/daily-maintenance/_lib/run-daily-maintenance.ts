@@ -126,8 +126,8 @@ export async function runDailyMaintenance(
     failedSteps.push("signup_answers");
   }
 
-  // Clients without a purchase: 24 months after their own last action, or the
-  // day Anna kept them to. After the answers, so their form lines are written.
+  // Clients without a purchase: 24 months after their own last action, or the day the
+  // admin kept them to. After the answers, so their form lines are written.
   let clientsError: string | null = null;
   let clientsDeleted: number | null = null;
   try {
@@ -192,8 +192,8 @@ export async function runDailyMaintenance(
     failedSteps.push("choreo_reminders");
   }
 
-  // HUB-D37: invites for paid Hub periods that began today; the business outbox run
-  // below creates and mails them.
+  // Invites for paid Hub periods that began today; the business outbox run below creates
+  // and mails them.
   try {
     hubStartInvitesResult = await steps.enqueueStartedHubPeriodInvites(now);
   } catch (error) {
@@ -202,7 +202,7 @@ export async function runDailyMaintenance(
     failedSteps.push("hub_start_invites");
   }
 
-  // HUB-06: emails 7 and 3 days before a self-paid Hub ends.
+  // Emails 7 and 3 days before a self-paid Hub ends.
   try {
     hubRemindersResult = await steps.enqueueDueHubExpiryReminders(now);
   } catch (error) {
@@ -211,7 +211,7 @@ export async function runDailyMaintenance(
     failedSteps.push("hub_reminders");
   }
 
-  // HUB-D29: the bot's reminder in a closed cohort's chat a day before the Plus Hub ends.
+  // The bot's reminder in a closed cohort's chat a day before the Plus Hub ends.
   try {
     cohortRemindersResult = await steps.enqueueDueCohortGraceReminders(now);
   } catch (error) {
@@ -284,8 +284,8 @@ export async function runDailyMaintenance(
     }
   }
 
-  // HARD-03: after revocation, which may still need an issued link, erase the
-  // clear links that can no longer be used.
+  // After revocation, which may still need an issued link, erase the clear links that
+  // can no longer be used.
   try {
     spentInviteLinksResult = await steps.eraseSpentTelegramAccessTokenValues(now);
   } catch (error) {

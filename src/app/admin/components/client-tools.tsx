@@ -23,7 +23,7 @@ import {
 } from "../ui/primitives";
 
 /*
- * Anna's tools in «Клиенты» (owner decisions 2026-12-12, mockups approved): the
+ * the admin's tools in «Клиенты»: the
  * contacts dialog for editing and adding, her marks and their settings, her note.
  * Results are toasts in the section; what a field needs stays at the field.
  */

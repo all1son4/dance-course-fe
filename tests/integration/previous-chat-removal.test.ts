@@ -123,7 +123,7 @@ const joinNewCohort = async (record: PaymentRecordSnapshot, newChat: string) => 
   });
 };
 
-test("HUB-D44 on: joining cohort #3 by one's own invite removes the member from #2", async (t) => {
+test("previous-chat removal on: joining cohort #3 by one's own invite removes the member from #2", async (t) => {
   const calls = stubTelegram(t, "member");
   const { cleanup, newChat, previousChat, record } = await setUp(true);
   try {
@@ -148,7 +148,7 @@ test("HUB-D44 on: joining cohort #3 by one's own invite removes the member from 
   }
 });
 
-test("HUB-D44 off (the default): the member stays in the previous chat", async (t) => {
+test("previous-chat removal off (the default): the member stays in the previous chat", async (t) => {
   const calls = stubTelegram(t, "member");
   const { cleanup, newChat, record } = await setUp(false);
   try {

@@ -65,8 +65,8 @@ test("two events of one new buyer at the same moment leave one customer", async 
   }
 });
 
-// The client base (owner, 2026-12-12): a payment fills only empty fields, so a
-// name or country Anna corrected stays; the purchase keeps what was typed.
+// The client base: a payment fills only empty fields, so a name or country the admin
+// corrected stays; the purchase keeps what was typed.
 test("a payment of a known client fills only empty fields of the record", async () => {
   const run = randomUUID().slice(0, 8);
   const email = `fill-${run}@example.test`;

@@ -2,9 +2,9 @@ import { routing } from "@/i18n/routing";
 import { PAYMENT_CHECKOUT_DRAFT_STORAGE_KEY } from "@/lib/payment-draft";
 
 /**
- * Bumped from v1 on 2026-08-28: the Analytics category grew from aggregated
- * Vercel Analytics to Mixpanel with a browser identifier and masked session
- * replay, so earlier choices no longer cover it and everyone is asked again.
+ * Bumped from v1 when the Analytics category grew from aggregated Vercel Analytics to
+ * Mixpanel with a browser identifier and masked session replay, so earlier choices no
+ * longer cover it and everyone is asked again.
  */
 export const COOKIE_CONSENT_STORAGE_KEY = "cookie-consent:v2";
 const LEGACY_COOKIE_CONSENT_STORAGE_KEYS = ["cookie-consent:v1"];

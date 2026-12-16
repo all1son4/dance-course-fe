@@ -10,7 +10,7 @@ import {
 } from "@/lib/signup-forms/submission";
 
 /*
- * What Anna types in the client base, checked the way the sign-up form checks it:
+ * What the admin types in the client base, checked the way the sign-up form checks it:
  * the same name, email and handle rules, so a client she adds by hand looks like
  * one a form brought. Field errors come back by field, for the dialog to show.
  */
@@ -86,8 +86,8 @@ export const parseClientContacts = (
 };
 
 /**
- * Whether a stored Instagram or Telegram value is a handle. Old invitations kept
- * Anna's «Для кого» label in the Telegram field and early payments a name or an
+ * Whether a stored Instagram or Telegram value is a handle. Old invitations kept the
+ * admin's «Для кого» label in the Telegram field and early payments a name or an
  * address: those are not handles and are never shown or offered as one.
  */
 export const isNetworkHandle = (
@@ -101,7 +101,7 @@ export const isNetworkHandle = (
     : validateSignupInstagram(raw) === null;
 };
 
-/** How the card compares values, and keeps the ones Anna turned down. */
+/** How the card compares values, and keeps the ones the admin turned down. */
 export const choiceKey = (value: string) =>
   value.trim().replace(/^@+/u, "").toLowerCase();
 
@@ -117,7 +117,7 @@ export const parseClientMarkLabel = (value: unknown): string | null => {
   return label && label.length <= CLIENT_MARK_LABEL_MAX ? label : null;
 };
 
-/** Why Anna keeps someone one more year: required, one line. */
+/** Why the admin keeps someone one more year: required, one line. */
 export const parseClientKeepReason = (value: unknown): string | null => {
   const reason = text(value).replace(/\s+/gu, " ").trim();
   return reason && reason.length <= CLIENT_KEEP_REASON_MAX ? reason : null;

@@ -23,7 +23,7 @@ import {
 } from "../ui/primitives";
 
 /*
- * One of the form's own questions (mockup AdminQuestion): the wording in
+ * One of the form's own questions: the wording in
  * English with optional Russian and Polish, how people answer (a line or a large
  * field of text; one option or several) and whether it is required. Option codes
  * travel with the options, so an edit never re-points old answers.

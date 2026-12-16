@@ -44,7 +44,7 @@ const stubTelegram = (context: TestContext) =>
     });
   });
 
-test("HUB-D49: a new Plus buyer outside the Hub gets the Hub invite at payment, before the start", async (t) => {
+test("a new Plus buyer outside the Hub gets the Hub invite at payment, before the start", async (t) => {
   stubTelegram(t);
   const mainChat = `plus_hub_main_${randomUUID()}`;
   const hubChat = `plus_hub_hub_${randomUUID()}`;
@@ -76,7 +76,7 @@ test("HUB-D49: a new Plus buyer outside the Hub gets the Hub invite at payment, 
     await client`UPDATE purchases SET online_group_cohort_id = ${cohort!.id}
       WHERE payment_intent_id = ${record.payment_intent_id}`;
 
-    // HUB-D49: both invites at payment; the days before the start are a gift.
+    // Both invites at payment; the days before the start are a gift.
     const atPayment = (await ensureOnlineGroupAccessForPayment(record)) ?? [];
     const main = atPayment.find((access) => access.accessKey === "main-group");
     const hub = atPayment.find((access) => access.accessKey === "inspiration-hub");

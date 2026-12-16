@@ -94,7 +94,7 @@ test("Telegram DB projections preserve every field, empty values and snapshot pr
       token_value: "fixture_bearer+/=",
       used_at: createdAt,
     };
-    // HARD-03: a used token keeps every field except its clear link.
+    // A used token keeps every field except its clear link.
     assert.deepEqual(await upsertTelegramAccessTokenRecord(populatedToken), {
       ...populatedToken,
       token_value: "",

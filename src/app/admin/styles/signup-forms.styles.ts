@@ -5,11 +5,10 @@ import { hitArea } from "@/styles/mixins/hitArea";
 import { fieldFocus, focusVisible, IconButton } from "../ui/primitives";
 
 /*
- * «Формы записи» (mockups AdminList / AdminEditor / AdminAnswers / AdminMobile,
- * owner-approved 2026-11-29). Buttons tell their job apart by tone: one wine
+ * «Формы записи». Buttons tell their job apart by tone: one wine
  * primary per screen, «Ответы» soft wine with its count, open green, close amber,
  * a new round blue, a filter a dashed toggle. The answers table paints a whole
- * row softly by its mark (owner, 2026-11-30), like conditional formatting.
+ * row softly by its mark, like conditional formatting.
  */
 
 /* ---------- Buttons ---------- */

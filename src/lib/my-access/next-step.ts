@@ -11,7 +11,7 @@ import type { MyAccessSnapshot } from "./cards";
  * «Дальше»: the Online Group cycle on sale now, when the customer is not in it yet.
  * A member of an earlier cycle gets the renewal of her tariff (the campaign the
  * cycle's closure post links to); anyone else gets the group page. The renewal
- * checkout still checks her Telegram membership (HUB-D16): this card grants nothing.
+ * checkout still checks the Telegram membership: this card grants nothing.
  */
 
 export const ONLINE_GROUP_PAGE_HREF = "/online/group";
@@ -24,7 +24,7 @@ export type MyAccessRenewalCampaign = {
 
 /** The cycle on sale and the active renewal campaigns from her cycles into it. */
 export type MyAccessNextCohort = {
-  /** How long the cycle runs, as set in the admin (HUB-D50). */
+  /** How long the cycle runs, as set in the admin. */
   durationWeeks: number;
   id: string;
   startsAt: Date;
@@ -88,8 +88,8 @@ export const buildMyAccessNextStep = (
 };
 
 /**
- * The cohorts whose chat a renewal checks (HUB-D16) and where this customer is a
- * member of record: joined, and the access not over (a member leaves with it).
+ * The cohorts whose chat a renewal checks and where this customer is a member of record:
+ * joined, and the access not over (a member leaves with it).
  */
 export const getMyAccessMemberCohortIds = (snapshot: MyAccessSnapshot, now: Date) => {
   const cohorts = new Map(snapshot.cohorts.map((cohort) => [cohort.id, cohort]));

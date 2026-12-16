@@ -8,8 +8,7 @@ import pl from "@/messages/pl.json";
 import ru from "@/messages/ru.json";
 
 // The message keys are not typed, so a key the page asks for but no locale has
-// renders as its raw path («MyAccessPage.term.since» in the «Дальше» card, seen
-// on prod 2026-11-26). Every literal key of the «Мой доступ» page must exist in
+// renders as its raw path («MyAccessPage.term.since» in the «Дальше» card). Every literal key of the «Мой доступ» page must exist in
 // all three languages; template keys (`cards.chips.${chip}`) are left to the
 // card tests.
 const ACCESS_DIR = path.join(process.cwd(), "src/app/[locale]/access");

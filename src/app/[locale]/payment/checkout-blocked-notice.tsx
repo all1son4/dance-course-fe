@@ -33,7 +33,8 @@ export const CheckoutBlockedNotice = ({
   const commonT = useTranslations("Common");
 
   switch (reason) {
-    // The pay link of an invitation once paid, or closed by Anna: say so, nothing to buy.
+    // The pay link of an invitation once paid, or closed by the admin: say so, nothing
+    // to buy.
     case "invitation_paid":
       return (
         <SalesClosedNotice>

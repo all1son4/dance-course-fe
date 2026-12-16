@@ -13,7 +13,7 @@ import { createTestTelegramUserIdPair } from "../helpers/telegram-user-id";
 import { getRequiredTestDatabaseUrl } from "../helpers/test-database";
 
 // Characterisation of channel joins and leaves (choreo / lifetime) as the Telegram
-// webhook drives them today (HARD-05).
+// webhook drives them today.
 
 const databaseUrl = getRequiredTestDatabaseUrl();
 process.env.DATABASE_ENV = "development";

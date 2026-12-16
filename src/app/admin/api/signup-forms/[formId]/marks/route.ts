@@ -12,7 +12,7 @@ import {
 
 export const runtime = "nodejs";
 
-/** «+ Отметка»: Anna's own word for a column of ticks in the answers table. */
+/** «+ Отметка»: the admin's own word for a column of ticks in the answers table. */
 export async function POST(
   request: Request,
   { params }: { params: Promise<{ formId: string }> },

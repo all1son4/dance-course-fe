@@ -11,11 +11,11 @@ export const BIRTHDAY_POPUP_STORAGE_KEY = "birthday-popup:v1";
 export const BIRTHDAY_POPUP_UPDATED_EVENT = "birthday-popup-updated";
 
 /**
- * Master switch. Off, the campaign is retired in a single deploy: the popup
- * never appears and the drop page answers 404. The product itself stays in the
- * catalogue for its buyers. The locale layout mounts the popup and ships its
- * messages only while this is on. The card on /online and the sitemap entry
- * were removed on 2026-12-09; bring them back from git history with the flag.
+ * Master switch. Off, the campaign is retired in a single deploy: the popup never
+ * appears and the drop page answers 404. The product itself stays in the catalogue for
+ * its buyers. The locale layout mounts the popup and ships its messages only while this
+ * is on. The card on /online and the sitemap entry are gone and would have to come back
+ * with the flag.
  */
 export const BIRTHDAY_CAMPAIGN_ENABLED = false;
 

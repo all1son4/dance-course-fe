@@ -2,7 +2,7 @@ import { customers } from "./schema";
 import type { DatabaseExecutor } from "./transaction";
 
 /*
- * Joined records of one person (owner decisions 2026-12-12). A record points at
+ * Joined records of one person. A record points at
  * the record it was joined to (`merged_into_id`); the person is the record at the
  * top and everyone under it, however deep. Unjoining clears one pointer, so the
  * record comes back with whatever was joined to it, exactly as before. Each record

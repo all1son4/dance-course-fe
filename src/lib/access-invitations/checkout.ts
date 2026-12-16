@@ -13,7 +13,7 @@ import { getStripeServer } from "@/lib/stripe-checkout";
 import type { InvitationPayment } from "./payment";
 
 /*
- * The checkout of an invitation's pay link (owner, 2026-12-13): one open
+ * The checkout of an invitation's pay link: one open
  * PaymentIntent per invitation at a time. A new checkout closes the previous one;
  * one already at the bank or paid keeps the invitation, and the new one is closed
  * at once — so Stripe can take the money for an invitation only once.

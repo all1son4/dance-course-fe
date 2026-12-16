@@ -1,13 +1,13 @@
 import { logSafeError } from "@/lib/safe-error-log";
 const resendApiKey = process.env.RESEND_API_KEY?.trim() ?? "";
 /**
- * Two senders (owner, 2026-11-18): payments — the purchase email with its invoice
- * and the monthly report — come from RESEND_BILLING_EMAIL; reminders, broadcasts,
- * access notices and the «Мой доступ» link from RESEND_HELLO_EMAIL. Until those
- * are set, the old single RESEND_FROM_EMAIL stands in for both. Read on each send,
- * so a variable added in Vercel works from the next deployment without code. With
- * none of them set the send fails with its own code instead of going out from
- * Resend's test address, which only reaches the account owner (audit 2026-08-16).
+ * Two senders: payments — the purchase email with its invoice and the monthly report —
+ * come from RESEND_BILLING_EMAIL; reminders, broadcasts, access notices and the «Мой
+ * доступ» link from RESEND_HELLO_EMAIL. Until those are set, the old single
+ * RESEND_FROM_EMAIL stands in for both. Read on each send, so a variable added in Vercel
+ * works from the next deployment without code. With none of them set the send fails with
+ * its own code instead of going out from Resend's test address, which only reaches the
+ * account owner.
  */
 export type ResendSender = "billing" | "hello";
 

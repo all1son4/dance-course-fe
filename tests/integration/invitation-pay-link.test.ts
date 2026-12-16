@@ -13,7 +13,7 @@ import { createEmptyPaymentRecord } from "@/lib/payment-record";
 import { getRequiredTestDatabaseUrl } from "../helpers/test-database";
 
 /*
- * The pay link of an invitation (owner, 2026-12-13) against PostgreSQL: the
+ * The pay link of an invitation against PostgreSQL: the
  * PaymentIntent route with closed sales and one open checkout per invitation, the
  * payment written as a plain sale that names its invitation (no cohort, no access),
  * the invitation turning «paid on the site», and the marks around it. Stripe is a

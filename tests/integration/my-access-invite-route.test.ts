@@ -10,8 +10,7 @@ import { createMyAccessToken } from "@/lib/my-access/link";
 import { getRequiredTestDatabaseUrl } from "../helpers/test-database";
 
 /*
- * «Прислать новую ссылку» on «Мой доступ», `/api/access/invite` (audit 2026-12-08,
- * section 5): only a signed link opens it, and only for a card on that person's own
+ * «Прислать новую ссылку» on «Мой доступ», `/api/access/invite`: only a signed link opens it, and only for a card on that person's own
  * page that offers a new link right now. Anything else stops before an email, a
  * Telegram call or a write. Customers carry this run's email domain and are
  * deleted afterwards.

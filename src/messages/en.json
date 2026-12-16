@@ -4,7 +4,7 @@
       "default": "Anna Strok | Frame Up Strip",
       "template": "%s | Anna Strok"
     },
-    "description": "Frame Up Strip with Anna Strok: online courses in Telegram with feedback, a beginner group and Impro Room practice in Warsaw.",
+    "description": "Frame Up Strip with Anna Strok: online courses in Telegram with feedback, the Beginners+ group and Impro Room practice in Warsaw.",
     "applicationName": "Anna Strok",
     "siteName": "Anna Strok | Frame Up Strip",
     "ogImageAlt": "Anna Strok, Frame Up Strip dancer and teacher",
@@ -48,8 +48,8 @@
       },
       "offline": {
         "title": "Frame Up Strip Dance Classes in Warsaw",
-        "description": "Frame Up Strip in Warsaw with Anna Strok: a beginner group in Wola, no dance experience needed, plus Impro Room sessions to explore improvisation.",
-        "ogImageAlt": "Anna Strok: beginner group and Impro Room in Warsaw",
+        "description": "Frame Up Strip in Warsaw with Anna Strok: the Beginners+ group in Wola for dancers with some experience, plus Impro Room sessions to explore improvisation.",
+        "ogImageAlt": "Anna Strok: Beginners+ group and Impro Room in Warsaw",
         "heroImageAlt": "Anna Strok on a stool in platform heels, one arm raised"
       },
       "privacyPolicy": {
@@ -181,7 +181,7 @@
     "items": {
       "1": {
         "question": "Is Frame Up suitable if I have never danced before?",
-        "answer": "Yes, this style is beginner-friendly. No dance experience is needed for the beginner group in Warsaw: you can join from January, with classes on Fridays 18:00–19:00 in Wola. You can find the details and registration form on the Offline page. You can also start with the online beginner course “First Touch”. The main thing is your willingness to try and enjoy the process."
+        "answer": "Yes, this style is beginner-friendly. You can start from scratch with the online beginner course “First Touch” or with private lessons. The Beginners+ group in Warsaw is for dancers with some experience in strip, exotic pole dance or other dance styles: you can join from January, with classes on Fridays 18:00–19:00 in Wola. You can find the details and registration form on the Offline page. The main thing is your willingness to try and enjoy the process."
       },
       "2": {
         "question": "What should I bring to class?",
@@ -201,7 +201,7 @@
       },
       "6": {
         "question": "What skill levels are available?",
-        "answer": "<strong>In Warsaw</strong>, there is a beginner group to learn from scratch: you can join from January, with classes on Fridays 18:00–19:00. Impro Room sessions offer improvisation practice. Private lessons are suitable for any level.\n\n<strong>Online</strong>, beginners can start with the First Touch course. The online group and choreography video tutorials are designed for intermediate dancers and above."
+        "answer": "<strong>In Warsaw</strong>, there is the Beginners+ group for dancers with some experience: you can join from January, with classes on Fridays 18:00–19:00. Impro Room sessions offer improvisation practice. Private lessons are suitable for any level.\n\n<strong>Online</strong>, beginners can start with the First Touch course. The online group and choreography video tutorials are designed for intermediate dancers and above."
       },
       "7": {
         "question": "Can I train if my movement isn't fluid yet?",
@@ -319,8 +319,8 @@
         "subtitle": "Warsaw, Poland",
         "items": {
           "1": {
-            "highlight": "Beginner group",
-            "text": "learn from scratch"
+            "highlight": "Beginners+",
+            "text": "group for dancers with some experience"
           },
           "3": {
             "highlight": "Impro Room",
@@ -393,7 +393,7 @@
       "paragraphs": {
         "1": "In the studio you feel the energy of the people around you, pick up the rhythm faster and open up with more confidence. Every movement becomes stronger when the group supports and inspires you.",
         "2": "Offline classes help you feel your body more deeply, improve your technique and get the emotional boost that's often missing online. You don't just repeat movements — you live the dance.",
-        "3": "Start with the beginner group in Warsaw: join from January, Fridays 18:00–19:00 in Wola. No dance experience needed. For improvisation practice, join Impro Room."
+        "3": "If you already have some dance experience, come to the Beginners+ group in Warsaw: join from January, Fridays 18:00–19:00 in Wola. For improvisation practice, join Impro Room."
       },
       "button": "More about groups",
       "imageAlt": "Studio class photo"
@@ -403,7 +403,7 @@
     "hero": {
       "title": "Offline classes",
       "location": "Warsaw, Poland",
-      "description": "Start Frame Up Strip from scratch in the beginner group in Warsaw — no dance experience needed. For more practice and freedom in movement, join the Impro Room sessions."
+      "description": "If you already have some dance experience, join the Beginners+ group in Warsaw to build on the basics and gain confidence in heels. For more practice and freedom in movement, join the Impro Room sessions."
     },
     "cards": {
       "common": {
@@ -415,8 +415,8 @@
         "fullButton": "No places left"
       },
       "fromZero": {
-        "title": "Beginner group",
-        "description": "A group for those starting Frame Up Strip from scratch. No dance experience needed.",
+        "title": "Beginners+",
+        "description": "A group for dancers with some experience in strip, exotic pole dance or other dance styles. We’ll build on the basics, develop strength and body control, and learn to dance with more confidence in heels.",
         "startLabel": "Join",
         "startValue": "From January",
         "schedule": {

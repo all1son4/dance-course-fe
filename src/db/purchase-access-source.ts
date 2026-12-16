@@ -92,13 +92,13 @@ export async function recordPurchaseTelegramOwnerInTransaction(
 
 /**
  * The Hub included in Plus joins the period model as soon as the purchase names its
- * cohort (owner, 2026-11-26: before 4.0 sales): it ends at the cohort's closure plus
- * the 7-day grace, and keeps its member from payment (`hub-access-coverage`). The
- * row may not exist yet, since the invite writer creates it, so it is inserted here
- * and the invite writer's later upsert keeps the classification
- * (`keepClassifiedAccessPeriod`). A legacy row the invite writer made first is
- * classified in place. A cohort already closed gives its recorded access end, the
- * same date its closure wrote on every other Plus Hub. Replays change nothing.
+ * cohort (before 4.0 sales): it ends at the cohort's closure plus the 7-day grace, and
+ * keeps its member from payment (`hub-access-coverage`). The row may not exist yet,
+ * since the invite writer creates it, so it is inserted here and the invite writer's
+ * later upsert keeps the classification (`keepClassifiedAccessPeriod`). A legacy row the
+ * invite writer made first is classified in place. A cohort already closed gives its
+ * recorded access end, the same date its closure wrote on every other Plus Hub. Replays
+ * change nothing.
  */
 async function classifyPlusHubRightInTransaction(
   tx: DatabaseTransaction,
@@ -234,10 +234,9 @@ export async function recordOnlineGroupPurchaseSourceInTransaction(
       ? null
       : await recordPurchaseTelegramOwnerInTransaction(tx, purchase.id, owner);
 
-  // HUB-D24 and section 8: a Plus bought while the buyer's Hub runs, or within the
-  // 7-day grace after the previous Plus, keeps the Hub until the new cohort starts.
-  // Without a known owner, or with nothing to bridge, no bridge is written; a replay
-  // returns the stored one.
+  // A Plus bought while the buyer's Hub runs, or within the 7-day grace after the
+  // previous Plus, keeps the Hub until the new cohort starts. Without a known owner, or
+  // with nothing to bridge, no bridge is written; a replay returns the stored one.
   if (
     isOnlineGroupLibraryOfferId(purchase.offerExternalId ?? "") &&
     purchase.succeededAt
@@ -252,9 +251,8 @@ export async function recordOnlineGroupPurchaseSourceInTransaction(
 }
 
 /**
- * The account under which the same customer already sits in the Hub (HUB-D35): no
- * join event will come for them, so the earlier binding names the owner. Several
- * accounts name nobody.
+ * The account under which the same customer already sits in the Hub: no join event will
+ * come for them, so the earlier binding names the owner. Several accounts name nobody.
  */
 async function findActiveHubMemberOfCustomer(
   tx: DatabaseTransaction,
@@ -292,10 +290,10 @@ async function findActiveHubMemberOfCustomer(
 }
 
 /**
- * A Hub purchase gets its owner (А5) and then its paid period. The owner is the
- * account confirmed before payment, else the account the customer already uses in
- * the Hub; without either the period counts from payment and the owner is written at
- * the first join. Idempotent: a replay returns the stored period.
+ * A Hub purchase gets its owner and then its paid period. The owner is the account
+ * confirmed before payment, else the account the customer already uses in the Hub;
+ * without either the period counts from payment and the owner is written at the first
+ * join. Idempotent: a replay returns the stored period.
  */
 export async function ensureHubPurchaseAccessInTransaction(
   tx: DatabaseTransaction,

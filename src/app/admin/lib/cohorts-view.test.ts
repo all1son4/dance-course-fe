@@ -27,7 +27,7 @@ test("the invited of a cohort by how they paid: only what there is, nothing with
     "Среди приглашённых: 5 оплачено вне сайта, 2 оплатят позже.",
   );
   assert.equal(line(3, 0, 1, 0), "Среди приглашённых: 1 подарок, 2 без отметки.");
-  // Paid later through the pay link: counted apart from Anna's own marks.
+  // Paid later through the pay link: counted apart from the admin's own marks.
   assert.equal(
     line(4, 1, 0, 1, 2),
     "Среди приглашённых: 2 оплачены на сайте, 1 оплачено вне сайта, 1 оплатит позже.",

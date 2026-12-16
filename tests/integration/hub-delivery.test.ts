@@ -62,7 +62,7 @@ function stubTelegram(context: TestContext): TelegramCall[] {
   return calls;
 }
 
-/** A paid full-price Hub purchase whose access job (А4) has run. */
+/** A paid full-price Hub purchase whose access job has run. */
 async function buyHub(hubChatId: string) {
   const paymentIntentId = `pi_hub_delivery_${randomUUID()}`;
   const checkoutSessionId = `checkout_${randomUUID()}`;
@@ -138,7 +138,7 @@ test("Hub purchase → invite in email and on the success page → join → remo
     );
     assert.ok(paymentRecord);
 
-    // No main-group right is created for a Hub purchase (А9).
+    // No main-group right is created for a Hub purchase.
     const [rights] = await client<{ keys: string[] }[]>`
       SELECT array_agg(access_key ORDER BY access_key) AS keys FROM access_entitlements
       WHERE purchase_id = ${purchase.purchaseId}`;
@@ -315,7 +315,7 @@ test("a different account cannot use the Hub invite", async (t) => {
   });
 });
 
-test("the admin reissues a fresh invite after the first one was used (HUB-D38)", async (t) => {
+test("the admin reissues a fresh invite after the first one was used", async (t) => {
   const calls = stubTelegram(t);
   await withHubChat(async (hubChatId) => {
     const purchase = await buyHub(hubChatId);

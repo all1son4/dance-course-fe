@@ -9,7 +9,7 @@ import { getDatabaseClient } from "@/db/client";
 import { getRequiredTestDatabaseUrl } from "../helpers/test-database";
 
 /*
- * Anna's tools in the client base against a real database: the note, contacts
+ * the admin's tools in the client base against a real database: the note, contacts
  * she corrects (one record per address), people she adds by hand (their 24 months
  * start that day), «Взять это», and her marks (unique by name, colour by position,
  * ticks gone with the mark). Invented people only.

@@ -44,15 +44,15 @@ export const signupFormEndpoint = (formId: string, ...rest: string[]) =>
 export const openSignupPreview = (formId: string) =>
   window.open(signupFormEndpoint(formId, "preview"), "_blank", "noopener");
 
-/** The offline cards a form can stand on, by the name Anna knows them. */
+/** The offline cards a form can stand on, by the name the admin knows them. */
 export const SIGNUP_PLACE_NAMES: Record<"impro-room" | "offline-beginners", string> = {
   "impro-room": "Impro Room",
-  "offline-beginners": "Начинающая группа",
+  "offline-beginners": "Beginners+",
 };
 
 /*
  * Where the form shows on the site, said as a phrase rather than «Продукт · …»
- * (owner, 2026-12-07: no dot-joined labels).
+ * (no dot-joined labels).
  */
 export const bindingLabel = (binding: SignupBinding) =>
   binding.kind === "product"
@@ -83,8 +83,8 @@ export const bindingFromValue = (value: string) => {
 };
 
 /**
- * The language tabs of the texts Anna writes. English is required and stands in
- * for an empty translation; the panel's own note says so, not the tab.
+ * The language tabs of the texts the admin writes. English is required and stands in for
+ * an empty translation; the panel's own note says so, not the tab.
  */
 export type SignupLang = "en" | "pl" | "ru";
 export const SIGNUP_LANG_TABS: Array<{ id: SignupLang; label: string }> = [
@@ -96,7 +96,7 @@ export const SIGNUP_LANG_TABS: Array<{ id: SignupLang; label: string }> = [
 export const formTitle = (form: { titleEn: string; titleRu: string | null }) =>
   form.titleRu || form.titleEn;
 
-/** The state as Anna reads it on a card: «Открыта · до 20 декабря, 23:59». */
+/** The state as the admin reads it on a card: «Открыта · до 20 декабря, 23:59». */
 export const phaseLabel = (
   phase: SignupFormPhase,
   round: { closesAt: string | null } | null,
@@ -163,7 +163,7 @@ export const answersLeaveText = (count: number, roundLabel: string) =>
   `${answersCountText(count)} набора «${roundLabel}» ${plural(count, "уйдёт", "уйдут", "уйдут")} в архив этой формы`;
 
 /*
- * Row colours (owner, 2026-11-30): a mark tints the whole row softly, the way a
+ * Row colours: a mark tints the whole row softly, the way a
  * conditional format does in Google Sheets. «Оплачено» is green and wins; then
  * the first ticked mark in the form's order. A mark's tone follows its position,
  * which only grows, so removing one mark never repaints the others.
@@ -203,7 +203,7 @@ export const rowTone = (
   return first ? markTone(first) : null;
 };
 
-/** Error codes from the API, as Anna reads them. */
+/** Error codes from the API, as the admin reads them. */
 export const SIGNUP_ERROR_TEXTS: Record<string, string> = {
   answer_duplicate: "Этот человек уже есть в наборе: та же почта или тот же Instagram.",
   binding_invalid: "Такой привязки нет. Обнови страницу и выбери снова.",

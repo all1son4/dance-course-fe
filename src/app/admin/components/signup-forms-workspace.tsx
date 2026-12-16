@@ -60,7 +60,7 @@ import { BindingSelect, useOpenRound } from "./signup-forms-shared";
 
 /*
  * «Формы записи»: the list of forms, a form's editor and its answers, one at a
- * time. The section keeps its own small router so a back step lands where Anna
+ * time. The section keeps its own small router so a back step lands where the admin
  * came from; every view loads its own data.
  */
 

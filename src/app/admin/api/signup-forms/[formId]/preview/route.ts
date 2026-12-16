@@ -22,9 +22,9 @@ const redirectTo = (path: string, request: Request) =>
   });
 
 /**
- * «Предпросмотр»: a fresh two-hour link at the moment Anna clicks, so an admin
- * tab left open since the morning never opens an expired one. A signed-out tab
- * goes to the admin's sign-in.
+ * «Предпросмотр»: a fresh two-hour link at the moment the admin clicks, so an admin tab
+ * left open since the morning never opens an expired one. A signed-out tab goes to the
+ * admin's sign-in.
  */
 export async function GET(request: Request, { params }: Context) {
   if (!isAdminRequestAuthenticated(request)) {

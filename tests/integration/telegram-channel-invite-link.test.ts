@@ -17,8 +17,8 @@ import type { TelegramAccessTokenRecord } from "@/lib/telegram/access-records";
 import { createTestTelegramUserIdPair } from "../helpers/telegram-user-id";
 import { getRequiredTestDatabaseUrl } from "../helpers/test-database";
 
-// Characterisation of the choreo / first-touch / lifetime channel link as it is
-// issued today (HARD-05): the behaviour must survive moving the code around.
+// Characterisation of the choreo / first-touch / lifetime channel link as it is issued
+// today: the behaviour must survive moving the code around.
 
 const databaseUrl = getRequiredTestDatabaseUrl();
 process.env.DATABASE_ENV = "development";

@@ -32,7 +32,7 @@ const isUsablePaidRight = and(
 );
 
 /**
- * Picks the right a new paid Hub period must follow (HUB-D15).
+ * Picks the right a new paid Hub period must follow.
  *
  * 1. The owner's current standalone chain wins: the tail of a chain that is still
  *    awaiting dates or ends after checkedAt. An awaiting tail counts as the latest.

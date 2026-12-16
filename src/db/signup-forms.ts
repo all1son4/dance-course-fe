@@ -46,12 +46,12 @@ type SignupRoundPayment = {
 };
 
 /**
- * The site purchases that pay for an answer's seat: the form's product, bought on
- * the site by the same email or Instagram while the round was the current one
- * (from its opening until it went to the archive, so a later cohort's purchase
- * never shows as paid in an older round). Null when the form has no product
- * (offline places are paid only by Anna's tick). The purchase's handle is
- * compared the way the form stores one: lower case, no «@».
+ * The site purchases that pay for an answer's seat: the form's product, bought on the
+ * site by the same email or Instagram while the round was the current one (from its
+ * opening until it went to the archive, so a later cohort's purchase never shows as paid
+ * in an older round). Null when the form has no product (offline places are paid only by
+ * the admin's tick). The purchase's handle is compared the way the form stores one:
+ * lower case, no «@».
  *
  * One purchase pays one seat. The email decides first: a gift bought with the
  * buyer's own email and a friend's Instagram pays the buyer's answer when the
@@ -87,7 +87,7 @@ const sitePurchasesOfAnswer = ({
 /**
  * An invitation to the form's product marked «Оплачено вне сайта», sent to the same
  * email while the round was the current one. Read live, like a site purchase: marked
- * otherwise again, it pays for nothing, and Anna's own tick stays hers.
+ * otherwise again, it pays for nothing, and the admin's own tick stays.
  */
 const offsiteInvitationsOfAnswer = ({
   archivedAt,
@@ -129,10 +129,10 @@ const paidLinkInvitationsOfAnswer = ({
     : null;
 
 /**
- * «Оплачено» for an answer: Anna ticked it, the same email or Instagram bought the
- * form's product on the site after the round opened, or the same email was invited to
- * it and paid past the site or through its pay link. A form bound to a place
- * (offline) is paid only by her tick.
+ * «Оплачено» for an answer: the admin ticked it, the same email or Instagram bought the
+ * form's product on the site after the round opened, or the same email was invited to it
+ * and paid past the site or through its pay link. A form bound to a place (offline) is
+ * paid only by the admin's tick.
  */
 export const signupAnswerIsPaid = (round: SignupRoundPayment) => {
   const exists = (from: SQL | null) =>

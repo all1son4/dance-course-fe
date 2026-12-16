@@ -32,8 +32,8 @@ type RequestLinkFormProps = {
 };
 
 /**
- * «Прислать ссылку» (HUB-D30): one field, one answer for every address, so the page
- * never tells whether someone bought anything.
+ * «Прислать ссылку»: one field, one answer for every address, so the page never tells
+ * whether someone bought anything.
  */
 export default function RequestLinkForm({ locale, texts }: RequestLinkFormProps) {
   const [email, setEmail] = useState("");

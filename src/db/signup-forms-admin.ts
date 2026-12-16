@@ -46,7 +46,7 @@ import type { DatabaseTransaction } from "./transaction";
  * marks, the round's open/close/next, and the answers table. The public side
  * (readSignupFormPage, submitSignupAnswer) stays in `./signup-forms`.
  *
- * A seat is a paid answer (owner, 2026-11-30): Anna's «оплачено» tick or a site
+ * A seat is a paid answer: the admin's «оплачено» tick or a site
  * purchase of the bound product after the round opened — the same rule the
  * public page counts with. Every change to a form locks its row first, so two
  * saves never interleave, and a refusal comes back as an error code the admin
@@ -691,9 +691,9 @@ export async function closeSignupForm(
 }
 
 /**
- * «Новый набор»: the current round goes to the form's archive with its answers,
- * and a new closed round starts with the same seat limit and no end date, so the
- * seat count and the repeat guard begin again. Anna sets the date and opens it.
+ * «Новый набор»: the current round goes to the form's archive with its answers, and a
+ * new closed round starts with the same seat limit and no end date, so the seat count
+ * and the repeat guard begin again. The admin sets the date and opens it.
  */
 export async function startNextSignupRound(
   formId: string,
@@ -734,7 +734,7 @@ export async function deleteSignupForm(formId: string): Promise<SignupAdminResul
 
 /* ---------- Questions ---------- */
 
-/** Questions change only while the round is closed (owner, 2026-11-29). */
+/** Questions change only while the round is closed. */
 const lockFormForQuestions = async (tx: DatabaseTransaction, formId: string) => {
   const locked = await lockForm(tx, formId);
   if (!locked) return refuse("not_found");
@@ -911,11 +911,10 @@ const roundEraseAfter = (now: Date) =>
   sql<string | null>`(${roundClosedAt(now)} + ${retentionInterval})`;
 
 /**
- * Nightly: deletes the answers (with their values and ticks) of every round
- * that stopped taking answers 12 months ago. Forms, rounds and questions stay,
- * and each answer's client keeps a short line of it (owner, 2026-12-12): the
- * form, the round, the day and whether it was paid. One round at a time, its
- * lines and its deletion in one transaction.
+ * Nightly: deletes the answers (with their values and ticks) of every round that stopped
+ * taking answers 12 months ago. Forms, rounds and questions stay, and each answer's
+ * client keeps a short line of it: the form, the round, the day and whether it was paid.
+ * One round at a time, its lines and its deletion in one transaction.
  */
 export async function deleteExpiredSignupAnswers(now = new Date()): Promise<number> {
   const database = getDatabase();
@@ -1021,7 +1020,7 @@ export type SignupAnswersPage = {
     /** When these answers are deleted; null while the round still takes answers. */
     eraseAfter: Date | null;
   };
-  /** The form's tariffs by public id, for the row Anna adds by hand. */
+  /** The form's tariffs by public id, for the row the admin adds by hand. */
   tariffs: Array<{ id: string; label: string }>;
 };
 
@@ -1153,7 +1152,7 @@ export async function readSignupAnswers(
   };
 }
 
-/** A row Anna adds herself («+ Строка»): no consent version, no submission key. */
+/** A row added by hand («+ Строка»): no consent version, no submission key. */
 export async function addSignupAnswerByHand(
   formId: string,
   roundId: string,

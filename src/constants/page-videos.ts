@@ -16,7 +16,7 @@ export const PAGE_VIDEOS: Readonly<
   },
   "/videos/introduction_first_touch_ru.mp4": {
     poster: "/images/first_touch_poster.webp",
-    // Added as introduction_first_touch.mp4 and renamed on 2026-02-25.
+    // Added under an earlier file name.
     uploadDate: "2026-02-11T20:49:22+01:00",
     duration: "PT1M11S",
   },

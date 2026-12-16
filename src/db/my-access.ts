@@ -37,9 +37,9 @@ import {
 import type { DatabaseExecutor } from "./transaction";
 
 /*
- * Read-only queries of «Мой доступ» (HUB-D28). A person's purchases are the ones
+ * Read-only queries of «Мой доступ». A person's purchases are the ones
  * tied to any record of the person or, for older rows without that tie, to any of
- * their emails. Records Anna joined (client base, 2026-12-12) are one person here:
+ * their emails. Records the admin joined (client base) are one person here:
  * their purchases, cycles and stamps are shared, by whichever email the page opens.
  */
 

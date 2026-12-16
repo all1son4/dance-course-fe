@@ -1,5 +1,5 @@
 /*
- * Which records may be one person (owner, 2026-12-12: «только если аккуратное, с
+ * Which records may be one person («только если аккуратное, с
  * очень качественным алгоритмом распознания одинаковости людей»). Two labelled
  * levels, and every pair says what matched; nothing is ever joined here.
  *
@@ -286,8 +286,8 @@ export const comparePeople = (a: MatchPerson, b: MatchPerson): MatchPair | null 
 };
 
 /**
- * Every pair worth a look, «почти наверняка» first. `distinct` holds the pairs
- * Anna marked «это разные люди» (keys `a|b`, ordered) and never come back.
+ * Every pair worth a look, «почти наверняка» first. `distinct` holds the pairs the admin
+ * marked «это разные люди» (keys `a|b`, ordered) and never come back.
  */
 export const findSimilarPairs = (
   people: MatchPerson[],

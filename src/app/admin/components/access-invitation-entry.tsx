@@ -154,7 +154,7 @@ export const Entry = ({
         {!isLegacy && (
           <>
             <BlockLabel>Кому</BlockLabel>
-            {/* One fact per line: no dot-joined strings (owner, 2026-12-07). */}
+            {/* One fact per line: no dot-joined strings. */}
             <Meta>{entry.email}</Meta>
             {entry.locale && (
               <Meta>

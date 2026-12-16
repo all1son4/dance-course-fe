@@ -14,7 +14,7 @@ import type {
   LinkState,
 } from "./admin.types";
 
-// Anna works from Warsaw: every time in the admin is Warsaw time.
+// The admin works from Warsaw: every time in the admin is Warsaw time.
 export const formatDateTime = (value: string, timeZone = "Europe/Warsaw") => {
   const date = new Date(value);
 

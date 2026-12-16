@@ -367,10 +367,10 @@ export async function readAccessInvitation(
 /* ---------- The Telegram check of a renewal ---------- */
 
 /**
- * The cohort a renewed Hub follows, by the rules of the Hub special price (HUB-D17,
- * HUB-D36) with the database in place of the chat check: a running paid Hub takes
- * the chain itself; else a just-ended cohort where this account had Plus; else the
- * latest cohort where it has a purchase. Otherwise the 8 weeks count from today.
+ * The cohort a renewed Hub follows, by the rules of the Hub special price with the
+ * database in place of the chat check: a running paid Hub takes the chain itself; else a
+ * just-ended cohort where this account had Plus; else the latest cohort where it has a
+ * purchase. Otherwise the 8 weeks count from today.
  */
 async function findInvitationHubContinuationCohortId(
   tx: DatabaseTransaction,

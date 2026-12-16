@@ -23,7 +23,7 @@ const CLIENT_ID = "7000001";
 process.env.DATABASE_ENV = "development";
 process.env.DATABASE_DEV_DATABASE_URL = databaseUrl;
 process.env.RESEND_API_KEY = "re_invitation_fixture";
-// The sender has no built-in fallback since 2026-12-10.
+// The sender has no built-in fallback.
 process.env.RESEND_BILLING_EMAIL = "Anna Strok <billing@example.test>";
 process.env.ACCESS_LINK_SECRET = "access-invitation-integration-secret-0123456789";
 process.env.TELEGRAM_BOT_TOKEN = "123456:invitation-fixture";
@@ -155,7 +155,7 @@ const installProviders = (
     /** createChatInviteLink refuses (until `control.failInvites` is turned off). */
     failInvites?: boolean;
     memberOf?: Set<string>;
-    /** Telegram does not find the account in the chat: PARTICIPANT_ID_INVALID (prod, 2026-11-20). */
+    /** Telegram does not find the account in the chat: PARTICIPANT_ID_INVALID. */
     unknownAccount?: boolean;
   } = {},
 ) => {
@@ -663,7 +663,7 @@ test("revoking an unused joining invitation stops its links and its count", asyn
   assert.equal(entry?.note, "оплата наличными");
 });
 
-/* ---------- 2026-11-20: the renewal whose link never came ---------- */
+/* ---------- the renewal whose link never came ---------- */
 
 const renewalOf = async (
   name: string,
@@ -930,7 +930,7 @@ test("leaving the chat is not «in the chat»; «Проверить в Telegram�
   assert.equal(left.view.next, null);
   assert.equal(left.view.canResendLinks, true);
 
-  // Anna added the person back by hand: the live check records it.
+  // The admin added the person back by hand: the live check records it.
   memberOf.add(cohort.mainChatId);
   const { recheckInvitationMembership, sendInvitationLinks } =
     await import("@/lib/access-invitations/service");

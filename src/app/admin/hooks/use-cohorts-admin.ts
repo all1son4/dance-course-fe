@@ -137,7 +137,7 @@ export const useCohortsAdmin = ({
     return response.ok && response.data.status === "sent";
   };
 
-  /** HUB-D44: the per-cohort switch of the removal from the previous chat. */
+  /** The per-cohort switch of the removal from the previous chat. */
   const setPreviousChatRemoval = async (cohortId: string, enabled: boolean) => {
     const response = await requestAdminJson<{ enabled: boolean }>(
       ADMIN_API_ENDPOINTS.onlineGroupCohorts,
@@ -151,7 +151,7 @@ export const useCohortsAdmin = ({
     return response.ok;
   };
 
-  /** HUB-D50: the planned length of a cohort, in weeks. */
+  /** The planned length of a cohort, in weeks. */
   const setDurationWeeks = async (cohortId: string, durationWeeks: number) => {
     const response = await requestAdminJson<{ durationWeeks: number }>(
       ADMIN_API_ENDPOINTS.onlineGroupCohorts,

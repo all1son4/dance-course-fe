@@ -7,7 +7,7 @@ import { buildMyAccessEmailBlock } from "./my-access";
 /*
  * Admin invitations (Online Group Standard/Plus, the Hub on its own): the joining
  * email with the personal links, the renewal email with the page that confirms
- * Telegram, and the links after that check. Drafts for Anna to proofread; neutral
+ * Telegram, and the links after that check. Neutral
  * wording in all three languages.
  */
 
@@ -312,9 +312,9 @@ export const buildInvitationJoinEmail = ({
 };
 
 /**
- * «Приглашение — продление»: one button to the page that confirms Telegram, and
- * nothing beside it. «Мой доступ» comes after the check (on the page and in the links
- * email): before it, that page has no link to give (2026-11-20).
+ * «Приглашение — продление»: one button to the page that confirms Telegram, and nothing
+ * beside it. «Мой доступ» comes after the check (on the page and in the links email):
+ * before it, that page has no link to give.
  */
 export const buildInvitationRenewalEmail = ({
   pageUrl,

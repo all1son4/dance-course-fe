@@ -29,8 +29,8 @@ export const InvitationJournal = ({
   load: () => Promise<void>;
   renderEntry: (entry: AdminInvitationEntry) => ReactNode;
 }) => {
-  // What needs Anna comes first, so it is seen without opening every entry; what has
-  // nothing left to happen waits in «Архив», folded.
+  // What needs the admin comes first, so it is seen without opening every entry; what
+  // has nothing left to happen waits in «Архив», folded.
   const current = entries.filter((entry) => !entry.archived);
   const archivedEntries = entries.filter((entry) => entry.archived);
   const ordered = [...current].sort(

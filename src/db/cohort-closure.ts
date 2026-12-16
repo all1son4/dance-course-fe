@@ -12,11 +12,11 @@ import type { DatabaseTransaction } from "./transaction";
 
 export type CloseOnlineGroupCohortCommand = {
   cohortId: string;
-  /** The cohort title typed by the admin as confirmation (HUB-D20). */
+  /** The cohort title typed by the admin as confirmation. */
   confirmationTitle: string;
   /** The admin confirms the lessons were removed from the chat by hand. */
   lessonsCleared: boolean;
-  /** Open sales of the following cohort right after closing (HUB-D27). */
+  /** Open sales of the following cohort right after closing. */
   openNextCohortSales: boolean;
   closedAt: Date;
 };
@@ -77,12 +77,11 @@ async function listContinuationRoots(
 }
 
 /**
- * Step 1 of closing a cohort (HUB-D19): one transaction fixes the closure, the end
- * of Standard/Plus access at the next Warsaw midnight and the end of the Hub
- * included in Plus, and switches cohort sales off. Closing is irreversible
- * (HUB-D20): a closed cohort is returned unchanged. Only period-model rights are
- * stamped; legacy rights keep their old deadline mechanism. Paid continuations
- * are resolved afterwards, owner by owner.
+ * Step 1 of closing a cohort: one transaction fixes the closure, the end of
+ * Standard/Plus access at the next Warsaw midnight and the end of the Hub included in
+ * Plus, and switches cohort sales off. Closing is irreversible: a closed cohort is
+ * returned unchanged. Only period-model rights are stamped; legacy rights keep their old
+ * deadline mechanism. Paid continuations are resolved afterwards, owner by owner.
  */
 export async function closeOnlineGroupCohortInTransaction(
   tx: DatabaseTransaction,
@@ -167,10 +166,10 @@ export async function closeOnlineGroupCohortInTransaction(
 }
 
 /**
- * Step 2 of closing a cohort (HUB-D19): resolves each owner's paid continuation in
- * its own transaction with retries. One broken chain never blocks the others; it
- * is reported for the Hub admin tab and its owner stays in the Hub (the expiry
- * cron treats a stalled continuation as an error, not as a reason to remove).
+ * Step 2 of closing a cohort: resolves each owner's paid continuation in its own
+ * transaction with retries. One broken chain never blocks the others; it is reported for
+ * the Hub admin tab and its owner stays in the Hub (the expiry cron treats a stalled
+ * continuation as an error, not as a reason to remove).
  */
 export async function resolveCohortContinuations(
   roots: readonly CohortContinuationRoot[],

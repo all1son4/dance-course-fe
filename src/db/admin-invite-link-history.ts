@@ -84,8 +84,8 @@ export const listAdminInviteLinkHistoryRecordsFromDatabase = async ({
       and(
         sql`LOWER(BTRIM(${accessEntitlements.accessWorkflow})) = ${normalizedAccessWorkflow}`,
         sql`NULLIF(BTRIM(${purchases.paymentIntentId}), '') IS NOT NULL`,
-        // Every link that was issued stays listed; a used or expired one has its
-        // clear link erased (HARD-03), so only issued unexpired rows need it.
+        // Every link that was issued stays listed; a used or expired one has its clear
+        // link erased, so only issued unexpired rows need it.
         sql`(
           NULLIF(BTRIM(${telegramAccessTokens.tokenValue}), '') IS NOT NULL
           OR ${telegramAccessTokens.status} <> 'issued'

@@ -4,10 +4,10 @@ import { customers } from "./schema";
 import type { DatabaseTransaction } from "./transaction";
 
 /*
- * A sign-up answer puts its author in the client base (owner, 2026-12-12): the
+ * A sign-up answer puts its author in the client base: the
  * client with the same email, or a new one. An existing client keeps every value
  * it has; the answer only fills empty fields, and a difference is shown in the
- * card for Anna to settle. The same Instagram on another email is a separate
+ * card for the admin to settle. The same Instagram on another email is a separate
  * client, offered later as a possible duplicate, never joined here.
  */
 
@@ -37,9 +37,9 @@ const fillEmpty = <T>(column: T, value: string | null) =>
   value ? sql`COALESCE(NULLIF(BTRIM(${column}), ''), ${value})` : undefined;
 
 /**
- * The client of an answer: found by email or created. Without an email a new
- * client is made only when the answer has a handle to know them by; a bare name
- * (a row Anna typed in) stays an answer only.
+ * The client of an answer: found by email or created. Without an email a new client is
+ * made only when the answer has a handle to know them by; a bare name (a row the admin
+ * typed in) stays an answer only.
  */
 export async function ensureClientForAnswer(
   tx: DatabaseTransaction,

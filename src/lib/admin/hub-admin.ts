@@ -49,8 +49,8 @@ const periodState = (
 
 /**
  * Everything the Inspiration Hub tab shows: the chat, sales, the paid periods with a
- * plain state each, the problems the cron reports (К5, К6, К13) and whom the next
- * cron run would remove, computed by the cron's own code in a rolled-back preview.
+ * plain state each, the problems the cron reports and whom the next cron run would
+ * remove, computed by the cron's own code in a rolled-back preview.
  */
 export async function getHubAdminOverview({
   now = new Date(),
@@ -242,9 +242,9 @@ export async function countRunningHubPeriods(now = new Date()) {
 }
 
 /**
- * «Сейчас в группе»: Telegram's own member count of the Hub chat (Anna, admins and
- * the bot included) and how many accounts are in it by our records (active bindings).
- * Telegram's answer is null when it does not answer; the tab says so.
+ * «Сейчас в группе»: Telegram's own member count of the Hub chat (admins and the bot
+ * included) and how many accounts are in it by our records (active bindings). Telegram's
+ * answer is null when it does not answer; the tab says so.
  */
 export async function readHubChatMembers(hubChatId: string) {
   const [telegram, [records]] = await Promise.all([

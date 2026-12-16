@@ -10,7 +10,7 @@ import { isUuid } from "@/lib/uuid";
 
 /*
  * What every sign-up form admin route shares on top of the admin gate: one
- * generous rate limit (Anna ticks a table of rows quickly), a 64 KB body, and
+ * generous rate limit (the admin ticks a table of rows quickly), a 64 KB body, and
  * one way to answer a refusal from the data layer. Not a route itself: only
  * `route.ts` files are.
  */

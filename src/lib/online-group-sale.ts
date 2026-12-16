@@ -17,9 +17,9 @@ export type OnlineGroupSale =
 
 /**
  * Whether the Online Group can be sold right now, by the same rule the payment route
- * applies (HUB-D13, П9): an active campaign whose main chat has an open cohort whose
- * predecessor is closed. The storefront, the admin switch and the renewal check ask
- * here, so none of them offers a sale the payment would refuse.
+ * applies: an active campaign whose main chat has an open cohort whose predecessor is
+ * closed. The storefront, the admin switch and the renewal check ask here, so none of
+ * them offers a sale the payment would refuse.
  */
 export async function getOnlineGroupSale(): Promise<OnlineGroupSale> {
   const campaign = await getActiveOnlineGroupCampaign();

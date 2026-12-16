@@ -129,7 +129,7 @@ export async function GET(request: Request, { params }: Context) {
   }
 }
 
-/** «+ Строка»: a person Anna adds herself to the current round. */
+/** «+ Строка»: a person added by hand to the current round. */
 export async function POST(request: Request, { params }: Context) {
   const write = await readFormWrite(request);
   if (write.response) return write.response;
