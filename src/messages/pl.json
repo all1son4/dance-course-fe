@@ -4,7 +4,7 @@
       "default": "Anna Strok | Frame Up Strip",
       "template": "%s | Anna Strok"
     },
-    "description": "Frame Up Strip z Anną Strok: kursy online na Telegramie z feedbackiem, grupa dla początkujących i praktyka Impro Room w Warszawie.",
+    "description": "Frame Up Strip z Anną Strok: kursy online na Telegramie z feedbackiem, grupa Beginners+ i praktyka Impro Room w Warszawie.",
     "applicationName": "Anna Strok",
     "siteName": "Anna Strok | Frame Up Strip",
     "ogImageAlt": "Anna Strok, tancerka i nauczycielka Frame Up Strip",
@@ -48,8 +48,8 @@
       },
       "offline": {
         "title": "Zajęcia Frame Up Strip w Warszawie",
-        "description": "Frame Up Strip w Warszawie z Anną Strok: grupa dla początkujących na Woli, bez doświadczenia tanecznego, i spotkania Impro Room dla swobodnej improwizacji.",
-        "ogImageAlt": "Anna Strok: grupa dla początkujących i Impro Room w Warszawie",
+        "description": "Frame Up Strip w Warszawie z Anną Strok: grupa Beginners+ na Woli dla osób z pewnym doświadczeniem tanecznym i spotkania Impro Room dla swobodnej improwizacji.",
+        "ogImageAlt": "Anna Strok: grupa Beginners+ i Impro Room w Warszawie",
         "heroImageAlt": "Anna Strok na stołku w butach na platformie, z jedną ręką uniesioną"
       },
       "privacyPolicy": {
@@ -181,7 +181,7 @@
     "items": {
       "1": {
         "question": "Czy Frame Up jest dla mnie, jeśli nie mam doświadczenia w tańcu?",
-        "answer": "Tak, ten styl jest odpowiedni dla początkujących. W grupie dla początkujących w Warszawie doświadczenie taneczne nie jest potrzebne: można dołączyć od stycznia, zajęcia w piątki 18:00–19:00 na Woli. Szczegóły i formularz zapisów znajdziesz na stronie „Offline”. Możesz też zacząć od kursu online dla początkujących „First Touch”. Najważniejsze są chęć próbowania i radość z procesu."
+        "answer": "Tak, ten styl jest odpowiedni dla początkujących. Od zera możesz zacząć z kursem online dla początkujących „First Touch” albo na zajęciach indywidualnych. Grupa Beginners+ w Warszawie jest dla osób, które mają już pewne doświadczenie w stripie, exotic pole dance lub innych stylach tańca: można dołączyć od stycznia, zajęcia w piątki 18:00–19:00 na Woli. Szczegóły i formularz zapisów znajdziesz na stronie „Offline”. Najważniejsze są chęć próbowania i radość z procesu."
       },
       "2": {
         "question": "Co zabrać na trening?",
@@ -201,7 +201,7 @@
       },
       "6": {
         "question": "Jakie poziomy zaawansowania są dostępne?",
-        "answer": "<strong>W Warszawie</strong> jest grupa dla początkujących od zera: można dołączyć od stycznia, zajęcia w piątki 18:00–19:00. Odbywają się też spotkania Impro Room z praktyką improwizacji. Zajęcia indywidualne są odpowiednie dla każdego poziomu.\n\n<strong>Online</strong> dla początkujących dostępny jest kurs First Touch. Grupa online i materiały wideo z nauką choreografii są przeznaczone dla osób na poziomie średniozaawansowanym i wyższym."
+        "answer": "<strong>W Warszawie</strong> jest grupa Beginners+ dla osób z pewnym doświadczeniem tanecznym: można dołączyć od stycznia, zajęcia w piątki 18:00–19:00. Odbywają się też spotkania Impro Room z praktyką improwizacji. Zajęcia indywidualne są odpowiednie dla każdego poziomu.\n\n<strong>Online</strong> dla początkujących dostępny jest kurs First Touch. Grupa online i materiały wideo z nauką choreografii są przeznaczone dla osób na poziomie średniozaawansowanym i wyższym."
       },
       "7": {
         "question": "Czy mogę ćwiczyć, jeśli brakuje mi plastyki ruchu?",
@@ -319,8 +319,8 @@
         "subtitle": "Warszawa, Polska",
         "items": {
           "1": {
-            "highlight": "Grupa dla początkujących",
-            "text": "nauka od zera"
+            "highlight": "Beginners+",
+            "text": "grupa dla osób z doświadczeniem w tańcu"
           },
           "3": {
             "highlight": "Impro Room",
@@ -393,7 +393,7 @@
       "paragraphs": {
         "1": "W studiu czujesz energię ludzi obok, szybciej łapiesz rytm i odważniej się otwierasz. Każdy ruch staje się pewniejszy, gdy obok masz grupę, która Cię wspiera, inspiruje i idzie z Tobą w tym samym tempie.",
         "2": "Zajęcia offline pomagają głębiej poczuć ciało, poprawić technikę i dostać emocjonalny impuls, którego często brakuje online. Tutaj nie tylko powtarzasz ruch — przeżywasz taniec.",
-        "3": "Zacznij od grupy dla początkujących w Warszawie: można dołączyć od stycznia, piątki 18:00–19:00 na Woli. Doświadczenie taneczne nie jest potrzebne. Na praktykę improwizacji zapraszam do Impro Room."
+        "3": "Jeśli masz już pewne doświadczenie w tańcu, dołącz do grupy Beginners+ w Warszawie: start możliwy od stycznia, piątki 18:00–19:00 na Woli. Na praktykę improwizacji zapraszam do Impro Room."
       },
       "button": "Więcej o grupach",
       "imageAlt": "Zdjęcie ze studia"
@@ -403,7 +403,7 @@
     "hero": {
       "title": "Zajęcia offline",
       "location": "Warszawa, Polska",
-      "description": "Zacznij tańczyć Frame Up Strip od zera w grupie dla początkujących w Warszawie — doświadczenie taneczne nie jest potrzebne. Jeśli chcesz więcej praktyki i swobody w ruchu, dołącz do spotkań Impro Room."
+      "description": "Jeśli masz już pewne doświadczenie w tańcu, dołącz do grupy Beginners+ w Warszawie: będziemy rozwijać podstawy i pewność w tańcu na obcasach. Jeśli chcesz więcej praktyki i swobody w ruchu, dołącz do spotkań Impro Room."
     },
     "cards": {
       "common": {
@@ -415,8 +415,8 @@
         "fullButton": "Brak miejsc"
       },
       "fromZero": {
-        "title": "Grupa dla początkujących",
-        "description": "Grupa dla osób, które zaczynają tańczyć Frame Up Strip od zera. Doświadczenie taneczne nie jest potrzebne.",
+        "title": "Beginners+",
+        "description": "Grupa dla osób, które mają już pewne doświadczenie w stripie, exotic pole dance lub innych stylach tańca. Będziemy rozwijać podstawy, siłę i kontrolę ciała oraz uczyć się pewniej tańczyć na obcasach.",
         "startLabel": "Dołączenie",
         "startValue": "Od stycznia",
         "schedule": {

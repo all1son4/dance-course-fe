@@ -47,7 +47,7 @@ export const openSignupPreview = (formId: string) =>
 /** The offline cards a form can stand on, by the name Anna knows them. */
 export const SIGNUP_PLACE_NAMES: Record<"impro-room" | "offline-beginners", string> = {
   "impro-room": "Impro Room",
-  "offline-beginners": "Начинающая группа",
+  "offline-beginners": "Beginners+",
 };
 
 /*

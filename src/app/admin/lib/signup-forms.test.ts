@@ -74,7 +74,7 @@ test("a binding round-trips through the select value", () => {
   assert.equal(bindingLabel(product), "На карточке «Online Group»");
   assert.equal(
     bindingLabel({ kind: "place", place: "offline-beginners" }),
-    "На офлайн-карточке «Начинающая группа»",
+    "На офлайн-карточке «Beginners+»",
   );
   assert.equal(bindingLabel({ kind: "none" }), "Только по ссылке");
 });
