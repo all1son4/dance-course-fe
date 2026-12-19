@@ -1,8 +1,36 @@
-import styled from "styled-components";
+import styled, { keyframes } from "styled-components";
 
 import { FactGrid } from "../ui/forms";
+import { Stack } from "../ui/primitives";
 
 /* «Клиенты»: the list, its filters and the person's card. */
+
+const cameBack = keyframes`
+  from {
+    background-color: var(--a-accent-soft);
+  }
+`;
+
+/** The lists' root: back from a card, that person's row glows once, so the eye finds it. */
+export const ClientsRoot = styled(Stack)`
+  [data-came-back] {
+    animation: ${cameBack} 1.8s ease-out;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    [data-came-back] {
+      animation: none;
+    }
+  }
+`;
+
+/** «37 из 199» between the card's arrows, as wide as its longest value, so they never move. */
+export const StepCount = styled.span<{ $digits: number }>`
+  min-width: ${({ $digits }) => $digits * 2 + 3}ch;
+  color: var(--a-ink-2);
+  font-size: var(--a-text-sm);
+  text-align: center;
+`;
 
 /** Search, then «Кто», product and country; on a phone the three hide behind «Фильтры». */
 export const ClientsToolbar = styled.div`

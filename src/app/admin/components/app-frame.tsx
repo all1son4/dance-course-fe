@@ -292,6 +292,14 @@ const ContentScroll = styled.div`
   }
 `;
 
+/** Whatever scrolls the section: the content block on desktop, the page on phones. */
+export const adminScroller = (): Element => {
+  const content = document.querySelector("[data-admin-scroll]");
+  return content && getComputedStyle(content).overflowY === "auto"
+    ? content
+    : (document.scrollingElement ?? document.documentElement);
+};
+
 const Topbar = styled.header`
   position: sticky;
   top: 0;
@@ -470,7 +478,6 @@ export const AdminFrame = ({
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
   const [query, setQuery] = useState("");
   const searchRef = useRef<HTMLInputElement>(null);
-  const scrollRef = useRef<HTMLDivElement>(null);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const sidebarRef = useRef<HTMLElement>(null);
   const wasMenuOpen = useRef(false);
@@ -509,9 +516,7 @@ export const AdminFrame = ({
   const navigate = (id: AdminFeatureId) => {
     onNavigate(id);
     setMenuOpen(false);
-    // Whichever scrolls — the content block on desktop, the page on phones.
-    scrollRef.current?.scrollTo({ top: 0 });
-    window.scrollTo({ top: 0 });
+    adminScroller().scrollTo({ top: 0 });
   };
 
   const submitSearch = (event: FormEvent<HTMLFormElement>) => {
@@ -653,7 +658,7 @@ export const AdminFrame = ({
             </MobileOnly>
           </TopbarEnd>
         </Topbar>
-        <ContentScroll ref={scrollRef}>
+        <ContentScroll data-admin-scroll>
           <Content>{children}</Content>
         </ContentScroll>
       </Main>

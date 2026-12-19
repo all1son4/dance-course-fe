@@ -2,6 +2,8 @@ import {
   ArrowLeft,
   Check,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   CircleAlert,
   CircleCheck,
   Pencil,
@@ -17,6 +19,7 @@ import {
   type ReactNode,
   useEffect,
   useId,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -46,6 +49,7 @@ import {
   ChoiceHead,
   ChoiceRow,
   ClientCards,
+  ClientsRoot,
   ClientsTable,
   ClientsToolbar,
   CopyTarget,
@@ -59,6 +63,7 @@ import {
   SortList,
   SortRoot,
   SortTrigger,
+  StepCount,
 } from "../styles/clients.styles";
 import { DangerText, DashedToggle } from "../styles/signup-forms.styles";
 import {
@@ -86,6 +91,7 @@ import {
   TextButton,
 } from "../ui/primitives";
 import { CellPrimary, CellSecondary, DataTable, TableScroller } from "../ui/table";
+import { adminScroller } from "./app-frame";
 import { CardSimilar, LinkedRecords, MergeDialog, SimilarPanel } from "./client-merge";
 import {
   ContactsDialog,
@@ -393,6 +399,12 @@ const Highlight = ({ client }: { client: ClientListRow }) => {
 /** A text the person selected with the mouse: a click that ends a selection opens nothing. */
 const selectingText = () => Boolean(window.getSelection()?.toString());
 
+/** A person's row in the list on screen: the table row or the narrow card, whichever shows. */
+const shownRow = (key: string) =>
+  [...document.querySelectorAll(`[data-client-key="${CSS.escape(key)}"]`)].find(
+    (row) => row.getClientRects().length > 0,
+  );
+
 /**
  * An email or handle in a list row: a click copies it with a toast instead of opening
  * the card, a drag selects it as usual. No button look: a quiet underline and the copy
@@ -499,7 +511,11 @@ const ClientRows = ({
         </thead>
         <tbody>
           {clients.map((client) => (
-            <tr key={client.key} onClick={() => openRow(client.key)}>
+            <tr
+              key={client.key}
+              data-client-key={client.key}
+              onClick={() => openRow(client.key)}
+            >
               <td>
                 <Stack $gap={4}>
                   <NameButton type="button" onClick={() => onOpen(client.key)}>
@@ -527,7 +543,11 @@ const ClientRows = ({
       </ClientsTable>
       <ClientCards>
         {clients.map((client) => (
-          <article key={client.key} onClick={() => openRow(client.key)}>
+          <article
+            key={client.key}
+            data-client-key={client.key}
+            onClick={() => openRow(client.key)}
+          >
             <span data-head>
               <NameButton type="button" onClick={() => onOpen(client.key)}>
                 {client.name}
@@ -558,6 +578,7 @@ const ClientsListPanel = ({
   onFilters,
   onMarksSettings,
   onOpen,
+  shown,
 }: {
   busy: boolean;
   extras: PersonSearchResult[];
@@ -567,12 +588,9 @@ const ClientsListPanel = ({
   onFilters: (filters: ListFilters) => void;
   onMarksSettings: () => void;
   onOpen: (key: string) => void;
+  shown: ClientListRow[];
 }) => {
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const shown = useMemo(
-    () => (list ? applyFilters(list.clients, filters) : []),
-    [list, filters],
-  );
   const facets = useMemo(() => {
     const clients = list?.clients ?? [];
     const productLabels = new Map(
@@ -814,7 +832,7 @@ const SoonDeletedPanel = ({
             </thead>
             <tbody>
               {clients.map((client) => (
-                <tr key={client.key}>
+                <tr key={client.key} data-client-key={client.key}>
                   <td data-label="Имя">
                     <NameButton type="button" onClick={() => onOpen(client.key)}>
                       {client.name}
@@ -1027,6 +1045,9 @@ type ClientTools = {
   toolBusy: boolean;
 };
 
+/** Where the card stands in the list behind it: the arrows step to the neighbours. */
+type CardSteps = { at: number; next?: string; previous?: string; total: number };
+
 const PersonDetails = ({
   busy,
   erasing,
@@ -1034,6 +1055,7 @@ const PersonDetails = ({
   onErase,
   onOpen,
   person,
+  steps,
   tools,
 }: {
   busy: boolean;
@@ -1042,6 +1064,7 @@ const PersonDetails = ({
   onErase: () => Promise<void>;
   onOpen: (key: string) => void;
   person: PersonCard;
+  steps: CardSteps | null;
   tools: ClientTools;
 }) => {
   const [confirming, setConfirming] = useState(false);
@@ -1277,7 +1300,7 @@ const PersonDetails = ({
 
   return (
     <Stack $gap={16}>
-      <Row>
+      <Row $justify="space-between">
         <AdminButton
           size="sm"
           icon={<ArrowLeft aria-hidden />}
@@ -1286,6 +1309,29 @@ const PersonDetails = ({
         >
           К списку
         </AdminButton>
+        {steps && (
+          <Row $gap={4} $wrap={false} role="group" aria-label="Соседи по списку">
+            <IconButton
+              type="button"
+              aria-label="Предыдущий человек"
+              disabled={erasing || !steps.previous}
+              onClick={() => steps.previous && onOpen(steps.previous)}
+            >
+              <ChevronLeft aria-hidden />
+            </IconButton>
+            <StepCount $digits={String(steps.total).length}>
+              {steps.at + 1} из {steps.total}
+            </StepCount>
+            <IconButton
+              type="button"
+              aria-label="Следующий человек"
+              disabled={erasing || !steps.next}
+              onClick={() => steps.next && onOpen(steps.next)}
+            >
+              <ChevronRight aria-hidden />
+            </IconButton>
+          </Row>
+        )}
       </Row>
 
       {client ? (
@@ -1432,7 +1478,10 @@ export const ClientsWorkspace = ({ onUnauthorized }: ClientsWorkspaceProps) => {
   } | null>(null);
   const [unmerging, setUnmerging] = useState<LinkedRecord | null>(null);
   const sequence = useRef(0);
-  const listScroll = useRef(0);
+  // The row a card was opened from and where it stood on screen; null top: not on screen.
+  const listAnchor = useRef<{ key: string; top: number | null } | null>(null);
+  const lastSeen = useRef("");
+  const personKey = person?.key ?? "";
 
   const request = async <T,>(body: Record<string, unknown>) => {
     const result = await requestAdminJson<T>(ADMIN_API_ENDPOINTS.clients, {
@@ -1508,14 +1557,55 @@ export const ClientsWorkspace = ({ onUnauthorized }: ClientsWorkspaceProps) => {
   };
 
   const open = async (key: string) => {
-    if (!person) listScroll.current = window.scrollY;
+    const fromList = !person;
+    if (fromList) {
+      listAnchor.current = {
+        key,
+        top: shownRow(key)?.getBoundingClientRect().top ?? null,
+      };
+    }
     const data = await send<{ marks: ClientMark[]; person: PersonCard }>("read", { key });
     if (!data) return;
+    if (fromList) {
+      // The list's place is put back below; the browser's own restore would land on the
+      // row the card was opened from, not the last one seen. Safari decides after the
+      // return, so this stays: the admin keeps its screens in state, never in the address.
+      window.history.scrollRestoration = "manual";
+      // A history entry of its own: the browser's «Назад» and a phone's back swipe close it.
+      window.history.pushState({ clientCard: true }, "");
+    }
     setErased(false);
     setMarks(data.marks);
     setPerson(data.person);
-    window.scrollTo({ top: 0 });
   };
+
+  // A card opens at its top. Back at the list, the last person seen stands where the
+  // clicked row stood, so the list looks as it was left, and their row glows once.
+  useLayoutEffect(() => {
+    const scroller = adminScroller();
+    if (personKey) {
+      lastSeen.current = personKey;
+      scroller.scrollTop = 0;
+      return;
+    }
+    const anchor = listAnchor.current;
+    listAnchor.current = null;
+    const row = anchor && (shownRow(lastSeen.current) ?? shownRow(anchor.key));
+    if (!anchor || !row) {
+      scroller.scrollTop = 0;
+      return;
+    }
+    if (anchor.top === null) row.scrollIntoView({ block: "center" });
+    else scroller.scrollTop += row.getBoundingClientRect().top - anchor.top;
+    row.setAttribute("data-came-back", "");
+  }, [personKey]);
+
+  useEffect(() => {
+    if (!personKey) return;
+    const close = () => setPerson(null);
+    window.addEventListener("popstate", close);
+    return () => window.removeEventListener("popstate", close);
+  }, [personKey]);
 
   /* ---------- the admin's tools ---------- */
 
@@ -1612,6 +1702,21 @@ export const ClientsWorkspace = ({ onUnauthorized }: ClientsWorkspaceProps) => {
   const soon = (list?.clients ?? [])
     .filter((client) => client.soon)
     .sort((a, b) => (a.deletesOnIso ?? "").localeCompare(b.deletesOnIso ?? ""));
+  const shown = useMemo(
+    () => (list ? applyFilters(list.clients, filters) : []),
+    [list, filters],
+  );
+  const behind = tab === "all" ? shown : tab === "soon" ? soon : [];
+  const at = behind.findIndex((client) => client.key === personKey);
+  const steps =
+    at < 0
+      ? null
+      : {
+          at,
+          next: behind[at + 1]?.key,
+          previous: behind[at - 1]?.key,
+          total: behind.length,
+        };
 
   const markAction = async (body: Record<string, unknown>, done: string) => {
     const result = await tool<object>({ action: "marks", ...body }, done);
@@ -1724,10 +1829,10 @@ export const ClientsWorkspace = ({ onUnauthorized }: ClientsWorkspaceProps) => {
     toolBusy,
   };
 
+  // Through the card's own history entry when it has one, so «Назад» stays in step.
   const back = () => {
-    setPerson(null);
-    // The list comes back as it was left: same filters, same place.
-    requestAnimationFrame(() => window.scrollTo({ top: listScroll.current }));
+    if (window.history.state?.clientCard) window.history.back();
+    else setPerson(null);
   };
 
   const erase = async () => {
@@ -1735,7 +1840,9 @@ export const ClientsWorkspace = ({ onUnauthorized }: ClientsWorkspaceProps) => {
     const data = await send<{ status: string }>("erase", { key: person.key });
     if (!data) return;
     toast({ title: "Данные стёрты", tone: "success" });
-    setPerson(null);
+    // The list opens at its top, where the note on what is left to delete stands.
+    listAnchor.current = null;
+    back();
     setErased(true);
     setExtras([]);
     setFilters(NO_FILTERS);
@@ -1827,6 +1934,7 @@ export const ClientsWorkspace = ({ onUnauthorized }: ClientsWorkspaceProps) => {
           onErase={erase}
           onOpen={(key) => void open(key)}
           person={person}
+          steps={steps}
           tools={tools}
         />
         {dialogs}
@@ -1835,7 +1943,7 @@ export const ClientsWorkspace = ({ onUnauthorized }: ClientsWorkspaceProps) => {
   }
 
   return (
-    <Stack $gap={16}>
+    <ClientsRoot $gap={16}>
       {dialogs}
       {erased && (
         <Callout
@@ -1901,8 +2009,9 @@ export const ClientsWorkspace = ({ onUnauthorized }: ClientsWorkspaceProps) => {
           onFilters={setFilters}
           onMarksSettings={() => setMarksOpen(true)}
           onOpen={(key) => void open(key)}
+          shown={shown}
         />
       )}
-    </Stack>
+    </ClientsRoot>
   );
 };
