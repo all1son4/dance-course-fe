@@ -8,7 +8,7 @@ import { CLIENT_MARK_LABEL_MAX, CLIENT_NOTE_MAX } from "@/lib/admin/client-input
 
 import { markTone } from "../lib/signup-forms";
 import { DangerText, MarkBox } from "../styles/signup-forms.styles";
-import { SheetDialog } from "../ui/feedback";
+import { ConfirmDialog, SheetDialog } from "../ui/feedback";
 import { Field, FormGrid, Input, Select, Textarea } from "../ui/forms";
 import {
   AdminButton,
@@ -236,17 +236,22 @@ export const MarksDialog = ({
 
 /* ---------- Note ---------- */
 
+/** The note's text being typed lives with the card, so leaving it can ask first. */
 export const NoteEditor = ({
   busy,
+  draft,
   note,
+  onDraft,
   onSave,
 }: {
   busy: boolean;
+  draft: string | null;
   note: string | null;
+  onDraft: (draft: string) => void;
   onSave: (note: string) => void;
 }) => {
   const id = useId();
-  const [draft, setDraft] = useState(note ?? "");
+  const value = draft ?? note ?? "";
   return (
     <Stack $gap={10}>
       <Field
@@ -256,17 +261,17 @@ export const NoteEditor = ({
       >
         <Textarea
           id={id}
-          value={draft}
+          value={value}
           maxLength={CLIENT_NOTE_MAX}
           placeholder="Что важно помнить о человеке"
-          onChange={(event) => setDraft(event.target.value)}
+          onChange={(event) => onDraft(event.target.value)}
         />
       </Field>
       <Row>
         <AdminButton
           size="sm"
-          disabled={busy || draft.trim() === (note ?? "").trim()}
-          onClick={() => onSave(draft)}
+          disabled={busy || value.trim() === (note ?? "").trim()}
+          onClick={() => onSave(value)}
         >
           Сохранить заметку
         </AdminButton>
@@ -274,6 +279,33 @@ export const NoteEditor = ({
     </Stack>
   );
 };
+
+/** Leaving a card, or the section, with a note typed but not saved. */
+export const UnsavedNoteDialog = ({
+  busy,
+  onDiscard,
+  onSave,
+  onStay,
+  open,
+}: {
+  busy: boolean;
+  onDiscard: () => void;
+  onSave: () => void;
+  onStay: () => void;
+  open: boolean;
+}) => (
+  <ConfirmDialog
+    open={open}
+    busy={busy}
+    title="Сохранить заметку?"
+    description="В заметке есть текст, который ещё не сохранён."
+    cancelLabel="Остаться"
+    secondary={{ label: "Не сохранять", onClick: onDiscard }}
+    confirmLabel="Сохранить"
+    onCancel={onStay}
+    onConfirm={onSave}
+  />
+);
 
 /* ---------- Contacts ---------- */
 
