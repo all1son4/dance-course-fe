@@ -22,6 +22,7 @@ import {
 import { plural } from "@/lib/plural";
 import { DAY_MS } from "@/lib/time";
 
+import { CLIENT_ERASURES_PER_NIGHT } from "./client-base";
 import { countRunningHubPeriods, getHubAdminOverview } from "./hub-admin";
 import { getUrgentPulseItems } from "./pulse-attention";
 import { getSystemPulse } from "./system-pulse";
@@ -158,8 +159,10 @@ export async function getAdminOverview(now = new Date()) {
   const previousMonthValue = monthValue
     ? getPreviousAccountingMonthValue(monthValue)
     : null;
-  // One reading of the queues serves both the system items below and the pulse.
+  // One reading of the queues, and one of the clients near their day, serve both the
+  // items below and the pulse.
   const operationsRead = readOperationalDatabaseStatus();
+  const soonRead = listSoonDeletedClients(now);
   const [
     operations,
     cohorts,
@@ -182,8 +185,8 @@ export async function getAdminOverview(now = new Date()) {
     previousMonthValue
       ? countOutstandingPolishTerminalSales(previousMonthValue)
       : Promise.resolve(0),
-    getSystemPulse(now, operationsRead),
-    listSoonDeletedClients(now),
+    getSystemPulse(now, operationsRead, soonRead),
+    soonRead,
   ]);
 
   const attention: AttentionItem[] = [];
@@ -193,11 +196,15 @@ export async function getAdminOverview(now = new Date()) {
   // keep someone one more year.
   const firstDeleted = soonDeleted[0]?.deletesOnIso;
   if (firstDeleted) {
+    // The nightly limit may leave people past their day for a few nights.
+    const due = Date.parse(firstDeleted) <= now.getTime();
     add({
-      detail: `Без покупок и без своих действий почти два года. Первый удалится ${new Intl.DateTimeFormat(
-        "ru-RU",
-        { day: "numeric", month: "long", timeZone: "Europe/Warsaw" },
-      ).format(new Date(firstDeleted))}.`,
+      detail: due
+        ? `Без покупок и без своих действий почти два года. Срок уже настал: ночь удаляет не больше ${CLIENT_ERASURES_PER_NIGHT} человек, самых ранних первыми.`
+        : `Без покупок и без своих действий почти два года. Первый удалится ${new Intl.DateTimeFormat(
+            "ru-RU",
+            { day: "numeric", month: "long", timeZone: "Europe/Warsaw" },
+          ).format(new Date(firstDeleted))}.`,
       id: "clients-soon-deleted",
       severity: "warning",
       title: `Скоро ${plural(soonDeleted.length, "удалится", "удалятся", "удалятся")} ${soonDeleted.length} ${plural(soonDeleted.length, "человек", "человека", "человек")}`,

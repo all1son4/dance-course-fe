@@ -1,4 +1,5 @@
 import { getDatabaseClient } from "@/db/client";
+import { listSoonDeletedClients } from "@/db/client-retention";
 import { type NightlyRun, readLatestNightlyRuns } from "@/db/nightly-runs";
 import { readOperationalDatabaseStatus } from "@/db/operational-status";
 import {
@@ -9,6 +10,7 @@ import {
 } from "@/lib/telegram/bot-api";
 import { HOUR_MS } from "@/lib/time";
 
+import { CLIENT_ERASURES_PER_NIGHT } from "./client-base";
 import { ADMIN_PASSWORD_MIN_LENGTH, isAdminPasswordShort } from "./session";
 
 /**
@@ -283,6 +285,30 @@ export const nightlySignal = (
 };
 
 /**
+ * Clients whose day came before the last night and who are still here: held back by the
+ * nightly limit (or a failed erasure). Shown only when somebody waits.
+ */
+export const clientCleanupSignal = (
+  soon: { deletesOnIso: string | null }[] | null,
+  lastNightStartedAt: Date | null,
+): PulseSignal | null => {
+  if (!soon || !lastNightStartedAt) return null;
+  const waiting = soon.filter(
+    (client) =>
+      client.deletesOnIso &&
+      Date.parse(client.deletesOnIso) <= lastNightStartedAt.getTime(),
+  ).length;
+  if (waiting === 0) return null;
+  return {
+    id: "client-cleanup",
+    label: "Очистка клиентов",
+    value: `Ждут удаления: ${waiting}`,
+    detail: `Срок у них уже настал, но за ночь удаляется не больше ${CLIENT_ERASURES_PER_NIGHT} человек без покупок, самые ранние первыми. Остальные уйдут в следующие ночи. Их видно в «Клиенты», вкладка «Скоро удалятся»: любого можно оставить ещё на год. Если среди них есть покупатели, напиши разработчику.`,
+    tone: "warning",
+  };
+};
+
+/**
  * Queue figures come from the same reading as the «Системы» block below, so the two
  * never disagree: only jobs that are due count, not ones scheduled for later. A caller
  * that already reads them passes that reading in instead of reading the queues twice.
@@ -290,13 +316,16 @@ export const nightlySignal = (
 export async function getSystemPulse(
   now = new Date(),
   statusRead?: ReturnType<typeof readOperationalDatabaseStatus>,
+  soonRead?: ReturnType<typeof listSoonDeletedClients>,
 ): Promise<SystemPulse> {
-  const [db, telegram, status, nightlyRuns] = await Promise.all([
+  const [db, telegram, status, nightlyRuns, soon] = await Promise.all([
     readDatabaseSignals(now),
     telegramSignal(now),
     statusRead ?? readOperationalDatabaseStatus(),
     // The pulse stays up without the marks (a database before migration 0036).
     readLatestNightlyRuns().catch(() => null),
+    // Or without the client list: that tile is only a hint.
+    (soonRead ?? listSoonDeletedClients(now)).catch(() => null),
   ]);
   const failRate = db.attempts24h > 0 ? db.failed24h / db.attempts24h : 0;
   const stripeBacklog = status.inbox.ready + status.inbox.working;
@@ -384,6 +413,9 @@ export async function getSystemPulse(
           tone: "warning",
         },
   ];
+
+  const cleanup = clientCleanupSignal(soon, nightlyRuns?.latest?.startedAt ?? null);
+  if (cleanup) signals.push(cleanup);
 
   if (isAdminPasswordShort()) {
     signals.push({

@@ -12,6 +12,9 @@ export const CLIENT_RETENTION_MONTHS = 24;
 /** «Скоро удалятся»: the month before a client's day. */
 export const SOON_DELETED_DAYS = 30;
 
+/** The nightly cleanup erases at most this many clients, the earliest first. */
+export const CLIENT_ERASURES_PER_NIGHT = 10;
+
 export type ClientPurchaseFact = {
   at: Date;
   cohortId: string | null;
