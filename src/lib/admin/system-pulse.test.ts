@@ -4,7 +4,11 @@ import test from "node:test";
 import type { NightlyRun } from "@/db/nightly-runs";
 import type { TelegramWebhookInfo } from "@/lib/telegram/bot-api";
 
-import { nightlySignal, telegramWebhookSignal } from "./system-pulse";
+import {
+  clientCleanupSignal,
+  nightlySignal,
+  telegramWebhookSignal,
+} from "./system-pulse";
 
 const NOW = new Date("2026-12-09T09:00:00.000Z");
 const HOUR = 3_600_000;
@@ -133,4 +137,23 @@ test("a webhook without messages is red for the bot's commands", () => {
 
   assert.equal(signal.tone, "danger");
   assert.equal(signal.value, "Не получает сообщения");
+});
+
+test("clients the nightly limit held back show as waiting, and nothing shows otherwise", () => {
+  const lastNight = new Date("2028-12-15T03:00:00Z");
+  const day = (iso: string) => ({ deletesOnIso: iso });
+  const soon = [
+    day("2028-12-14T10:00:00Z"),
+    day("2028-12-14T10:00:00Z"),
+    // Their day came after the last night: the next night takes them, nobody waits.
+    day("2028-12-15T10:00:00Z"),
+    day("2028-12-20T10:00:00Z"),
+  ];
+  const signal = clientCleanupSignal(soon, lastNight);
+  assert.equal(signal?.value, "Ждут удаления: 2");
+  assert.equal(signal?.tone, "warning");
+  assert.match(signal?.detail ?? "", /не больше 10 человек/u);
+  assert.equal(clientCleanupSignal(soon.slice(2), lastNight), null);
+  assert.equal(clientCleanupSignal(soon, null), null);
+  assert.equal(clientCleanupSignal(null, lastNight), null);
 });
