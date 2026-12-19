@@ -2,6 +2,8 @@ import {
   ArrowLeft,
   Check,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   CircleAlert,
   CircleCheck,
   Pencil,
@@ -14,9 +16,11 @@ import {
 } from "lucide-react";
 import {
   type KeyboardEvent as ReactKeyboardEvent,
+  type MouseEvent as ReactMouseEvent,
   type ReactNode,
   useEffect,
   useId,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -36,9 +40,22 @@ import type {
 import { erasableFrom, type PersonAccess } from "@/lib/admin/person-access";
 import { personConfirmationText } from "@/lib/admin/person-key";
 
+import { type CardData, type RowMarks, useClientCard } from "../hooks/use-client-card";
 import { ADMIN_API_ENDPOINTS, RATE_LIMITED_STATUS_TEXT } from "../lib/admin.constants";
 import { formatDate, plural } from "../lib/admin.utils";
+import { clientCardHref } from "../lib/admin-deep-link";
 import { requestAdminJson } from "../lib/admin-request";
+import {
+  applyFilters,
+  facetOptions,
+  type ListFilters,
+  NO_FILTERS,
+  type Order,
+  ORDERS,
+  passes,
+  type Who,
+} from "../lib/client-list";
+import { type ClientsTab, readListMemory, rememberList } from "../lib/client-list-memory";
 import {
   CardLines,
   ChoiceActions,
@@ -46,6 +63,7 @@ import {
   ChoiceHead,
   ChoiceRow,
   ClientCards,
+  ClientsRoot,
   ClientsTable,
   ClientsToolbar,
   CopyTarget,
@@ -53,12 +71,19 @@ import {
   Handles,
   HighlightLines,
   ListHead,
-  NameButton,
+  NameLine,
+  NameLink,
+  PendingRing,
   PersonFacts,
   PlainList,
   SortList,
   SortRoot,
   SortTrigger,
+  SpokenNote,
+  StepButton,
+  StepCount,
+  StepsDock,
+  StepsInline,
 } from "../styles/clients.styles";
 import { DangerText, DashedToggle } from "../styles/signup-forms.styles";
 import {
@@ -95,9 +120,14 @@ import {
   MarkTicks,
   NoteEditor,
   type SimilarClientView,
+  UnsavedNoteDialog,
 } from "./client-tools";
 
-type ClientsWorkspaceProps = { onUnauthorized: () => void };
+type ClientsWorkspaceProps = {
+  onUnauthorized: () => void;
+  /** A note typed but not saved: another section asks first, and may save it. */
+  onUnsavedChange?: (unsaved: { save: () => Promise<boolean> } | null) => void;
+};
 
 const ERROR_TEXTS: Record<string, string> = {
   already_merged: "Эти записи уже один человек.",
@@ -168,95 +198,6 @@ const SubHeading = styled.h3`
 `;
 
 /* ---------- The list ---------- */
-
-type Who = "" | "buyers" | "forms";
-type Order = "recent" | "quiet" | "new" | "name";
-
-/** The list's orders: the menu's word and the phrase it makes over the list. */
-const ORDERS: { id: Order; label: string; phrase: string }[] = [
-  { id: "recent", label: "Были недавно", phrase: "сначала те, кто был недавно" },
-  { id: "quiet", label: "Давно не были", phrase: "сначала те, кто давно не был" },
-  { id: "new", label: "Новые в базе", phrase: "сначала новые в базе" },
-  { id: "name", label: "По имени", phrase: "по имени" },
-];
-
-const byOrder: Record<Order, (a: ClientListRow, b: ClientListRow) => number> = {
-  name: (a, b) => a.name.localeCompare(b.name, "ru"),
-  new: (a, b) => b.sinceIso.localeCompare(a.sinceIso),
-  quiet: (a, b) => a.lastActivityIso.localeCompare(b.lastActivityIso),
-  recent: (a, b) => b.lastActivityIso.localeCompare(a.lastActivityIso),
-};
-type ListFilters = {
-  country: string;
-  order: Order;
-  product: string;
-  query: string;
-  who: Who;
-};
-const NO_FILTERS: ListFilters = {
-  country: "",
-  order: "recent",
-  product: "",
-  query: "",
-  who: "",
-};
-
-const matchesQuery = (client: ClientListRow, query: string) => {
-  const text = [
-    client.name,
-    client.email,
-    ...client.otherEmails,
-    client.instagram,
-    client.telegram,
-  ]
-    .filter(Boolean)
-    .join(" ")
-    .toLowerCase();
-  return query
-    .toLowerCase()
-    .split(/\s+/u)
-    .filter(Boolean)
-    .every((word) => text.includes(word.replace(/^@+/u, "")));
-};
-
-type Facet = "who" | "product" | "country";
-
-/** Whether a client passes every filter but `skip`: a filter's own counts ignore itself. */
-const passes = (client: ClientListRow, filters: ListFilters, skip?: Facet) =>
-  matchesQuery(client, filters.query) &&
-  (skip === "who" ||
-    !filters.who ||
-    (filters.who === "buyers" ? client.buyer : !client.buyer)) &&
-  (skip === "product" || !filters.product || client.filters.includes(filters.product)) &&
-  (skip === "country" || !filters.country || client.country === filters.country);
-
-const applyFilters = (clients: ClientListRow[], filters: ListFilters) =>
-  clients.filter((client) => passes(client, filters)).sort(byOrder[filters.order]);
-
-type FacetOption = { count: number; label: string; value: string };
-
-/**
- * A filter's choices from the people the other filters leave, each with how many it
- * would show: no choice that finds nobody, except the one already chosen.
- */
-const facetOptions = (
-  clients: ClientListRow[],
-  filters: ListFilters,
-  facet: Facet,
-  valuesOf: (client: ClientListRow) => string[],
-  labelOf: (value: string) => string,
-): FacetOption[] => {
-  const counts = new Map<string, number>();
-  for (const client of clients) {
-    if (!passes(client, filters, facet)) continue;
-    for (const value of valuesOf(client)) counts.set(value, (counts.get(value) ?? 0) + 1);
-  }
-  const chosen = filters[facet];
-  if (chosen && !counts.has(chosen)) counts.set(chosen, 0);
-  return [...counts]
-    .map(([value, count]) => ({ count, label: labelOf(value), value }))
-    .sort((a, b) => a.label.localeCompare(b.label, "ru"));
-};
 
 const peopleWord = (count: number) => plural(count, "человек", "человека", "человек");
 
@@ -393,6 +334,47 @@ const Highlight = ({ client }: { client: ClientListRow }) => {
 /** A text the person selected with the mouse: a click that ends a selection opens nothing. */
 const selectingText = () => Boolean(window.getSelection()?.toString());
 
+const rowMarks = (key: string, marks: RowMarks) => ({
+  "data-came-back": (marks.cameBack && key === marks.lastSeen) || undefined,
+  "data-client-key": key,
+  "data-last-seen": key === marks.lastSeen || undefined,
+});
+
+/** A click on the name that is not meant for a new tab or window. */
+const plainClick = (event: ReactMouseEvent) =>
+  event.button === 0 &&
+  !event.metaKey &&
+  !event.ctrlKey &&
+  !event.shiftKey &&
+  !event.altKey;
+
+/** The person's name as the card's link, with the ring while the card is on the way. */
+const NameOpener = ({
+  name,
+  onOpen,
+  personKey,
+  pending,
+}: {
+  name: string;
+  onOpen: (key: string) => void;
+  personKey: string;
+  pending: boolean;
+}) => (
+  <NameLine>
+    <NameLink
+      href={clientCardHref(personKey)}
+      onClick={(event) => {
+        if (!plainClick(event)) return;
+        event.preventDefault();
+        onOpen(personKey);
+      }}
+    >
+      {name}
+    </NameLink>
+    {pending && <PendingRing aria-hidden />}
+  </NameLine>
+);
+
 /**
  * An email or handle in a list row: a click copies it with a toast instead of opening
  * the card, a drag selects it as usual. No button look: a quiet underline and the copy
@@ -477,14 +459,19 @@ const ClientRows = ({
   clients,
   marks,
   onOpen,
+  rowState,
 }: {
   clients: ClientListRow[];
   marks: ClientMark[];
   onOpen: (key: string) => void;
+  rowState: RowMarks;
 }) => {
-  // The row opens the card, unless the click ended a selection of its text.
-  const openRow = (key: string) => {
-    if (!selectingText()) onOpen(key);
+  // The row opens the card, unless the click ended a selection of its text or landed
+  // on something of its own (the name link, a contact to copy).
+  const openRow = (event: ReactMouseEvent, key: string) => {
+    const target = event.target as Element;
+    if (selectingText() || target.closest("a, button, [role='button']")) return;
+    onOpen(key);
   };
   return (
     <>
@@ -499,12 +486,19 @@ const ClientRows = ({
         </thead>
         <tbody>
           {clients.map((client) => (
-            <tr key={client.key} onClick={() => openRow(client.key)}>
+            <tr
+              key={client.key}
+              {...rowMarks(client.key, rowState)}
+              onClick={(event) => openRow(event, client.key)}
+            >
               <td>
                 <Stack $gap={4}>
-                  <NameButton type="button" onClick={() => onOpen(client.key)}>
-                    {client.name}
-                  </NameButton>
+                  <NameOpener
+                    name={client.name}
+                    personKey={client.key}
+                    pending={rowState.loading === client.key}
+                    onOpen={onOpen}
+                  />
                   <MarkChips ids={client.markIds} marks={marks} />
                 </Stack>
               </td>
@@ -527,11 +521,18 @@ const ClientRows = ({
       </ClientsTable>
       <ClientCards>
         {clients.map((client) => (
-          <article key={client.key} onClick={() => openRow(client.key)}>
+          <article
+            key={client.key}
+            {...rowMarks(client.key, rowState)}
+            onClick={(event) => openRow(event, client.key)}
+          >
             <span data-head>
-              <NameButton type="button" onClick={() => onOpen(client.key)}>
-                {client.name}
-              </NameButton>
+              <NameOpener
+                name={client.name}
+                personKey={client.key}
+                pending={rowState.loading === client.key}
+                onOpen={onOpen}
+              />
               {client.country && <small>{countryName(client.country)}</small>}
             </span>
             <MarkChips ids={client.markIds} marks={marks} />
@@ -558,6 +559,8 @@ const ClientsListPanel = ({
   onFilters,
   onMarksSettings,
   onOpen,
+  rowState,
+  shown,
 }: {
   busy: boolean;
   extras: PersonSearchResult[];
@@ -567,12 +570,10 @@ const ClientsListPanel = ({
   onFilters: (filters: ListFilters) => void;
   onMarksSettings: () => void;
   onOpen: (key: string) => void;
+  rowState: RowMarks;
+  shown: ClientListRow[];
 }) => {
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const shown = useMemo(
-    () => (list ? applyFilters(list.clients, filters) : []),
-    [list, filters],
-  );
   const facets = useMemo(() => {
     const clients = list?.clients ?? [];
     const productLabels = new Map(
@@ -712,7 +713,12 @@ const ClientsListPanel = ({
             <Skeleton $height={44} />
           </Stack>
         ) : shown.length ? (
-          <ClientRows clients={shown} marks={list.marks} onOpen={onOpen} />
+          <ClientRows
+            clients={shown}
+            marks={list.marks}
+            rowState={rowState}
+            onOpen={onOpen}
+          />
         ) : (
           <EmptyState
             icon={<Search aria-hidden />}
@@ -757,6 +763,7 @@ const ClientsListPanel = ({
                         <AdminButton
                           size="sm"
                           disabled={busy}
+                          loading={rowState.loading === found.key}
                           onClick={() => onOpen(found.key)}
                         >
                           Открыть
@@ -785,11 +792,13 @@ const SoonDeletedPanel = ({
   clients,
   onKeep,
   onOpen,
+  rowState,
 }: {
   busy: boolean;
   clients: ClientListRow[];
   onKeep: (client: ClientListRow, reason: string) => Promise<boolean>;
   onOpen: (key: string) => void;
+  rowState: RowMarks;
 }) => {
   const reasonId = useId();
   const [keeping, setKeeping] = useState<ClientListRow | null>(null);
@@ -814,11 +823,14 @@ const SoonDeletedPanel = ({
             </thead>
             <tbody>
               {clients.map((client) => (
-                <tr key={client.key}>
+                <tr key={client.key} {...rowMarks(client.key, rowState)}>
                   <td data-label="Имя">
-                    <NameButton type="button" onClick={() => onOpen(client.key)}>
-                      {client.name}
-                    </NameButton>
+                    <NameOpener
+                      name={client.name}
+                      personKey={client.key}
+                      pending={rowState.loading === client.key}
+                      onOpen={onOpen}
+                    />
                     {client.email && <CellSecondary>{client.email}</CellSecondary>}
                   </td>
                   <td data-label="Последнее">
@@ -1019,7 +1031,9 @@ type ClientTools = {
   onUnmerge: (record: LinkedRecord) => void;
   similar: SimilarPairView[];
   onEdit: () => void;
+  noteDraft: string | null;
   onMarksSettings: () => void;
+  onNoteDraft: (draft: string) => void;
   onSaveNote: (note: string) => void;
   onDismiss: (field: ClientChoiceField, value: string) => void;
   onTake: (choice: PersonFieldChoice, value: string) => void;
@@ -1027,10 +1041,52 @@ type ClientTools = {
   toolBusy: boolean;
 };
 
+/** Where the card stands in the list behind it: the arrows step to the neighbours. */
+type CardSteps = { at: number; next?: string; previous?: string; total: number };
+
+/** «‹ 37 из 199 ›»: the arrows to the neighbours in the list behind the card. */
+const StepArrows = ({
+  disabled,
+  loading,
+  onStep,
+  steps,
+}: {
+  disabled: boolean;
+  loading: string;
+  onStep: (key: string, at: number) => void;
+  steps: CardSteps;
+}) => {
+  const arrow = (key: string | undefined, at: number, label: string, icon: ReactNode) => (
+    <StepButton
+      type="button"
+      aria-label={label}
+      data-pending={(key !== undefined && loading === key) || undefined}
+      disabled={disabled || !key}
+      onClick={() => key && onStep(key, at)}
+    >
+      {icon}
+      {key !== undefined && loading === key && <PendingRing aria-hidden />}
+    </StepButton>
+  );
+  return (
+    <>
+      {arrow(
+        steps.previous,
+        steps.at - 1,
+        "Предыдущий человек",
+        <ChevronLeft aria-hidden />,
+      )}
+      <StepCount $digits={String(steps.total).length}>
+        {steps.at + 1} из {steps.total}
+      </StepCount>
+      {arrow(steps.next, steps.at + 1, "Следующий человек", <ChevronRight aria-hidden />)}
+    </>
+  );
+};
+
 const PersonDetails = ({
   busy,
   erasing,
-  onBack,
   onErase,
   onOpen,
   person,
@@ -1038,7 +1094,6 @@ const PersonDetails = ({
 }: {
   busy: boolean;
   erasing: boolean;
-  onBack: () => void;
   onErase: () => Promise<void>;
   onOpen: (key: string) => void;
   person: PersonCard;
@@ -1277,17 +1332,6 @@ const PersonDetails = ({
 
   return (
     <Stack $gap={16}>
-      <Row>
-        <AdminButton
-          size="sm"
-          icon={<ArrowLeft aria-hidden />}
-          disabled={erasing}
-          onClick={onBack}
-        >
-          К списку
-        </AdminButton>
-      </Row>
-
       {client ? (
         <WorkspaceGrid>
           <WorkspacePrimary>
@@ -1323,9 +1367,10 @@ const PersonDetails = ({
             </Panel>
             <Panel title="Заметка">
               <NoteEditor
-                key={client.note ?? ""}
                 busy={tools.toolBusy}
+                draft={tools.noteDraft}
                 note={client.note}
+                onDraft={tools.onNoteDraft}
                 onSave={tools.onSaveNote}
               />
             </Panel>
@@ -1407,12 +1452,15 @@ type ContactsState = {
 };
 
 /** «Клиенты»: the client base, a person's card, and erasure at their request. */
-export const ClientsWorkspace = ({ onUnauthorized }: ClientsWorkspaceProps) => {
+export const ClientsWorkspace = ({
+  onUnauthorized,
+  onUnsavedChange,
+}: ClientsWorkspaceProps) => {
   const toast = useToast();
+  const [memory] = useState(readListMemory);
   const [list, setList] = useState<ClientList | null>(null);
-  const [filters, setFilters] = useState<ListFilters>(NO_FILTERS);
+  const [filters, setFilters] = useState<ListFilters>(memory.filters);
   const [extras, setExtras] = useState<PersonSearchResult[]>([]);
-  const [person, setPerson] = useState<PersonCard | null>(null);
   const [erased, setErased] = useState(false);
   const [busy, setBusy] = useState<"" | "erase" | "read">("");
   const [marks, setMarks] = useState<ClientMark[]>([]);
@@ -1420,7 +1468,7 @@ export const ClientsWorkspace = ({ onUnauthorized }: ClientsWorkspaceProps) => {
   const [toolBusy, setToolBusy] = useState(false);
   const [contacts, setContacts] = useState<ContactsState | null>(null);
   const [deletingMark, setDeletingMark] = useState<ClientMark | null>(null);
-  const [tab, setTab] = useState<"all" | "similar" | "soon">("all");
+  const [tab, setTab] = useState<ClientsTab>(memory.tab);
   const [similar, setSimilar] = useState<{
     dismissed: SimilarPairView[];
     pairs: SimilarPairView[];
@@ -1432,8 +1480,6 @@ export const ClientsWorkspace = ({ onUnauthorized }: ClientsWorkspaceProps) => {
   } | null>(null);
   const [unmerging, setUnmerging] = useState<LinkedRecord | null>(null);
   const sequence = useRef(0);
-  const listScroll = useRef(0);
-
   const request = async <T,>(body: Record<string, unknown>) => {
     const result = await requestAdminJson<T>(ADMIN_API_ENDPOINTS.clients, {
       body,
@@ -1507,15 +1553,20 @@ export const ClientsWorkspace = ({ onUnauthorized }: ClientsWorkspaceProps) => {
     return result.ok ? result.data : null;
   };
 
-  const open = async (key: string) => {
-    if (!person) listScroll.current = window.scrollY;
-    const data = await send<{ marks: ClientMark[]; person: PersonCard }>("read", { key });
-    if (!data) return;
-    setErased(false);
-    setMarks(data.marks);
-    setPerson(data.person);
-    window.scrollTo({ top: 0 });
-  };
+  const card = useClientCard({
+    list,
+    memory,
+    onOpened: (data) => {
+      setErased(false);
+      setMarks(data.marks);
+    },
+    read: (key) => send<CardData>("read", { key }),
+  });
+  const { noteDirty, noteDraft, opening, person, personKey, setNoteDraft, setPerson } =
+    card;
+
+  // Search, filters and tab are kept for a later visit or a reload, like the place.
+  useEffect(() => rememberList({ filters, tab }), [filters, tab]);
 
   /* ---------- the admin's tools ---------- */
 
@@ -1531,8 +1582,13 @@ export const ClientsWorkspace = ({ onUnauthorized }: ClientsWorkspaceProps) => {
     return result;
   };
 
-  /** The card and the list after a change, read again so both say the same. */
-  const refresh = async (key = person?.key) => {
+  /**
+   * The card and the list after a change, read again so both say the same. A change the
+   * list does not show (a note) reads only the card: the clients route allows 60
+   * requests a minute, and the arrows invite many quick changes in a row.
+   */
+  const refresh = async ({ list: withList = true } = {}) => {
+    const key = person?.key;
     if (key) {
       const data = await request<{ marks: ClientMark[]; person: PersonCard }>({
         action: "read",
@@ -1540,10 +1596,11 @@ export const ClientsWorkspace = ({ onUnauthorized }: ClientsWorkspaceProps) => {
       });
       if (data.ok) {
         setMarks(data.data.marks);
-        setPerson(data.data.person);
+        // Only into the same card: the person may have left it meanwhile.
+        setPerson((current) => (current?.key === key ? data.data.person : current));
       }
     }
-    void loadList();
+    if (withList) void loadList();
   };
 
   const draftBody = (draft: ContactsDraft) => ({
@@ -1594,7 +1651,7 @@ export const ClientsWorkspace = ({ onUnauthorized }: ClientsWorkspaceProps) => {
     setContacts(null);
     if (contacts.mode === "add" && result.data.key) {
       void loadList();
-      void open(result.data.key);
+      card.openFromList(result.data.key);
     } else {
       void refresh();
     }
@@ -1612,6 +1669,52 @@ export const ClientsWorkspace = ({ onUnauthorized }: ClientsWorkspaceProps) => {
   const soon = (list?.clients ?? [])
     .filter((client) => client.soon)
     .sort((a, b) => (a.deletesOnIso ?? "").localeCompare(b.deletesOnIso ?? ""));
+  const shown = useMemo(
+    () => (list ? applyFilters(list.clients, filters) : []),
+    [list, filters],
+  );
+  const behind = tab === "all" ? shown : tab === "soon" ? soon : [];
+  const at = behind.findIndex((client) => client.key === personKey);
+  const steps =
+    at < 0
+      ? null
+      : {
+          at,
+          next: behind[at + 1]?.key,
+          previous: behind[at - 1]?.key,
+          total: behind.length,
+        };
+  // The arrows; a screen reader hears who came and where they stand.
+  const step = (key: string, index: number) =>
+    card.openFromCard(
+      key,
+      `${behind[index]?.name ?? ""}, ${index + 1} из ${behind.length}`,
+    );
+
+  /** Saves the typed note on the way out of the card: the card is not read again. */
+  const saveNote = async () => {
+    if (!person || noteDraft === null) return true;
+    const result = await tool(
+      { action: "note", key: person.key, note: noteDraft },
+      "Заметка сохранена",
+    );
+    if (result.ok) setNoteDraft(null);
+    return result.ok;
+  };
+
+  // Another section, a reload or closing the tab with a typed note asks first too.
+  const saveNoteNow = useRef(saveNote);
+  useLayoutEffect(() => {
+    saveNoteNow.current = saveNote;
+  });
+  useEffect(() => {
+    onUnsavedChange?.(noteDirty ? { save: () => saveNoteNow.current() } : null);
+    if (!noteDirty) return;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [noteDirty, onUnsavedChange]);
+  useEffect(() => () => onUnsavedChange?.(null), [onUnsavedChange]);
 
   const markAction = async (body: Record<string, unknown>, done: string) => {
     const result = await tool<object>({ action: "marks", ...body }, done);
@@ -1653,7 +1756,7 @@ export const ClientsWorkspace = ({ onUnauthorized }: ClientsWorkspaceProps) => {
     if (!result.ok) return;
     setMerging(null);
     void loadList();
-    void open(mainKey);
+    card.openHere(mainKey);
   };
 
   const tools: ClientTools = {
@@ -1680,11 +1783,14 @@ export const ClientsWorkspace = ({ onUnauthorized }: ClientsWorkspaceProps) => {
         similar: [],
       });
     },
+    noteDraft,
     onMarksSettings: () => setMarksOpen(true),
+    onNoteDraft: setNoteDraft,
     onSaveNote: (note) => {
       if (!person) return;
       void tool({ action: "note", key: person.key, note }, "Заметка сохранена").then(
-        (result) => result.ok && void refresh(),
+        (result) =>
+          result.ok && void refresh({ list: false }).then(() => setNoteDraft(null)),
       );
     },
     onDismiss: (field, value) => {
@@ -1707,35 +1813,47 @@ export const ClientsWorkspace = ({ onUnauthorized }: ClientsWorkspaceProps) => {
     onToggleMark: (markId, on) => {
       if (!person?.client) return;
       const client = person.client;
+      const markIds = on
+        ? [...client.markIds, markId]
+        : client.markIds.filter((id) => id !== markId);
       // The tick changes at once; a failure puts it back.
-      setPerson({
-        ...person,
-        client: {
-          ...client,
-          markIds: on
-            ? [...client.markIds, markId]
-            : client.markIds.filter((id) => id !== markId),
-        },
+      setPerson({ ...person, client: { ...client, markIds } });
+      void tool({ action: "mark", key: person.key, markId, on }).then((result) => {
+        if (!result.ok) {
+          void refresh();
+          return;
+        }
+        // The list row takes the same ticks: nothing is read again for a mark.
+        setList(
+          (current) =>
+            current && {
+              ...current,
+              clients: current.clients.map((row) =>
+                row.key === person.key ? { ...row, markIds } : row,
+              ),
+            },
+        );
       });
-      void tool({ action: "mark", key: person.key, markId, on }).then((result) =>
-        result.ok ? void loadList() : void refresh(),
-      );
     },
     toolBusy,
   };
 
-  const back = () => {
-    setPerson(null);
-    // The list comes back as it was left: same filters, same place.
-    requestAnimationFrame(() => window.scrollTo({ top: listScroll.current }));
-  };
-
   const erase = async () => {
     if (!person) return;
-    const data = await send<{ status: string }>("erase", { key: person.key });
+    const key = person.key;
+    const data = await send<{ status: string }>("erase", { key });
     if (!data) return;
     toast({ title: "Данные стёрты", tone: "success" });
-    setPerson(null);
+    // Gone from the list at once: it opens at its top, where the note on what is left
+    // to delete stands, and then reads itself again.
+    setList(
+      (current) =>
+        current && {
+          ...current,
+          clients: current.clients.filter((client) => client.key !== key),
+        },
+    );
+    card.leave();
     setErased(true);
     setExtras([]);
     setFilters(NO_FILTERS);
@@ -1757,7 +1875,8 @@ export const ClientsWorkspace = ({ onUnauthorized }: ClientsWorkspaceProps) => {
           onClose={() => setContacts(null)}
           onOpenClient={(key) => {
             setContacts(null);
-            void open(key);
+            if (person) card.openFromCard(key);
+            else card.openFromList(key);
           }}
           onSave={(draft, confirmed) => void saveContacts(draft, confirmed)}
         />
@@ -1783,6 +1902,13 @@ export const ClientsWorkspace = ({ onUnauthorized }: ClientsWorkspaceProps) => {
           onMerge={(mainKey, otherKey) => void merge(mainKey, otherKey)}
         />
       )}
+      <UnsavedNoteDialog
+        open={card.leaving}
+        busy={toolBusy}
+        onStay={card.stay}
+        onDiscard={card.discard}
+        onSave={() => void saveNote().then((saved) => saved && card.proceed())}
+      />
       <ConfirmDialog
         open={Boolean(unmerging)}
         busy={toolBusy}
@@ -1816,26 +1942,65 @@ export const ClientsWorkspace = ({ onUnauthorized }: ClientsWorkspaceProps) => {
     </>
   );
 
-  if (person) {
+  if (person || opening) {
+    const arrows = steps && (
+      <StepArrows
+        disabled={busy === "erase"}
+        loading={card.loading}
+        steps={steps}
+        onStep={step}
+      />
+    );
     return (
       <>
-        <PersonDetails
-          key={person.key}
-          busy={busy !== ""}
-          erasing={busy === "erase"}
-          onBack={back}
-          onErase={erase}
-          onOpen={(key) => void open(key)}
-          person={person}
-          tools={tools}
-        />
+        <Stack $gap={16}>
+          <Row $justify="space-between" $wrap={false}>
+            <AdminButton
+              size="sm"
+              icon={<ArrowLeft aria-hidden />}
+              disabled={busy === "erase" || !person}
+              onClick={card.back}
+            >
+              К списку
+            </AdminButton>
+            {arrows && (
+              <StepsInline role="group" aria-label="Соседи по списку">
+                {arrows}
+              </StepsInline>
+            )}
+          </Row>
+          <SpokenNote role="status">{card.announcement}</SpokenNote>
+          {person ? (
+            <PersonDetails
+              key={person.key}
+              busy={busy !== ""}
+              erasing={busy === "erase"}
+              onErase={erase}
+              onOpen={(key) => card.openFromCard(key)}
+              person={person}
+              tools={tools}
+            />
+          ) : (
+            <Stack $gap={16} aria-hidden>
+              <Skeleton $height={160} />
+              <Skeleton $height={240} />
+            </Stack>
+          )}
+          {arrows && (
+            <StepsDock role="group" aria-label="Соседи по списку">
+              {arrows}
+            </StepsDock>
+          )}
+        </Stack>
         {dialogs}
       </>
     );
   }
 
+  const { rowState } = card;
+
   return (
-    <Stack $gap={16}>
+    <ClientsRoot $gap={16}>
       {dialogs}
       {erased && (
         <Callout
@@ -1867,14 +2032,15 @@ export const ClientsWorkspace = ({ onUnauthorized }: ClientsWorkspaceProps) => {
           pairs={similar.pairs}
           onCompare={(pair) => void compare(pair)}
           onDistinct={(pair, on) => void distinct(pair, on)}
-          onOpen={(key) => void open(key)}
+          onOpen={card.openFromList}
         />
       ) : tab === "soon" ? (
         <SoonDeletedPanel
           busy={toolBusy}
           clients={soon}
+          rowState={rowState}
           onKeep={keep}
-          onOpen={(key) => void open(key)}
+          onOpen={card.openFromList}
         />
       ) : (
         <ClientsListPanel
@@ -1900,9 +2066,11 @@ export const ClientsWorkspace = ({ onUnauthorized }: ClientsWorkspaceProps) => {
           }
           onFilters={setFilters}
           onMarksSettings={() => setMarksOpen(true)}
-          onOpen={(key) => void open(key)}
+          onOpen={card.openFromList}
+          rowState={rowState}
+          shown={shown}
         />
       )}
-    </Stack>
+    </ClientsRoot>
   );
 };

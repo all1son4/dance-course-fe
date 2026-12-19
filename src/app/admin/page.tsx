@@ -5,6 +5,7 @@ import { type FormEvent, useState } from "react";
 
 import { AdminFrame } from "./components/app-frame";
 import { BroadcastsTab } from "./components/broadcasts-tab";
+import { UnsavedNoteDialog } from "./components/client-tools";
 import { ClientsWorkspace } from "./components/clients-workspace";
 import { HubWorkspace } from "./components/hub-workspace";
 import {
@@ -32,6 +33,7 @@ import { useSalesAdmin } from "./hooks/use-sales-admin";
 import { ADMIN_FEATURE_COPY, ADMIN_FEATURES } from "./lib/admin.constants";
 import type { AdminFeatureId } from "./lib/admin.types";
 import { readAdminDeepLink } from "./lib/admin-deep-link";
+import { forgetList } from "./lib/client-list-memory";
 import {
   WorkspaceGrid,
   WorkspacePrimary,
@@ -55,17 +57,38 @@ function AdminApp() {
   // «Формы записи» keeps its own screens (list, editor, answers): choosing it in
   // the menu again starts it over at the list.
   const [signupFormsVisit, setSignupFormsVisit] = useState(0);
-  // A form with unsaved edits: leaving it from the menu or the search asks first.
+  // A form with unsaved edits, or a client note typed but not saved: leaving it from
+  // the menu or the search asks first.
   const [formUnsaved, setFormUnsaved] = useState(false);
+  const [noteUnsaved, setNoteUnsaved] = useState<{
+    save: () => Promise<boolean>;
+  } | null>(null);
+  const [savingNote, setSavingNote] = useState(false);
   const [pendingLeave, setPendingLeave] = useState<(() => void) | null>(null);
   const leaveFormThen = (next: () => void) => {
-    if (activeId === "signup-forms" && formUnsaved) setPendingLeave(() => next);
-    else next();
+    if (
+      (activeId === "signup-forms" && formUnsaved) ||
+      (activeId === "clients" && noteUnsaved)
+    ) {
+      setPendingLeave(() => next);
+    } else next();
+  };
+  const leaveNow = () => {
+    const next = pendingLeave;
+    setPendingLeave(null);
+    setFormUnsaved(false);
+    setNoteUnsaved(null);
+    next?.();
+  };
+  // The address names the section, so a reload stays in it.
+  const show = (id: AdminFeatureId) => {
+    window.history.replaceState(null, "", `?view=${id}`);
+    setActiveId(id);
   };
   const navigate = (id: AdminFeatureId) =>
     leaveFormThen(() => {
       if (id === "signup-forms") setSignupFormsVisit((visit) => visit + 1);
-      setActiveId(id);
+      show(id);
     });
   const activeFeature =
     ADMIN_FEATURES.find((feature) => feature.id === activeId) ?? ADMIN_FEATURES[0];
@@ -131,7 +154,7 @@ function AdminApp() {
 
   const openPurchase = (query: string) =>
     leaveFormThen(() => {
-      setActiveId("purchases");
+      show("purchases");
       void purchases.searchFor(query);
     });
 
@@ -151,7 +174,15 @@ function AdminApp() {
       isRefreshingSession={auth.isRefreshingSession}
       isSessionCheckUnavailable={auth.isSessionCheckUnavailable}
       onLogout={() =>
-        leaveFormThen(() => auth.logout({ onLoggedOut: inviteLinks.resetForLogout }))
+        leaveFormThen(() =>
+          auth.logout({
+            onLoggedOut: () => {
+              inviteLinks.resetForLogout();
+              // The next one to sign in on this tab starts with a clean client list.
+              forgetList();
+            },
+          }),
+        )
       }
       onNavigate={navigate}
       onRefreshSession={() => auth.refreshSession({ after: inviteLinks.loadJournal })}
@@ -301,7 +332,10 @@ function AdminApp() {
               updatingTerminalPaymentIntentId={purchases.updatingTerminalPaymentIntentId}
             />
           ) : activeFeature.id === "clients" ? (
-            <ClientsWorkspace onUnauthorized={onUnauthorized} />
+            <ClientsWorkspace
+              onUnauthorized={onUnauthorized}
+              onUnsavedChange={setNoteUnsaved}
+            />
           ) : activeFeature.id === "operations" ? (
             <>
               <SystemPulsePanel onUnauthorized={onUnauthorized} />
@@ -329,15 +363,24 @@ function AdminApp() {
         confirmLabel="Уйти без сохранения"
         description="Изменения в форме записи не сохранены."
         onCancel={() => setPendingLeave(null)}
-        onConfirm={() => {
-          const next = pendingLeave;
-          setPendingLeave(null);
-          setFormUnsaved(false);
-          next?.();
-        }}
-        open={pendingLeave !== null}
+        onConfirm={leaveNow}
+        open={pendingLeave !== null && activeId !== "clients"}
         title="Уйти без сохранения?"
         tone="danger"
+      />
+      <UnsavedNoteDialog
+        busy={savingNote}
+        onDiscard={leaveNow}
+        onSave={() => {
+          if (!noteUnsaved) return;
+          setSavingNote(true);
+          void noteUnsaved.save().then((saved) => {
+            setSavingNote(false);
+            if (saved) leaveNow();
+          });
+        }}
+        onStay={() => setPendingLeave(null)}
+        open={pendingLeave !== null && activeId === "clients"}
       />
     </AdminFrame>
   );
