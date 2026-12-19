@@ -78,8 +78,14 @@ export const useClientCard = ({
     setLoading((current) => (current === key ? "" : current));
     setOpening("");
     if (!data) {
-      if (how === "none" && !person)
-        window.history.replaceState(null, "", "?view=clients");
+      // The entry the history or a link brought names a card that is gone: it names
+      // what is on screen instead, the card still open or the list.
+      if (how === "none")
+        window.history.replaceState(
+          person ? { clientCard: person.key } : null,
+          "",
+          person ? clientCardHref(person.key) : "?view=clients",
+        );
       return;
     }
     if (how === "push") {

@@ -101,6 +101,13 @@ const standIn = async (page: Page) => {
       });
     }
     if (body.action === "similar") return answer({ dismissed: [], pairs: [] });
+    if (body.action === "read" && Number(key.slice(-12)) > PEOPLE) {
+      return route.fulfill({
+        body: '{"errorCode":"not_found"}',
+        contentType: "application/json",
+        status: 404,
+      });
+    }
     if (body.action === "read")
       return answer(card(Number(key.slice(-12)), notes.get(key) ?? null));
     if (body.action === "note") notes.set(key, body.note ?? "");
@@ -278,6 +285,19 @@ test("[BEH-CLIENTS-05] the list keeps its search and place across a reload", asy
   await page.reload();
   await expect(page.getByLabel("Поиск по клиентам")).toHaveValue("проба");
   await expect.poll(() => contentOffset(page)).toBe(1200);
+});
+
+test("[BEH-CLIENTS-07] a link to a person who is gone opens the list and says so", async ({
+  page,
+}) => {
+  await standIn(page);
+  await page.goto(`/admin?view=clients&client=${keyOf(PEOPLE + 1)}`);
+  await expect(
+    page.getByText("Сайт больше ничего не хранит об этом человеке."),
+  ).toBeVisible();
+  await expect(page.locator("[data-client-key]").first()).toBeAttached();
+  await expect(page).not.toHaveURL(/client=/u);
+  await expect(toList(page)).toBeHidden();
 });
 
 test.describe("on a phone", () => {
