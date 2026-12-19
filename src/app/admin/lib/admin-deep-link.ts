@@ -33,3 +33,12 @@ export const readAdminDeepLink = (searchParams: {
 /** The address of a client card; a person known only by email gets the list's address. */
 export const clientCardHref = (key: string) =>
   CLIENT_CARD_KEY.test(key) ? `?view=clients&client=${key}` : "?view=clients";
+
+/** The card a browser history entry holds: its own state, or the address of a link. */
+export const cardInHistory = () => {
+  if (typeof window === "undefined") return "";
+  const state = window.history.state as { clientCard?: unknown } | null;
+  return typeof state?.clientCard === "string"
+    ? state.clientCard
+    : readAdminDeepLink(new URLSearchParams(window.location.search)).client;
+};

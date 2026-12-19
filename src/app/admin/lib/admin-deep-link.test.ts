@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { clientCardHref, readAdminDeepLink } from "./admin-deep-link";
+import { cardInHistory, clientCardHref, readAdminDeepLink } from "./admin-deep-link";
 
 const ID = "51315cb5-5c62-4107-be19-2010d4945d2e";
 const read = (query: string) => readAdminDeepLink(new URLSearchParams(query));
@@ -21,4 +21,28 @@ test("the card address reads back, anything else opens the list", () => {
   assert.equal(read("view=clients&client=email:anna@example.com").client, "");
   assert.equal(read("view=clients&client=customer:1").client, "");
   assert.equal(read("view=nowhere").view, "");
+});
+
+test("the open card comes from the history entry first, then from a link's address", () => {
+  const at = (state: unknown, search: string) => {
+    (globalThis as { window?: unknown }).window = {
+      history: { state },
+      location: { search },
+    };
+    try {
+      return cardInHistory();
+    } finally {
+      delete (globalThis as { window?: unknown }).window;
+    }
+  };
+  assert.equal(
+    at({ clientCard: "email:anna@example.com" }, ""),
+    "email:anna@example.com",
+  );
+  assert.equal(
+    at({ __NA: true }, `?view=clients&client=customer:${ID}`),
+    `customer:${ID}`,
+  );
+  assert.equal(at(null, "?view=clients&client=email:anna@example.com"), "");
+  assert.equal(at(null, "?view=clients"), "");
 });

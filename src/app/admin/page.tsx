@@ -33,6 +33,7 @@ import { useSalesAdmin } from "./hooks/use-sales-admin";
 import { ADMIN_FEATURE_COPY, ADMIN_FEATURES } from "./lib/admin.constants";
 import type { AdminFeatureId } from "./lib/admin.types";
 import { readAdminDeepLink } from "./lib/admin-deep-link";
+import { forgetList } from "./lib/client-list-memory";
 import {
   WorkspaceGrid,
   WorkspacePrimary,
@@ -173,7 +174,15 @@ function AdminApp() {
       isRefreshingSession={auth.isRefreshingSession}
       isSessionCheckUnavailable={auth.isSessionCheckUnavailable}
       onLogout={() =>
-        leaveFormThen(() => auth.logout({ onLoggedOut: inviteLinks.resetForLogout }))
+        leaveFormThen(() =>
+          auth.logout({
+            onLoggedOut: () => {
+              inviteLinks.resetForLogout();
+              // The next one to sign in on this tab starts with a clean client list.
+              forgetList();
+            },
+          }),
+        )
       }
       onNavigate={navigate}
       onRefreshSession={() => auth.refreshSession({ after: inviteLinks.loadJournal })}
