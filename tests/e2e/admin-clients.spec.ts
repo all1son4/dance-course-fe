@@ -1,0 +1,328 @@
+import { expect, type Page, test } from "@playwright/test";
+
+/*
+ * «Клиенты» against a stand-in API: invented people, no database and no password, so it
+ * runs on every deployment. It guards the browser's side of the client card: its history
+ * entry and address, the list's place and memory, and the question about an unsaved note.
+ */
+
+const PEOPLE = 60;
+const NAMES = ["Ола", "Каса", "Мила", "Ника", "Лена", "Вера", "Ира", "Тая", "Зоя", "Ева"];
+const idOf = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+const keyOf = (n: number) => `customer:${idOf(n)}`;
+const nameOf = (n: number) => `${NAMES[n % 10]} Проба ${n}`;
+// Person 1 was here last: «Были недавно» lists them as 1, 2, 3…
+const seenAt = (n: number) =>
+  new Date(Date.UTC(2026, 11, 1, 12) - n * 3_600_000).toISOString();
+
+const row = (n: number) => ({
+  buyer: false,
+  country: "PL",
+  deletesOnIso: null,
+  email: `person${n}@example.com`,
+  filters: [],
+  highlight: { atIso: seenAt(n), kind: "added" },
+  instagram: `dancer_${n}`,
+  keptReason: null,
+  key: keyOf(n),
+  lastActivityIso: seenAt(n),
+  markIds: [],
+  name: nameOf(n),
+  otherEmails: [],
+  purchases: 0,
+  sinceIso: seenAt(n),
+  soon: false,
+  telegram: null,
+});
+
+const card = (n: number, note: string | null) => ({
+  marks: [],
+  person: {
+    accesses: [],
+    answers: [],
+    client: {
+      addedByHand: true,
+      choices: [],
+      contacts: {
+        country: "PL",
+        email: `person${n}@example.com`,
+        fullName: nameOf(n),
+        instagram: `dancer_${n}`,
+        telegram: null,
+      },
+      country: "PL",
+      id: idOf(n),
+      keptReason: null,
+      keptUntilIso: null,
+      lastActivity: { atIso: seenAt(n), what: "добавлено вручную" },
+      linked: [],
+      markIds: [],
+      note,
+      since: { atIso: seenAt(n), how: "добавлено вручную" },
+      telegramOnly: false,
+    },
+    emails: [`person${n}@example.com`],
+    forms: [],
+    instagram: [`dancer_${n}`],
+    key: keyOf(n),
+    mailings: 0,
+    names: [nameOf(n)],
+    purchases: [],
+    recentPaymentUntil: null,
+    sameTelegram: [],
+    telegram: [],
+    unsubscribed: false,
+  },
+});
+
+/** A signed-in admin and a clients API that remembers the notes saved to it. */
+const standIn = async (page: Page) => {
+  const notes = new Map<string, string>();
+  await page.route("**/admin/api/**", (route) =>
+    route.fulfill({ contentType: "application/json", body: '{"items":[]}' }),
+  );
+  await page.route("**/admin/auth", (route) =>
+    route.fulfill({ contentType: "application/json", body: '{"authorized":true}' }),
+  );
+  await page.route("**/admin/api/clients", (route) => {
+    const body = route.request().postDataJSON() as {
+      action: string;
+      key?: string;
+      note?: string;
+    };
+    const answer = (data: unknown) =>
+      route.fulfill({ contentType: "application/json", body: JSON.stringify(data) });
+    const key = body.key ?? "";
+    if (body.action === "list") {
+      return answer({
+        clients: Array.from({ length: PEOPLE }, (_, index) => row(index + 1)),
+        filters: [],
+        marks: [],
+      });
+    }
+    if (body.action === "similar") return answer({ dismissed: [], pairs: [] });
+    if (body.action === "read" && Number(key.slice(-12)) > PEOPLE) {
+      return route.fulfill({
+        body: '{"errorCode":"not_found"}',
+        contentType: "application/json",
+        status: 404,
+      });
+    }
+    if (body.action === "read")
+      return answer(card(Number(key.slice(-12)), notes.get(key) ?? null));
+    if (body.action === "note") notes.set(key, body.note ?? "");
+    return answer({});
+  });
+};
+
+const openClients = async (page: Page) => {
+  await standIn(page);
+  await page.goto("/admin?view=clients");
+  await expect(page.locator("[data-client-key]").first()).toBeAttached();
+};
+
+/** Whatever scrolls the section: the content block on desktop, the page on phones. */
+const scrollContent = (page: Page, top: number) =>
+  page.evaluate((y) => {
+    const box = document.querySelector("[data-admin-scroll]");
+    const scroller =
+      box && getComputedStyle(box).overflowY === "auto" ? box : document.scrollingElement;
+    if (scroller) scroller.scrollTop = y;
+  }, top);
+const contentOffset = (page: Page) =>
+  page.evaluate(() => {
+    const box = document.querySelector("[data-admin-scroll]");
+    const scroller =
+      box && getComputedStyle(box).overflowY === "auto" ? box : document.scrollingElement;
+    return scroller?.scrollTop ?? -1;
+  });
+
+/** The first row on screen below the top bar: its person and where it stands. */
+const rowOnScreen = (page: Page) =>
+  page.evaluate(() => {
+    const found = [...document.querySelectorAll("[data-client-key]")]
+      .filter((element) => element.getClientRects().length > 0)
+      .find((element) => element.getBoundingClientRect().top > 160);
+    if (!found) throw new Error("No row on screen");
+    return {
+      key: found.getAttribute("data-client-key") ?? "",
+      top: found.getBoundingClientRect().top,
+    };
+  });
+const rowTop = (page: Page, key: string) =>
+  page.evaluate((personKey) => {
+    const found = [...document.querySelectorAll(`[data-client-key="${personKey}"]`)].find(
+      (element) => element.getClientRects().length > 0,
+    );
+    return found ? found.getBoundingClientRect().top : Number.NaN;
+  }, key);
+const shownRow = (page: Page, key: string) =>
+  page.locator(`[data-client-key="${key}"]`).filter({ visible: true });
+const nameLink = (page: Page, key: string) => shownRow(page, key).getByRole("link");
+const counter = (page: Page) => page.locator('[aria-label="Соседи по списку"]:visible');
+const toList = (page: Page) => page.getByRole("button", { name: "К списку" });
+
+const expectInPlace = async (page: Page, key: string, top: number) =>
+  expect
+    .poll(async () => Math.abs((await rowTop(page, key)) - top))
+    .toBeLessThanOrEqual(2);
+
+test("[BEH-CLIENTS-01] a card opens at its top, and «К списку» puts that person back where they stood", async ({
+  page,
+}) => {
+  await openClients(page);
+  await scrollContent(page, 1500);
+  const clicked = await rowOnScreen(page);
+
+  await nameLink(page, clicked.key).click();
+  await expect(toList(page)).toBeVisible();
+  await expect(page).toHaveURL(new RegExp(`client=${clicked.key}`));
+  await expect.poll(() => contentOffset(page)).toBe(0);
+
+  await toList(page).click();
+  await expect(page).not.toHaveURL(/client=/u);
+  await expectInPlace(page, clicked.key, clicked.top);
+  await expect(shownRow(page, clicked.key)).toHaveAttribute("data-last-seen");
+  await expect(nameLink(page, clicked.key)).toBeFocused();
+});
+
+test("[BEH-CLIENTS-02] the arrows step through the list, and the way back lands on the last person seen", async ({
+  page,
+}) => {
+  await openClients(page);
+  await scrollContent(page, 800);
+  const clicked = await rowOnScreen(page);
+  const n = Number(clicked.key.slice(-12));
+
+  await nameLink(page, clicked.key).click();
+  await expect(counter(page)).toHaveText(`${n} из ${PEOPLE}`);
+  await page.getByRole("button", { name: "Следующий человек" }).click();
+  await expect(counter(page)).toHaveText(`${n + 1} из ${PEOPLE}`);
+  await expect(page.locator('span[role="status"]')).toHaveText(
+    `${nameOf(n + 1)}, ${n + 1} из ${PEOPLE}`,
+  );
+  await page.getByRole("button", { name: "Следующий человек" }).click();
+  await expect(counter(page)).toHaveText(`${n + 2} из ${PEOPLE}`);
+  await page.getByRole("button", { name: "Предыдущий человек" }).click();
+  await expect(counter(page)).toHaveText(`${n + 1} из ${PEOPLE}`);
+  await expect(page).toHaveURL(new RegExp(`client=${keyOf(n + 1)}`));
+
+  await toList(page).click();
+  await expectInPlace(page, keyOf(n + 1), clicked.top);
+  await expect(shownRow(page, keyOf(n + 1))).toHaveAttribute("data-last-seen");
+  await expect(page.locator("[data-last-seen]:visible")).toHaveCount(1);
+});
+
+test("[BEH-CLIENTS-03] the browser's back closes the card in place, forward opens it again, a reload keeps it", async ({
+  page,
+}) => {
+  await openClients(page);
+  await scrollContent(page, 1200);
+  const clicked = await rowOnScreen(page);
+
+  await nameLink(page, clicked.key).click();
+  await expect(toList(page)).toBeVisible();
+  await page.goBack();
+  await expect(toList(page)).toBeHidden();
+  await expectInPlace(page, clicked.key, clicked.top);
+
+  await page.goForward();
+  await expect(toList(page)).toBeVisible();
+  await expect(page).toHaveURL(new RegExp(`client=${clicked.key}`));
+
+  await page.reload();
+  await expect(toList(page)).toBeEnabled();
+  await expect(
+    page.getByRole("heading", { name: nameOf(Number(clicked.key.slice(-12))) }),
+  ).toBeVisible();
+});
+
+test("[BEH-CLIENTS-04] a typed note that is not saved asks before the card is left", async ({
+  page,
+}) => {
+  await openClients(page);
+  const first = await rowOnScreen(page);
+  const question = page.getByRole("dialog", { name: "Сохранить заметку?" });
+  const note = page.getByLabel("Для себя");
+
+  await nameLink(page, first.key).click();
+  await note.fill("Позвонить про весеннюю группу");
+  await toList(page).click();
+  await expect(question).toBeVisible();
+  await question.getByRole("button", { name: "Остаться" }).click();
+  await expect(note).toHaveValue("Позвонить про весеннюю группу");
+
+  await page.getByRole("button", { name: "Следующий человек" }).click();
+  await question.getByRole("button", { name: "Не сохранять" }).click();
+  const second = keyOf(Number(first.key.slice(-12)) + 1);
+  await expect(page).toHaveURL(new RegExp(`client=${second}`));
+  await expect(note).toHaveValue("");
+
+  await note.fill("Ждёт офлайн-группу");
+  await page.goBack();
+  await expect(question).toBeVisible();
+  await question.getByRole("button", { name: "Остаться" }).click();
+  await expect(page).toHaveURL(new RegExp(`client=${second}`));
+  await expect(note).toHaveValue("Ждёт офлайн-группу");
+
+  await toList(page).click();
+  await question.getByRole("button", { name: "Сохранить" }).click();
+  await expect(toList(page)).toBeHidden();
+  await nameLink(page, second).click();
+  await expect(note).toHaveValue("Ждёт офлайн-группу");
+});
+
+test("[BEH-CLIENTS-05] the list keeps its search and place across a reload", async ({
+  page,
+}) => {
+  await openClients(page);
+  await page.getByLabel("Поиск по клиентам").fill("проба");
+  await scrollContent(page, 1200);
+  await expect.poll(() => contentOffset(page)).toBe(1200);
+  // The place is kept a moment after the scroll stops.
+  await page.waitForTimeout(400);
+
+  await page.reload();
+  await expect(page.getByLabel("Поиск по клиентам")).toHaveValue("проба");
+  await expect.poll(() => contentOffset(page)).toBe(1200);
+});
+
+test("[BEH-CLIENTS-07] a link to a person who is gone opens the list and says so", async ({
+  page,
+}) => {
+  await standIn(page);
+  await page.goto(`/admin?view=clients&client=${keyOf(PEOPLE + 1)}`);
+  await expect(
+    page.getByText("Сайт больше ничего не хранит об этом человеке."),
+  ).toBeVisible();
+  await expect(page.locator("[data-client-key]").first()).toBeAttached();
+  await expect(page).not.toHaveURL(/client=/u);
+  await expect(toList(page)).toBeHidden();
+});
+
+test.describe("on a phone", () => {
+  test.use({ viewport: { width: 375, height: 760 } });
+
+  test("[BEH-CLIENTS-06] the arrows stay at the bottom of the screen", async ({
+    page,
+  }) => {
+    await openClients(page);
+    const first = await rowOnScreen(page);
+
+    await nameLink(page, first.key).click();
+    await expect(counter(page)).toBeVisible();
+    await scrollContent(page, 300);
+    const bar = await counter(page).evaluate((element) => ({
+      gap: window.innerHeight - element.getBoundingClientRect().bottom,
+      position: getComputedStyle(element).position,
+    }));
+    expect(bar.position).toBe("sticky");
+    expect(bar.gap).toBeGreaterThanOrEqual(8);
+    expect(bar.gap).toBeLessThanOrEqual(40);
+
+    await page.getByRole("button", { name: "Следующий человек" }).click();
+    await expect(page).toHaveURL(
+      new RegExp(`client=${keyOf(Number(first.key.slice(-12)) + 1)}`),
+    );
+  });
+});

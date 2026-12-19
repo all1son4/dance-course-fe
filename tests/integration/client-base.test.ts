@@ -416,7 +416,8 @@ test("the night erases clients past their day, keeps buyers, Anna's keeps and th
   assert.ok(!soonKeys.includes(`customer:${kept}`));
   assert.ok(!soonKeys.includes(`customer:${buyer}`));
 
-  await deleteExpiredClients(now);
+  // The rules here, not the nightly limit (its own test below).
+  await deleteExpiredClients(now, Number.MAX_SAFE_INTEGER);
 
   const alive = async (id: string) =>
     (
@@ -439,4 +440,32 @@ test("the night erases clients past their day, keeps buyers, Anna's keeps and th
     FROM purchases WHERE payment_intent_id = ${`pi_cb_${run}_failed`}`;
   assert.deepEqual(attempt, { email: null, name: "Данные стёрты" });
   await client`DELETE FROM email_campaign_leads WHERE lead_id = ${`lead_${run}`}`;
+});
+
+test("the night erases at most ten clients, the earliest first, the rest on the next night", async () => {
+  const { deleteExpiredClients } = await import("@/db/client-retention");
+  const { CLIENT_ERASURES_PER_NIGHT } = await import("@/lib/admin/client-base");
+  const now = new Date();
+  const ids: string[] = [];
+  // Days in 1990: earlier than anything else in the shared test database, so this
+  // night's share is theirs.
+  for (let day = 1; day <= CLIENT_ERASURES_PER_NIGHT + 2; day += 1) {
+    const id = await createClient(`Capped${day}`);
+    await client`
+      INSERT INTO customer_form_traces (customer_id, form_title, round_label, submitted_at, paid)
+      VALUES (${id}, 'Импро', 'Январь', ${`1990-01-${String(day).padStart(2, "0")}T10:00:00Z`}, false)`;
+    ids.push(id);
+  }
+  const alive = async () => {
+    const rows = await client<{ id: string }[]>`
+      SELECT id FROM customers WHERE id = ANY(${ids}::uuid[])`;
+    const left = new Set(rows.map((row) => row.id));
+    return ids.filter((id) => left.has(id));
+  };
+
+  assert.equal(await deleteExpiredClients(now), CLIENT_ERASURES_PER_NIGHT);
+  assert.deepEqual(await alive(), ids.slice(CLIENT_ERASURES_PER_NIGHT));
+
+  await deleteExpiredClients(now);
+  assert.deepEqual(await alive(), []);
 });

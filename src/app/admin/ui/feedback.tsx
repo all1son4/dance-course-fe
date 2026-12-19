@@ -311,6 +311,7 @@ const useBackdropClose = (close: () => void) => {
  */
 export const ConfirmDialog = ({
   busy = false,
+  cancelLabel = "Отмена",
   children,
   confirmDisabled = false,
   confirmLabel,
@@ -319,10 +320,12 @@ export const ConfirmDialog = ({
   onConfirm,
   open,
   requireText,
+  secondary,
   title,
   tone = "primary",
 }: {
   busy?: boolean;
+  cancelLabel?: string;
   children?: ReactNode;
   confirmDisabled?: boolean;
   confirmLabel: string;
@@ -331,6 +334,8 @@ export const ConfirmDialog = ({
   onConfirm: () => void;
   open: boolean;
   requireText?: string;
+  /** A third way out between cancel and confirm, such as «Не сохранять». */
+  secondary?: { label: string; onClick: () => void };
   title: string;
   tone?: "primary" | "danger";
 }) => {
@@ -390,8 +395,13 @@ export const ConfirmDialog = ({
       </DialogBody>
       <DialogFooter>
         <AdminButton onClick={onCancel} disabled={busy}>
-          Отмена
+          {cancelLabel}
         </AdminButton>
+        {secondary && (
+          <AdminButton onClick={secondary.onClick} disabled={busy}>
+            {secondary.label}
+          </AdminButton>
+        )}
         <AdminButton
           variant={tone === "danger" ? "danger" : "primary"}
           onClick={onConfirm}

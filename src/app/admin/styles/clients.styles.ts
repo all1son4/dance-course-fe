@@ -1,8 +1,151 @@
-import styled from "styled-components";
+import { LoaderCircle } from "lucide-react";
+import styled, { keyframes } from "styled-components";
+
+import { visuallyHidden } from "@/styles/mixins/a11y";
 
 import { FactGrid } from "../ui/forms";
+import { IconButton, Stack } from "../ui/primitives";
+import { DataTable } from "../ui/table";
 
 /* «Клиенты»: the list, its filters and the person's card. */
+
+const cameBack = keyframes`
+  from {
+    background-color: var(--a-accent-soft);
+  }
+`;
+const spin = keyframes`
+  to {
+    transform: rotate(360deg);
+  }
+`;
+const appear = keyframes`
+  to {
+    opacity: 1;
+  }
+`;
+const vanish = keyframes`
+  to {
+    opacity: 0;
+  }
+`;
+
+const lastSeenEdge = "inset 3px 0 0 var(--a-accent)";
+
+/**
+ * The lists' root. The person seen last keeps a thin wine edge until the next card;
+ * back from their card, the row also glows once, so the eye finds it.
+ */
+export const ClientsRoot = styled(Stack)`
+  tr[data-last-seen] > td:first-child,
+  article[data-last-seen] {
+    box-shadow: ${lastSeenEdge};
+  }
+
+  /* Narrow, a shared table's row is a card of its own: the edge goes on the card. */
+  @container admin-content (max-width: 900px) {
+    ${DataTable} tr[data-last-seen] {
+      box-shadow: ${lastSeenEdge};
+    }
+
+    ${DataTable} tr[data-last-seen] > td:first-child {
+      box-shadow: none;
+    }
+  }
+
+  [data-came-back] {
+    animation: ${cameBack} 1.8s ease-out;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    [data-came-back] {
+      animation: none;
+    }
+  }
+`;
+
+/**
+ * A card that takes a moment: nothing changes at first, and only a wait longer than
+ * 0.3 s shows a small ring where the click was.
+ */
+export const PendingRing = styled(LoaderCircle)`
+  flex-shrink: 0;
+  width: 14px;
+  height: 14px;
+  color: var(--a-ink-3);
+  opacity: 0;
+  animation:
+    ${appear} 0s linear 300ms forwards,
+    ${spin} 900ms linear infinite;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: ${appear} 0s linear 300ms forwards;
+  }
+`;
+
+/** The name and, while its card is on the way, the ring after it. */
+export const NameLine = styled.span`
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+`;
+
+/** An arrow whose card is on the way gives its place to the ring after the same wait. */
+export const StepButton = styled(IconButton)`
+  > svg {
+    grid-area: 1 / 1;
+  }
+
+  &[data-pending] > svg:first-child {
+    animation: ${vanish} 0s linear 300ms forwards;
+  }
+`;
+
+/** «37 из 199» between the card's arrows, as wide as its longest value, so they never move. */
+export const StepCount = styled.span<{ $digits: number }>`
+  min-width: ${({ $digits }) => $digits * 2 + 3}ch;
+  color: var(--a-ink-2);
+  font-size: var(--a-text-sm);
+  text-align: center;
+`;
+
+/** The arrows in the card's head; a phone has them at the bottom instead. */
+export const StepsInline = styled.div`
+  display: flex;
+  align-items: center;
+  gap: 4px;
+
+  @media (max-width: 640px) {
+    display: none;
+  }
+`;
+
+/** On a phone the arrows stay under the thumb at the bottom of the screen. */
+export const StepsDock = styled.div`
+  display: none;
+
+  @media (max-width: 640px) {
+    position: sticky;
+    bottom: max(12px, env(safe-area-inset-bottom));
+    z-index: 20;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 4px;
+    border: 1px solid var(--a-border);
+    border-radius: var(--a-radius-pill);
+    background: var(--a-surface);
+    box-shadow:
+      0 6px 20px rgba(0, 0, 0, 0.08),
+      0 1px 3px rgba(0, 0, 0, 0.06);
+  }
+`;
+
+/** Read out to a screen reader when the arrows bring another person. */
+export const SpokenNote = styled.span`
+  ${visuallyHidden}
+`;
 
 /** Search, then «Кто», product and country; on a phone the three hide behind «Фильтры». */
 export const ClientsToolbar = styled.div`
@@ -122,16 +265,15 @@ export const ClientsTable = styled.table`
   }
 `;
 
-/** The name opens the card; the whole row does too, for a mouse. */
-export const NameButton = styled.button`
-  padding: 0;
-  border: 0;
-  background: none;
+/**
+ * The name is the card's link: a plain click opens it here, Cmd or the middle button in
+ * a new tab. The whole row opens it too, for a mouse.
+ */
+export const NameLink = styled.a`
   color: var(--a-ink);
-  font: inherit;
   font-size: var(--a-text);
   font-weight: 600;
-  text-align: left;
+  text-decoration: none;
   cursor: pointer;
 
   &:focus-visible {
