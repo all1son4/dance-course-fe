@@ -302,6 +302,13 @@
       "when": 1797241819354,
       "tag": "0042_customer_dismissed_values",
       "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1797890657785,
+      "tag": "0043_customer_history_entries",
+      "breakpoints": true
     }
   ]
 }

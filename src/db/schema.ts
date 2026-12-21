@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import {
   boolean,
   check,
+  date,
   foreignKey,
   index,
   integer,
@@ -1867,6 +1868,40 @@ export const customerDismissedValues = pgTable(
     check(
       "customer_dismissed_values_field_check",
       sql`${table.field} IN ('country', 'fullName', 'instagram', 'telegram') AND BTRIM(${table.value}) <> '' AND LENGTH(${table.value}) <= 200`,
+    ),
+  ],
+);
+
+/**
+ * The admin's own record of reaching a person: the channel, the day it happened (Warsaw)
+ * and a short text. It goes with the person (ON DELETE CASCADE), so erasure and the
+ * nightly cleanup take it too. Site events (purchases, forms, letters, chat joins) are
+ * never copied here: the card reads them where they live.
+ */
+export const customerHistoryEntries = pgTable(
+  "customer_history_entries",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    customerId: uuid("customer_id")
+      .notNull()
+      .references(() => customers.id, { onDelete: "cascade" }),
+    channel: text("channel")
+      .notNull()
+      .$type<"email" | "in_person" | "instagram" | "other" | "telegram">(),
+    happenedOn: date("happened_on", { mode: "string" }).notNull(),
+    text: text("text").notNull(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (table) => [
+    index("customer_history_entries_customer_idx").on(
+      table.customerId,
+      table.happenedOn,
+      table.createdAt,
+    ),
+    check(
+      "customer_history_entries_check",
+      sql`${table.channel} IN ('email', 'in_person', 'instagram', 'other', 'telegram') AND BTRIM(${table.text}) <> '' AND LENGTH(${table.text}) <= 500`,
     ),
   ],
 );
