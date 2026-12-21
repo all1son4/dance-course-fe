@@ -2,6 +2,11 @@ import { revalidateTag } from "next/cache";
 
 import { listClientBase } from "@/db/client-base";
 import {
+  addHistoryEntry,
+  deleteHistoryEntry,
+  editHistoryEntry,
+} from "@/db/client-history";
+import {
   markClientsDistinct,
   mergeClients,
   unmarkClientsDistinct,
@@ -24,6 +29,7 @@ import {
 } from "@/db/client-tools";
 import { readPersonCard, searchPeople } from "@/db/person-data";
 import { erasePerson } from "@/db/person-erasure";
+import { parseHistoryEntry } from "@/lib/admin/client-history";
 import {
   parseClientContacts,
   parseClientKeepReason,
@@ -49,6 +55,8 @@ type ClientsBody = {
   b?: unknown;
   confirmed?: unknown;
   contacts?: unknown;
+  entry?: unknown;
+  entryId?: unknown;
   field?: unknown;
   id?: unknown;
   key?: unknown;
@@ -161,6 +169,32 @@ export async function POST(request: Request) {
 
     const key = parsePersonKey(body.key);
     if (!key) return jsonErrorNoStore("invalid_request_body", { status: 400 });
+
+    // The client history: the admin's own entries; each one answers with the entry.
+    if (
+      body.action === "history-add" ||
+      body.action === "history-edit" ||
+      body.action === "history-delete"
+    ) {
+      if (key.kind !== "customer") {
+        return jsonErrorNoStore("invalid_request_body", { status: 400 });
+      }
+      const entryId =
+        typeof body.entryId === "string" && isUuid(body.entryId) ? body.entryId : null;
+      if (body.action === "history-delete") {
+        return entryId
+          ? toolAnswer(await deleteHistoryEntry(key.id, entryId))
+          : jsonErrorNoStore("invalid_request_body", { status: 400 });
+      }
+      const parsed = parseHistoryEntry(body.entry);
+      if (!parsed.ok) return jsonErrorNoStore(parsed.error, { status: 422 });
+      if (body.action === "history-add") {
+        return toolAnswer(await addHistoryEntry(key.id, parsed.entry));
+      }
+      return entryId
+        ? toolAnswer(await editHistoryEntry(key.id, entryId, parsed.entry))
+        : jsonErrorNoStore("invalid_request_body", { status: 400 });
+    }
 
     if (
       body.action === "note" ||

@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { ClientList } from "@/db/client-base";
 import type { ClientMark } from "@/db/client-tools";
 import type { PersonCard } from "@/db/person-data";
+import { type HistoryEntryInput, historyToday } from "@/lib/admin/client-history";
 
 import { adminScroller } from "../components/app-frame";
 import { cardInHistory, clientCardHref } from "../lib/admin-deep-link";
@@ -16,6 +17,13 @@ import { type ListMemory, rememberList } from "../lib/client-list-memory";
  */
 
 export type CardData = { marks: ClientMark[]; person: PersonCard };
+
+/** A new history entry being typed; the channel stays from one person to the next. */
+const freshEntry = (channel: HistoryEntryInput["channel"]): HistoryEntryInput => ({
+  channel,
+  day: historyToday(),
+  text: "",
+});
 
 /** How a row looks for the person seen last and for the one whose card is on the way. */
 export type RowMarks = { cameBack: boolean; lastSeen: string; loading: string };
@@ -50,6 +58,7 @@ export const useClientCard = ({
   const [lastSeen, setLastSeen] = useState(memory.lastSeen);
   const [cameBack, setCameBack] = useState(false);
   const [noteDraft, setNoteDraft] = useState<string | null>(null);
+  const [entryDraft, setEntryDraft] = useState(() => freshEntry("instagram"));
   const [leaving, setLeaving] = useState<{ go: () => void; stay?: () => void } | null>(
     null,
   );
@@ -64,6 +73,9 @@ export const useClientCard = ({
   const personKey = person?.key ?? "";
   const noteDirty =
     noteDraft !== null && noteDraft.trim() !== (person?.client?.note ?? "").trim();
+  const entryDirty = entryDraft.text.trim() !== "";
+  /** Something typed and not saved: leaving the card asks first. */
+  const unsaved = noteDirty || entryDirty;
 
   /**
    * Opens a card. From a list it makes its own history entry and keeps where the row
@@ -105,6 +117,7 @@ export const useClientCard = ({
     setLastSeen(key);
     setCameBack(false);
     setNoteDraft(null);
+    setEntryDraft((current) => freshEntry(current.channel));
     setAnnouncement(say);
   };
 
@@ -120,12 +133,13 @@ export const useClientCard = ({
     setPerson(null);
     setCameBack(true);
     setNoteDraft(null);
+    setEntryDraft((current) => freshEntry(current.channel));
     setAnnouncement("");
   };
 
-  /** A typed note that is not saved yet: leaving the card asks first. */
+  /** A typed note or entry that is not saved yet: leaving the card asks first. */
   const leaveCardThen = (go: () => void, stay?: () => void) => {
-    if (noteDirty) setLeaving({ go, stay });
+    if (unsaved) setLeaving({ go, stay });
     else go();
   };
 
@@ -201,7 +215,9 @@ export const useClientCard = ({
     if (at.top === null) row.scrollIntoView({ block: "center" });
     else scroller.scrollTop += row.getBoundingClientRect().top - at.top;
     if (at.focus)
-      row.querySelector<HTMLElement>("a[href]")?.focus({ preventScroll: true });
+      row
+        .querySelector<HTMLElement>('a[href^="?view=clients"]')
+        ?.focus({ preventScroll: true });
   }, [personKey, opening, list]);
 
   // The last person and the list's offset are kept for a later visit or a reload.
@@ -229,8 +245,11 @@ export const useClientCard = ({
     /** Leaves without asking, as after erasing the person. */
     leave,
     leaving: leaving !== null,
+    entryDirty,
+    entryDraft,
     noteDirty,
     noteDraft,
+    unsaved,
     opening,
     /** From a card: the arrows, a linked record or a hint; a typed note asks first. */
     openFromCard: (key: string, say = "") =>
@@ -250,9 +269,11 @@ export const useClientCard = ({
       const go = leaving?.go;
       setLeaving(null);
       setNoteDraft(null);
+      setEntryDraft((current) => freshEntry(current.channel));
       go?.();
     },
     rowState: { cameBack, lastSeen, loading } satisfies RowMarks,
+    setEntryDraft,
     setNoteDraft,
     setPerson,
     stay: () => {

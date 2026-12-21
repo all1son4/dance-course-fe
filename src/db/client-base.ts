@@ -13,12 +13,14 @@ import {
   purchaseCountOf,
   SOON_DELETED_DAYS,
 } from "@/lib/admin/client-base";
+import type { HistoryChannel } from "@/lib/admin/client-history";
 import { ERASED_PERSON_NAME } from "@/lib/admin/person-key";
 import { getAdminPurchaseLine } from "@/lib/sellable-products-localization";
 import { DAY_MS } from "@/lib/time";
 
 import { getDatabase } from "./client";
 import { buildClientGroups } from "./client-groups";
+import { readLastContacts } from "./client-history";
 import { type ClientMark, listClientMarks } from "./client-tools";
 import { customerMarkLinks, customers } from "./schema";
 
@@ -44,6 +46,8 @@ export type ClientListRow = {
   instagram: string | null;
   key: string;
   lastActivityIso: string;
+  /** The admin's latest history entry about them: the «Связь» line. */
+  lastContact: { channel: HistoryChannel; day: string } | null;
   markIds: string[];
   name: string;
   /** What the list says of them: the last purchase, invitation, form or arrival. */
@@ -129,7 +133,7 @@ export async function listClientBase(now = new Date()): Promise<ClientList> {
     FROM customer_form_traces t
   `);
 
-  const [marks, markLinks] = await Promise.all([
+  const [marks, markLinks, lastContacts] = await Promise.all([
     listClientMarks(),
     db
       .select({
@@ -137,6 +141,7 @@ export async function listClientBase(now = new Date()): Promise<ClientList> {
         mark_id: customerMarkLinks.markId,
       })
       .from(customerMarkLinks),
+    readLastContacts(db),
   ]);
 
   const byCustomer = <T extends { customer_id: string }>(rows: T[]) => {
@@ -218,6 +223,10 @@ export async function listClientBase(now = new Date()): Promise<ClientList> {
       instagram: handle(other("instagram")),
       key: `customer:${person.id}`,
       lastActivityIso: activity.at.toISOString(),
+      lastContact:
+        members
+          .flatMap((id) => lastContacts.get(id) ?? [])
+          .sort((a, b) => b.day.localeCompare(a.day))[0] ?? null,
       markIds: [...new Set(ofGroup(marksOf).map((link) => link.mark_id))],
       name:
         person.fullName?.trim() ||

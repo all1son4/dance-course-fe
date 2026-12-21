@@ -6,7 +6,6 @@ import {
   ChevronRight,
   CircleAlert,
   CircleCheck,
-  Pencil,
   Search,
   Settings2,
   SlidersHorizontal,
@@ -37,6 +36,15 @@ import type {
   PersonFieldChoice,
   PersonSearchResult,
 } from "@/db/person-data";
+import {
+  historyDayWords,
+  type HistoryEntry,
+  type HistoryEntryInput,
+  type HistoryEvent,
+  type HistoryItem,
+  historyToday,
+  sortHistory,
+} from "@/lib/admin/client-history";
 import { erasableFrom, type PersonAccess } from "@/lib/admin/person-access";
 import { personConfirmationText } from "@/lib/admin/person-key";
 
@@ -55,8 +63,14 @@ import {
   passes,
   type Who,
 } from "../lib/client-list";
-import { type ClientsTab, readListMemory, rememberList } from "../lib/client-list-memory";
 import {
+  type ClientsTab,
+  readListMemory,
+  rememberList,
+  type RepeatEntry,
+} from "../lib/client-list-memory";
+import {
+  CardBar,
   CardLines,
   ChoiceActions,
   ChoiceGroups,
@@ -66,7 +80,6 @@ import {
   ClientsRoot,
   ClientsTable,
   ClientsToolbar,
-  CopyTarget,
   FormHistory,
   Handles,
   HighlightLines,
@@ -74,7 +87,6 @@ import {
   NameLine,
   NameLink,
   PendingRing,
-  PersonFacts,
   PlainList,
   SortList,
   SortRoot,
@@ -92,11 +104,11 @@ import {
   WorkspaceSecondary,
 } from "../styles/workspace-shared.styles";
 import { ConfirmDialog, useToast } from "../ui/feedback";
-import { Fact, Field, Input, Select } from "../ui/forms";
+import { Field, Input, Select } from "../ui/forms";
 import {
   AdminButton,
   Callout,
-  EmailText,
+  Disclosure,
   EmptyState,
   HandleLink,
   IconButton,
@@ -111,22 +123,32 @@ import {
   TextButton,
 } from "../ui/primitives";
 import { CellPrimary, CellSecondary, DataTable, TableScroller } from "../ui/table";
+import { CountryFlag, CountryValue, type HeadFact, PersonHead } from "./client-card-head";
+import { PurchaseRows } from "./client-card-purchases";
+import { ContactItem, selectingText } from "./client-contact";
+import { ContactLine, HistoryPanel, type HistoryPanelProps } from "./client-history";
 import { CardSimilar, LinkedRecords, MergeDialog, SimilarPanel } from "./client-merge";
 import {
   ContactsDialog,
   type ContactsDraft,
   MarkChips,
   MarksDialog,
-  MarkTicks,
   NoteEditor,
   type SimilarClientView,
   UnsavedNoteDialog,
+  type UnsavedWhat,
 } from "./client-tools";
 
 type ClientsWorkspaceProps = {
+  /** A person's card is open: the section's own description steps aside. */
+  onCardChange?: (open: boolean) => void;
+  /** Opens a purchase in «Покупки» by its payment. */
+  onOpenPurchase?: (paymentIntentId: string) => void;
   onUnauthorized: () => void;
-  /** A note typed but not saved: another section asks first, and may save it. */
-  onUnsavedChange?: (unsaved: { save: () => Promise<boolean> } | null) => void;
+  /** A note or a history entry typed but not saved: another section asks first. */
+  onUnsavedChange?: (
+    unsaved: { save: () => Promise<boolean>; what: UnsavedWhat } | null,
+  ) => void;
 };
 
 const ERROR_TEXTS: Record<string, string> = {
@@ -145,6 +167,10 @@ const ERROR_TEXTS: Record<string, string> = {
   fullName_invalid: "Имя пустое или длиннее 120 знаков.",
   country_invalid: "Такой страны нет в списке.",
   rate_limited: RATE_LIMITED_STATUS_TEXT,
+  history_channel_invalid: "Выбери канал.",
+  history_day_invalid: "Такого дня быть не может: выбери день не позже сегодняшнего.",
+  history_text_required: "Напиши, что было.",
+  history_text_too_long: "Слишком длинная запись: до 500 знаков.",
 };
 const errorText = (code: string) =>
   ERROR_TEXTS[code] ?? "Не получилось. Попробуй ещё раз через минуту.";
@@ -320,19 +346,23 @@ const highlightLines = ({ highlight, purchases }: ClientListRow) => {
   }
 };
 
+/** What and when, then the thing; under it the admin's last contact, if there was one. */
 const Highlight = ({ client }: { client: ClientListRow }) => {
   const { label, value } = highlightLines(client);
   return (
     <HighlightLines>
       <small>{label}</small>
       <span>{value}</span>
+      {client.lastContact && (
+        <ContactLine
+          channel={client.lastContact.channel}
+          day={client.lastContact.day}
+          today={historyToday()}
+        />
+      )}
     </HighlightLines>
   );
 };
-
-/** Handles in a row are plain text: the row opens the card, the card has the links. */
-/** A text the person selected with the mouse: a click that ends a selection opens nothing. */
-const selectingText = () => Boolean(window.getSelection()?.toString());
 
 const rowMarks = (key: string, marks: RowMarks) => ({
   "data-came-back": (marks.cameBack && key === marks.lastSeen) || undefined,
@@ -375,53 +405,7 @@ const NameOpener = ({
   </NameLine>
 );
 
-/**
- * An email or handle in a list row: a click copies it with a toast instead of opening
- * the card, a drag selects it as usual. No button look: a quiet underline and the copy
- * cursor on hover.
- */
-const CopyContact = ({
-  children,
-  label,
-  text,
-}: {
-  children: ReactNode;
-  label: string;
-  text: string;
-}) => {
-  const toast = useToast();
-  const copy = async (event: { stopPropagation: () => void }) => {
-    event.stopPropagation();
-    if (selectingText()) return;
-    try {
-      await navigator.clipboard.writeText(text);
-      toast({ title: `Скопировано: ${text}`, tone: "success" });
-    } catch {
-      toast({
-        description: "Выдели текст и скопируй вручную.",
-        title: "Не удалось скопировать",
-        tone: "danger",
-      });
-    }
-  };
-  return (
-    <CopyTarget
-      role="button"
-      tabIndex={0}
-      aria-label={`${text}, скопировать ${label}`}
-      onClick={(event) => void copy(event)}
-      onKeyDown={(event) => {
-        if (event.key !== "Enter" && event.key !== " ") return;
-        event.preventDefault();
-        void copy(event);
-      }}
-    >
-      {children}
-    </CopyTarget>
-  );
-};
-
-/** Handles in a row copy on a click; the profile links live in the card. */
+/** A row's handles, the same as everywhere: a click copies, the mark opens the network. */
 const RowHandles = ({
   client,
   inline = false,
@@ -431,16 +415,8 @@ const RowHandles = ({
 }) =>
   client.instagram || client.telegram ? (
     <Handles $inline={inline}>
-      {client.instagram && (
-        <CopyContact label="ник" text={`@${client.instagram}`}>
-          <NetworkIcon network="instagram" />@{client.instagram}
-        </CopyContact>
-      )}
-      {client.telegram && (
-        <CopyContact label="ник" text={`@${client.telegram}`}>
-          <NetworkIcon network="telegram" />@{client.telegram}
-        </CopyContact>
-      )}
+      {client.instagram && <ContactItem network="instagram" value={client.instagram} />}
+      {client.telegram && <ContactItem network="telegram" value={client.telegram} />}
     </Handles>
   ) : inline ? null : (
     <Muted>Нет</Muted>
@@ -448,9 +424,7 @@ const RowHandles = ({
 
 const RowEmail = ({ email, more = 0 }: { email: string; more?: number }) => (
   <span>
-    <CopyContact label="почту" text={email}>
-      <EmailText email={email} />
-    </CopyContact>
+    <ContactItem network="email" value={email} />
     {more > 0 && <Muted> и ещё {more}</Muted>}
   </span>
 );
@@ -806,7 +780,7 @@ const SoonDeletedPanel = ({
   return (
     <Panel
       title="Скоро удалятся"
-      description="Эти люди ничего не покупали, и почти два года от них не было ни анкет, ни других действий. Ночная чистка удалит каждого в указанный день вместе с историей анкет, заметкой и метками. Оставь тех, кто ещё нужен: срок сдвинется на год."
+      description="Эти люди ничего не покупали, и почти два года от них не было ни анкет, ни других действий. Ночная чистка удалит каждого в указанный день вместе с историей, заметкой и метками. Оставь тех, кто ещё нужен: срок сдвинется на год."
     >
       {clients.length === 0 ? (
         <Meta>В ближайший месяц никто не удалится.</Meta>
@@ -1084,18 +1058,38 @@ const StepArrows = ({
   );
 };
 
+/** The day without the «г.» tail. */
+const plainDay = (iso: string) => formatDate(iso).replace(/\s*г\.$/u, "");
+
+/** «Письма с сайта»: how many went and the last one, or the day they unsubscribed. */
+const lettersFact = (history: HistoryItem[], today: string) => {
+  const events = history.filter((item): item is HistoryEvent => item.kind === "event");
+  const unsubscribed = events.find((event) => event.type === "unsubscribe");
+  if (unsubscribed) return `Отписка ${historyDayWords(unsubscribed.day, today)}`;
+  const letters = events.filter((event) => event.type === "letter");
+  if (!letters[0]) return "Не было";
+  return `${letters.length} ${plural(letters.length, "письмо", "письма", "писем")}, последнее ${historyDayWords(letters[0].day, today)}`;
+};
+
 const PersonDetails = ({
   busy,
   erasing,
+  history,
+  nameRef,
   onErase,
   onOpen,
+  onOpenPurchase,
   person,
   tools,
 }: {
   busy: boolean;
   erasing: boolean;
+  /** The history's form and its actions; a person without a client record has none. */
+  history: Omit<HistoryPanelProps, "items" | "onOpenPurchase" | "today"> | null;
+  nameRef: (node: HTMLHeadingElement | null) => void;
   onErase: () => Promise<void>;
   onOpen: (key: string) => void;
+  onOpenPurchase: (paymentIntentId: string) => void;
   person: PersonCard;
   tools: ClientTools;
 }) => {
@@ -1104,109 +1098,77 @@ const PersonDetails = ({
     Boolean(person.recentPaymentUntil) || person.accesses.some((access) => access.blocks);
   const lostAccesses = person.accesses.filter((access) => !access.blocks);
   const paidCount = person.purchases.filter((purchase) => purchase.paid).length;
+  const entryCount = person.history.filter((item) => item.kind === "entry").length;
   const { client } = person;
+  const today = historyToday();
 
-  const contactsPanel = (
-    <Panel
-      title={personTitle(person)}
-      description={
-        client
-          ? `В базе с ${formatDate(client.since.atIso)}, ${client.since.how}`
-          : undefined
-      }
-      pinActions
-      actions={
-        client ? (
-          <AdminButton
-            size="sm"
-            icon={<Pencil aria-hidden />}
-            disabled={tools.toolBusy}
-            onClick={tools.onEdit}
-          >
-            Изменить
-          </AdminButton>
-        ) : undefined
-      }
-    >
-      <Stack $gap={16}>
-        <PersonFacts>
-          <Fact
-            label={person.emails.length > 1 ? "Почты" : "Почта"}
-            value={
-              person.emails.length
-                ? person.emails.map((email) => (
-                    <div key={email}>
-                      <EmailText email={email} />
-                    </div>
-                  ))
-                : "Нет"
-            }
-          />
-          <Fact
-            label="Соцсети"
-            value={
-              person.instagram.length + person.telegram.length ? (
-                <Handles>
-                  {person.instagram.map((handle) => (
-                    <HandleLink key={`i:${handle}`} handle={handle} network="instagram" />
-                  ))}
-                  {person.telegram.map((handle) => (
-                    <HandleLink key={`t:${handle}`} handle={handle} network="telegram" />
-                  ))}
-                </Handles>
-              ) : (
-                "Нет"
-              )
-            }
-          />
-          {client && <Fact label="Страна" value={countryName(client.country) ?? "Нет"} />}
-          {/* A client's other names are among the card's other values instead. */}
-          {!client && person.names.length > 1 && (
-            <Fact label="Имена" value={person.names.join(", ")} />
-          )}
-          {client && (
-            <Fact
-              label="Последнее действие"
-              value={
-                <>
-                  {formatDate(client.lastActivity.atIso)}
-                  <small>{client.lastActivity.what}</small>
-                </>
-              }
-            />
-          )}
-          {client?.keptUntilIso && (
-            <Fact
-              label="Хранится до"
-              value={
-                <>
-                  {formatDate(client.keptUntilIso)}
-                  {client.keptReason && (
-                    <small>Оставлено на год: {client.keptReason}</small>
-                  )}
-                </>
-              }
-            />
-          )}
-          <Fact
-            label="Рассылки"
-            value={
-              person.unsubscribed
-                ? "Есть отписка"
-                : person.mailings > 0
-                  ? `${person.mailings} ${plural(person.mailings, "запись", "записи", "записей")}`
-                  : "Нет"
-            }
-          />
-        </PersonFacts>
+  const facts: HeadFact[] = client
+    ? [
+        {
+          label: "Страна",
+          value: client.country ? (
+            <CountryValue>
+              <CountryFlag code={client.country} />
+              {countryName(client.country)}
+            </CountryValue>
+          ) : (
+            "Не указана"
+          ),
+        },
+        {
+          label: "В базе с",
+          note: client.since.how,
+          value: plainDay(client.since.atIso),
+        },
+        {
+          label: "Последнее действие",
+          note: [
+            client.lastActivity.what,
+            client.keptUntilIso ? `Хранится до ${plainDay(client.keptUntilIso)}` : null,
+            client.keptReason ? `Оставлено на год: ${client.keptReason}` : null,
+          ]
+            .filter(Boolean)
+            .join(". "),
+          value: plainDay(client.lastActivity.atIso),
+        },
+        { label: "Письма с сайта", value: lettersFact(person.history, today) },
+      ]
+    : [
+        ...(person.names.length > 1
+          ? [{ label: "Имена", value: person.names.join(", ") }]
+          : []),
+        { label: "Письма с сайта", value: lettersFact(person.history, today) },
+      ];
 
+  const head = (
+    <Panel>
+      <PersonHead
+        name={personTitle(person)}
+        nameRef={nameRef}
+        emails={person.emails}
+        instagram={person.instagram}
+        telegram={person.telegram}
+        facts={facts}
+        editBusy={tools.toolBusy}
+        onEdit={client ? tools.onEdit : undefined}
+        marks={
+          client
+            ? {
+                busy: tools.toolBusy,
+                ids: client.markIds,
+                marks: tools.marks,
+                onSettings: tools.onMarksSettings,
+                onToggle: tools.onToggleMark,
+              }
+            : undefined
+        }
+      >
         {client?.telegramOnly && (
           <Callout tone="info" title="Известен только по Telegram">
             Доступ выдан по старому приглашению без почты. «Мой доступ» этому человеку
             недоступен, пока у него нет почты.
           </Callout>
         )}
-
         {client && client.choices.length > 0 && (
           <FieldChoices
             busy={tools.toolBusy}
@@ -1215,7 +1177,6 @@ const PersonDetails = ({
             onTake={tools.onTake}
           />
         )}
-
         {person.sameTelegram.length > 0 && (
           <Callout tone="info" title="Тот же Telegram на другой почте">
             Это может быть тот же человек или кто-то, кому подарили доступ. Вместе не
@@ -1235,98 +1196,68 @@ const PersonDetails = ({
             </PlainList>
           </Callout>
         )}
-      </Stack>
+      </PersonHead>
     </Panel>
   );
 
-  const historyPanels = (
-    <>
-      {person.purchases.length > 0 && (
-        <Panel title="Покупки">
-          <TableScroller>
-            <DataTable aria-label="Покупки человека">
-              <thead>
-                <tr>
-                  <th>Дата</th>
-                  <th>Покупка</th>
-                  <th data-num>Сумма</th>
-                  <th>Инвойс</th>
-                </tr>
-              </thead>
-              <tbody>
-                {person.purchases.map((purchase) => (
-                  <tr key={purchase.id}>
-                    <td data-label="Дата" data-nowrap>
-                      {formatDate(purchase.atIso)}
-                    </td>
-                    <td data-label="Покупка">
-                      <CellPrimary>{purchase.title}</CellPrimary>
-                      {purchase.label && <CellSecondary>{purchase.label}</CellSecondary>}
-                      {!purchase.paid && <Muted>Оплата не прошла</Muted>}
-                    </td>
-                    <td data-label="Сумма" data-num>
-                      {purchase.amountLabel}
-                    </td>
-                    <td data-label="Инвойс">{purchase.invoiceNumber || "Нет"}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </DataTable>
-          </TableScroller>
-        </Panel>
-      )}
+  const purchases = <PurchaseRows purchases={person.purchases} onOpen={onOpenPurchase} />;
 
-      {person.forms.length > 0 && (
-        <Panel title="Анкеты">
-          <FormHistory>
-            {person.forms.map((line) => (
-              <li
-                key={`${line.atIso}:${line.form}`}
-                data-removed={line.removedIso ? "" : undefined}
-              >
-                <strong>
-                  {line.form}, набор «{line.round}»
-                </strong>
-                <span>
-                  Отправлена {formatDate(line.atIso)},{" "}
-                  {line.paid ? "оплачено" : "не оплачено"}
-                </span>
-                {line.removedIso && (
-                  <small>
-                    Ответы удалены {formatDate(line.removedIso)}, осталась эта строка
-                  </small>
-                )}
-              </li>
-            ))}
-          </FormHistory>
-        </Panel>
-      )}
-    </>
+  // Without a client record nothing can be written down: the forms stay a list.
+  const forms = !client && person.forms.length > 0 && (
+    <Panel title="Анкеты">
+      <FormHistory>
+        {person.forms.map((line) => (
+          <li
+            key={`${line.atIso}:${line.form}`}
+            data-removed={line.removedIso ? "" : undefined}
+          >
+            <strong>
+              {line.form}, набор «{line.round}»
+            </strong>
+            <span>
+              Отправлена {formatDate(line.atIso)},{" "}
+              {line.paid ? "оплачено" : "не оплачено"}
+            </span>
+            {line.removedIso && (
+              <small>
+                Ответы удалены {formatDate(line.removedIso)}, осталась эта строка
+              </small>
+            )}
+          </li>
+        ))}
+      </FormHistory>
+    </Panel>
   );
 
+  // Rare and final: folded until asked for.
   const erasePanel = (
-    <Panel title="Удаление по просьбе">
-      <Stack $gap={12}>
-        <Meta>
-          Сотрутся имя, почта, ники, адрес, Telegram, анкеты с их историей и рассылки. От
-          покупок останутся инвойс, дата, сумма, продукт и страна: их нужно хранить для
-          бухгалтерии.
-          {person.client?.linked.length
-            ? " Объединённые записи сотрутся вместе с этой: это один человек."
-            : ""}
-        </Meta>
-        {blocked && <BlockedCallout person={person} />}
-        <Row>
-          <EraseButton
-            type="button"
-            disabled={blocked || busy}
-            onClick={() => setConfirming(true)}
-          >
-            <Trash2 aria-hidden />
-            Стереть данные
-          </EraseButton>
-        </Row>
-      </Stack>
+    <Panel>
+      <Disclosure
+        title="Удаление по просьбе"
+        hint="Стереть данные, если человек об этом просит"
+      >
+        <Stack $gap={12}>
+          <Meta>
+            Сотрутся имя, почта, ники, адрес, Telegram, анкеты с их историей, записи
+            истории и рассылки. От покупок останутся инвойс, дата, сумма, продукт и
+            страна: их нужно хранить для бухгалтерии.
+            {person.client?.linked.length
+              ? " Объединённые записи сотрутся вместе с этой: это один человек."
+              : ""}
+          </Meta>
+          {blocked && <BlockedCallout person={person} />}
+          <Row>
+            <EraseButton
+              type="button"
+              disabled={blocked || busy}
+              onClick={() => setConfirming(true)}
+            >
+              <Trash2 aria-hidden />
+              Стереть данные
+            </EraseButton>
+          </Row>
+        </Stack>
+      </Disclosure>
     </Panel>
   );
 
@@ -1335,8 +1266,16 @@ const PersonDetails = ({
       {client ? (
         <WorkspaceGrid>
           <WorkspacePrimary>
-            {contactsPanel}
-            {historyPanels}
+            {head}
+            {history && (
+              <HistoryPanel
+                {...history}
+                items={person.history}
+                today={today}
+                onOpenPurchase={onOpenPurchase}
+              />
+            )}
+            {purchases}
           </WorkspacePrimary>
           <WorkspaceSecondary>
             <CardSimilar
@@ -1349,22 +1288,6 @@ const PersonDetails = ({
               onDistinct={tools.onDistinct}
               onOpen={onOpen}
             />
-            <Panel
-              title="Метки"
-              pinActions
-              actions={
-                <AdminButton size="sm" variant="ghost" onClick={tools.onMarksSettings}>
-                  Настроить
-                </AdminButton>
-              }
-            >
-              <MarkTicks
-                busy={tools.toolBusy}
-                ids={client.markIds}
-                marks={tools.marks}
-                onToggle={tools.onToggleMark}
-              />
-            </Panel>
             <Panel title="Заметка">
               <NoteEditor
                 busy={tools.toolBusy}
@@ -1384,8 +1307,9 @@ const PersonDetails = ({
         </WorkspaceGrid>
       ) : (
         <>
-          {contactsPanel}
-          {historyPanels}
+          {head}
+          {purchases}
+          {forms}
           {erasePanel}
         </>
       )}
@@ -1413,6 +1337,12 @@ const PersonDetails = ({
               {person.forms.length}{" "}
               {plural(person.forms.length, "анкета", "анкеты", "анкет")} удалится вместе с
               историей
+            </li>
+          )}
+          {entryCount > 0 && (
+            <li>
+              {entryCount} {plural(entryCount, "запись", "записи", "записей")} истории
+              удалится
             </li>
           )}
           {person.unsubscribed && (
@@ -1453,6 +1383,8 @@ type ContactsState = {
 
 /** «Клиенты»: the client base, a person's card, and erasure at their request. */
 export const ClientsWorkspace = ({
+  onCardChange,
+  onOpenPurchase,
   onUnauthorized,
   onUnsavedChange,
 }: ClientsWorkspaceProps) => {
@@ -1479,6 +1411,12 @@ export const ClientsWorkspace = ({
     right: PersonCard;
   } | null>(null);
   const [unmerging, setUnmerging] = useState<LinkedRecord | null>(null);
+  // The entry just written glows once; the last one written is offered on the next card.
+  const [freshId, setFreshId] = useState<string | null>(null);
+  const [repeat, setRepeat] = useState<RepeatEntry | null>(memory.repeat);
+  // The bar over the card names the person once their name has scrolled away under it.
+  const [nameNode, setNameNode] = useState<HTMLHeadingElement | null>(null);
+  const [nameAway, setNameAway] = useState(false);
   const sequence = useRef(0);
   const request = async <T,>(body: Record<string, unknown>) => {
     const result = await requestAdminJson<T>(ADMIN_API_ENDPOINTS.clients, {
@@ -1562,8 +1500,40 @@ export const ClientsWorkspace = ({
     },
     read: (key) => send<CardData>("read", { key }),
   });
-  const { noteDirty, noteDraft, opening, person, personKey, setNoteDraft, setPerson } =
-    card;
+  const {
+    entryDirty,
+    entryDraft,
+    noteDirty,
+    noteDraft,
+    opening,
+    person,
+    personKey,
+    setEntryDraft,
+    setNoteDraft,
+    setPerson,
+    unsaved,
+  } = card;
+
+  useEffect(
+    () => onCardChange?.(Boolean(person || opening)),
+    [person, opening, onCardChange],
+  );
+
+  useEffect(() => {
+    if (!nameNode) {
+      setNameAway(false);
+      return;
+    }
+    const observer = new IntersectionObserver(
+      ([entry]) =>
+        setNameAway(
+          Boolean(entry && !entry.isIntersecting && entry.boundingClientRect.top < 0),
+        ),
+      { threshold: 0 },
+    );
+    observer.observe(nameNode);
+    return () => observer.disconnect();
+  }, [nameNode]);
 
   // Search, filters and tab are kept for a later visit or a reload, like the place.
   useEffect(() => rememberList({ filters, tab }), [filters, tab]);
@@ -1691,29 +1661,141 @@ export const ClientsWorkspace = ({
       `${behind[index]?.name ?? ""}, ${index + 1} из ${behind.length}`,
     );
 
-  /** Saves the typed note on the way out of the card: the card is not read again. */
-  const saveNote = async () => {
-    if (!person || noteDraft === null) return true;
-    const result = await tool(
-      { action: "note", key: person.key, note: noteDraft },
-      "Заметка сохранена",
-    );
-    if (result.ok) setNoteDraft(null);
-    return result.ok;
+  /* ---------- the history ---------- */
+
+  /** The newest entry of the person's history, for their «Связь» line in the list. */
+  const lastContactOf = (items: HistoryItem[]) => {
+    const latest = items.find((item): item is HistoryEntry => item.kind === "entry");
+    return latest ? { channel: latest.channel, day: latest.day } : null;
   };
 
-  // Another section, a reload or closing the tab with a typed note asks first too.
-  const saveNoteNow = useRef(saveNote);
+  /** The card's history and the list row's «Связь» after a change: nothing is read again. */
+  const applyHistory = (key: string, change: (items: HistoryItem[]) => HistoryItem[]) => {
+    let next: HistoryItem[] = [];
+    setPerson((current) => {
+      if (current?.key !== key) return current;
+      next = sortHistory(change(current.history));
+      return { ...current, history: next };
+    });
+    setList(
+      (current) =>
+        current && {
+          ...current,
+          clients: current.clients.map((row) =>
+            row.key === key ? { ...row, lastContact: lastContactOf(next) } : row,
+          ),
+        },
+    );
+  };
+
+  /** Writes an entry: the typed one, or the previous person's again («Записать то же»). */
+  const record = async (input: HistoryEntryInput, again: boolean) => {
+    if (!person?.client) return false;
+    const key = person.key;
+    const result = await tool<{ entry: HistoryEntry }>(
+      { action: "history-add", entry: input, key },
+      "Записано",
+    );
+    if (!result.ok) return false;
+    const { entry } = result.data;
+    applyHistory(key, (items) => [entry, ...items]);
+    setFreshId(entry.id);
+    const kept: RepeatEntry =
+      again && repeat
+        ? { ...repeat, usedBy: [...repeat.usedBy, key] }
+        : {
+            channel: entry.channel,
+            fromKey: key,
+            fromName: personTitle(person),
+            text: entry.text,
+            usedBy: [],
+          };
+    setRepeat(kept);
+    rememberList({ repeat: kept });
+    if (!again) setEntryDraft({ channel: entry.channel, day: historyToday(), text: "" });
+    return true;
+  };
+
+  const historyProps: Omit<
+    HistoryPanelProps,
+    "items" | "onOpenPurchase" | "today"
+  > | null = person?.client
+    ? {
+        busy: toolBusy,
+        draft: entryDraft,
+        freshId,
+        onDelete: async (id) => {
+          const key = person.key;
+          const result = await tool(
+            { action: "history-delete", entryId: id, key },
+            "Запись удалена",
+          );
+          if (result.ok)
+            applyHistory(key, (items) => items.filter((item) => item.id !== id));
+          return result.ok;
+        },
+        onDraft: setEntryDraft,
+        onEdit: async (id, input) => {
+          const key = person.key;
+          const result = await tool<{ entry: HistoryEntry }>(
+            { action: "history-edit", entry: input, entryId: id, key },
+            "Запись изменена",
+          );
+          if (result.ok) {
+            applyHistory(key, (items) =>
+              items.map((item) => (item.id === id ? result.data.entry : item)),
+            );
+          }
+          return result.ok;
+        },
+        onRecord: () => void record(entryDraft, false),
+        onRepeat: () =>
+          repeat &&
+          void record(
+            { channel: repeat.channel, day: historyToday(), text: repeat.text },
+            true,
+          ),
+        repeat:
+          repeat && repeat.fromKey !== person.key && !repeat.usedBy.includes(person.key)
+            ? repeat
+            : null,
+      }
+    : null;
+
+  /** Saves what was typed on the way out of the card: the note, the entry, or both. */
+  const saveUnsaved = async () => {
+    if (!person) return true;
+    if (noteDirty && noteDraft !== null) {
+      const result = await tool(
+        { action: "note", key: person.key, note: noteDraft },
+        "Заметка сохранена",
+      );
+      if (!result.ok) return false;
+      setNoteDraft(null);
+    }
+    if (entryDirty) return record(entryDraft, false);
+    return true;
+  };
+
+  // Another section, a reload or closing the tab with something typed asks first too.
+  const saveUnsavedNow = useRef(saveUnsaved);
   useLayoutEffect(() => {
-    saveNoteNow.current = saveNote;
+    saveUnsavedNow.current = saveUnsaved;
   });
   useEffect(() => {
-    onUnsavedChange?.(noteDirty ? { save: () => saveNoteNow.current() } : null);
-    if (!noteDirty) return;
+    onUnsavedChange?.(
+      unsaved
+        ? {
+            save: () => saveUnsavedNow.current(),
+            what: noteDirty && entryDirty ? "both" : entryDirty ? "entry" : "note",
+          }
+        : null,
+    );
+    if (!unsaved) return;
     const warn = (event: BeforeUnloadEvent) => event.preventDefault();
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
-  }, [noteDirty, onUnsavedChange]);
+  }, [unsaved, noteDirty, entryDirty, onUnsavedChange]);
   useEffect(() => () => onUnsavedChange?.(null), [onUnsavedChange]);
 
   const markAction = async (body: Record<string, unknown>, done: string) => {
@@ -1905,9 +1987,10 @@ export const ClientsWorkspace = ({
       <UnsavedNoteDialog
         open={card.leaving}
         busy={toolBusy}
+        what={noteDirty && entryDirty ? "both" : entryDirty ? "entry" : "note"}
         onStay={card.stay}
         onDiscard={card.discard}
-        onSave={() => void saveNote().then((saved) => saved && card.proceed())}
+        onSave={() => void saveUnsaved().then((saved) => saved && card.proceed())}
       />
       <ConfirmDialog
         open={Boolean(unmerging)}
@@ -1954,7 +2037,7 @@ export const ClientsWorkspace = ({
     return (
       <>
         <Stack $gap={16}>
-          <Row $justify="space-between" $wrap={false}>
+          <CardBar data-named={(person && nameAway) || undefined}>
             <AdminButton
               size="sm"
               icon={<ArrowLeft aria-hidden />}
@@ -1963,20 +2046,24 @@ export const ClientsWorkspace = ({
             >
               К списку
             </AdminButton>
+            <strong aria-hidden>{person ? personTitle(person) : ""}</strong>
             {arrows && (
               <StepsInline role="group" aria-label="Соседи по списку">
                 {arrows}
               </StepsInline>
             )}
-          </Row>
+          </CardBar>
           <SpokenNote role="status">{card.announcement}</SpokenNote>
           {person ? (
             <PersonDetails
               key={person.key}
               busy={busy !== ""}
               erasing={busy === "erase"}
+              history={historyProps}
+              nameRef={setNameNode}
               onErase={erase}
               onOpen={(key) => card.openFromCard(key)}
+              onOpenPurchase={(paymentIntentId) => onOpenPurchase?.(paymentIntentId)}
               person={person}
               tools={tools}
             />
