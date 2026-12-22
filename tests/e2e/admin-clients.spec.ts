@@ -26,6 +26,7 @@ const row = (n: number) => ({
   keptReason: null,
   key: keyOf(n),
   lastActivityIso: seenAt(n),
+  lastContact: null,
   markIds: [],
   name: nameOf(n),
   otherEmails: [],
@@ -35,7 +36,9 @@ const row = (n: number) => ({
   telegram: null,
 });
 
-const card = (n: number, note: string | null) => ({
+type Entry = { channel: string; day: string; text: string };
+
+const card = (n: number, note: string | null, entries: Entry[] = []) => ({
   marks: [],
   person: {
     accesses: [],
@@ -63,6 +66,14 @@ const card = (n: number, note: string | null) => ({
     },
     emails: [`person${n}@example.com`],
     forms: [],
+    history: entries
+      .map((entry, index) => ({
+        ...entry,
+        createdAtIso: `2026-12-01T12:00:${String(index).padStart(2, "0")}.000Z`,
+        id: `${idOf(n).slice(0, -4)}${String(index).padStart(4, "0")}`,
+        kind: "entry",
+      }))
+      .reverse(),
     instagram: [`dancer_${n}`],
     key: keyOf(n),
     mailings: 0,
@@ -75,9 +86,10 @@ const card = (n: number, note: string | null) => ({
   },
 });
 
-/** A signed-in admin and a clients API that remembers the notes saved to it. */
+/** A signed-in admin and a clients API that remembers the notes and entries saved to it. */
 const standIn = async (page: Page) => {
   const notes = new Map<string, string>();
+  const entries = new Map<string, Entry[]>();
   await page.route("**/admin/api/**", (route) =>
     route.fulfill({ contentType: "application/json", body: '{"items":[]}' }),
   );
@@ -87,6 +99,7 @@ const standIn = async (page: Page) => {
   await page.route("**/admin/api/clients", (route) => {
     const body = route.request().postDataJSON() as {
       action: string;
+      entry?: Entry;
       key?: string;
       note?: string;
     };
@@ -109,8 +122,23 @@ const standIn = async (page: Page) => {
       });
     }
     if (body.action === "read")
-      return answer(card(Number(key.slice(-12)), notes.get(key) ?? null));
+      return answer(
+        card(Number(key.slice(-12)), notes.get(key) ?? null, entries.get(key) ?? []),
+      );
     if (body.action === "note") notes.set(key, body.note ?? "");
+    if (body.action === "history-add" && body.entry) {
+      const kept = [...(entries.get(key) ?? []), body.entry];
+      entries.set(key, kept);
+      return answer({
+        entry: {
+          ...body.entry,
+          createdAtIso: new Date().toISOString(),
+          id: `${idOf(Number(key.slice(-12))).slice(0, -4)}${String(kept.length - 1).padStart(4, "0")}`,
+          kind: "entry",
+        },
+        ok: true,
+      });
+    }
     return answer({});
   });
 };
@@ -158,7 +186,11 @@ const rowTop = (page: Page, key: string) =>
   }, key);
 const shownRow = (page: Page, key: string) =>
   page.locator(`[data-client-key="${key}"]`).filter({ visible: true });
-const nameLink = (page: Page, key: string) => shownRow(page, key).getByRole("link");
+const nameLink = (page: Page, key: string) =>
+  shownRow(page, key).getByRole("link", {
+    name: nameOf(Number(key.slice(-12))),
+    exact: true,
+  });
 const counter = (page: Page) => page.locator('[aria-label="Соседи по списку"]:visible');
 const toList = (page: Page) => page.getByRole("button", { name: "К списку" });
 
@@ -298,6 +330,62 @@ test("[BEH-CLIENTS-07] a link to a person who is gone opens the list and says so
   await expect(page.locator("[data-client-key]").first()).toBeAttached();
   await expect(page).not.toHaveURL(/client=/u);
   await expect(toList(page)).toBeHidden();
+});
+
+test("[BEH-CLIENTS-08] an entry written in the card joins its history", async ({
+  page,
+}) => {
+  await openClients(page);
+  const first = await rowOnScreen(page);
+  await nameLink(page, first.key).click();
+
+  await page.getByRole("radio", { name: "Telegram" }).check();
+  await page.getByRole("textbox", { name: "Что было" }).fill("Позвала на поток 4.0");
+  await page.getByRole("button", { name: "Записать", exact: true }).click();
+
+  await expect(page.getByText("Записано", { exact: true })).toBeVisible();
+  const thread = page.getByRole("list", { name: "История, сначала новые" });
+  await expect(thread.getByText("Позвала на поток 4.0")).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "Что было" })).toHaveValue("");
+});
+
+test("[BEH-CLIENTS-09] the next person offers the same entry once, in one press", async ({
+  page,
+}) => {
+  await openClients(page);
+  const first = await rowOnScreen(page);
+  await nameLink(page, first.key).click();
+  await page.getByRole("textbox", { name: "Что было" }).fill("Позвала на поток 4.0");
+  await page.getByRole("button", { name: "Записать", exact: true }).click();
+  await expect(page.getByText("Записано", { exact: true })).toBeVisible();
+
+  await page.getByRole("button", { name: "Следующий человек" }).click();
+  const same = page.getByRole("button", { name: "Записать то же" });
+  await expect(same).toBeVisible();
+  await same.click();
+  const thread = page.getByRole("list", { name: "История, сначала новые" });
+  await expect(thread.getByText("Позвала на поток 4.0")).toBeVisible();
+  await expect(same).toBeHidden();
+});
+
+test("[BEH-CLIENTS-10] a typed entry that is not saved asks before the card is left", async ({
+  page,
+}) => {
+  await openClients(page);
+  const first = await rowOnScreen(page);
+  await nameLink(page, first.key).click();
+  await page.getByRole("textbox", { name: "Что было" }).fill("Ответила в директ");
+
+  await page.getByRole("button", { name: "Следующий человек" }).click();
+  const question = page.getByRole("dialog", { name: "Сохранить запись?" });
+  await expect(question).toBeVisible();
+  await question.getByRole("button", { name: "Записать" }).click();
+  await expect(page).toHaveURL(
+    new RegExp(`client=${keyOf(Number(first.key.slice(-12)) + 1)}`),
+  );
+  await page.getByRole("button", { name: "Предыдущий человек" }).click();
+  const thread = page.getByRole("list", { name: "История, сначала новые" });
+  await expect(thread.getByText("Ответила в директ")).toBeVisible();
 });
 
 test.describe("on a phone", () => {

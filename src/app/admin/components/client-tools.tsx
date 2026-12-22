@@ -4,6 +4,7 @@ import styled from "styled-components";
 
 import { getLocalizedCountryOptions } from "@/constants/countries";
 import type { ClientMark } from "@/db/client-tools";
+import { PERSONAL_DATA_HINT } from "@/lib/admin/client-history";
 import { CLIENT_MARK_LABEL_MAX, CLIENT_NOTE_MAX } from "@/lib/admin/client-input";
 
 import { markTone } from "../lib/signup-forms";
@@ -254,11 +255,7 @@ export const NoteEditor = ({
   const value = draft ?? note ?? "";
   return (
     <Stack $gap={10}>
-      <Field
-        htmlFor={id}
-        label="Для себя"
-        hint="Не пиши сюда о здоровье, травмах и других личных обстоятельствах: такие сведения хранить нельзя. Человек может попросить показать всё, что о нём записано. Заметка удаляется вместе с человеком."
-      >
+      <Field htmlFor={id} label="Для себя" hint={PERSONAL_DATA_HINT}>
         <Textarea
           id={id}
           value={value}
@@ -280,28 +277,54 @@ export const NoteEditor = ({
   );
 };
 
-/** Leaving a card, or the section, with a note typed but not saved. */
+/** What was typed and not saved yet: the note, a history entry, or both. */
+export type UnsavedWhat = "both" | "entry" | "note";
+
+const UNSAVED_WORDS: Record<
+  UnsavedWhat,
+  { confirm: string; description: string; title: string }
+> = {
+  both: {
+    confirm: "Сохранить",
+    description: "В заметке и в истории есть текст, который ещё не сохранён.",
+    title: "Сохранить заметку и запись?",
+  },
+  entry: {
+    confirm: "Записать",
+    description: "В истории есть текст, который ещё не записан.",
+    title: "Сохранить запись?",
+  },
+  note: {
+    confirm: "Сохранить",
+    description: "В заметке есть текст, который ещё не сохранён.",
+    title: "Сохранить заметку?",
+  },
+};
+
+/** Leaving a card, or the section, with a note or an entry typed but not saved. */
 export const UnsavedNoteDialog = ({
   busy,
   onDiscard,
   onSave,
   onStay,
   open,
+  what = "note",
 }: {
   busy: boolean;
   onDiscard: () => void;
   onSave: () => void;
   onStay: () => void;
   open: boolean;
+  what?: UnsavedWhat;
 }) => (
   <ConfirmDialog
     open={open}
     busy={busy}
-    title="Сохранить заметку?"
-    description="В заметке есть текст, который ещё не сохранён."
+    title={UNSAVED_WORDS[what].title}
+    description={UNSAVED_WORDS[what].description}
     cancelLabel="Остаться"
     secondary={{ label: "Не сохранять", onClick: onDiscard }}
-    confirmLabel="Сохранить"
+    confirmLabel={UNSAVED_WORDS[what].confirm}
     onCancel={onStay}
     onConfirm={onSave}
   />
