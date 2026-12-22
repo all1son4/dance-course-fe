@@ -239,15 +239,15 @@ const getStripeSettlementSnapshot = async ({
 };
 
 export const getPurchaseSettlementSnapshot = async ({
+  outcome,
   paymentIntentId,
-  paymentRecord,
   stripe,
 }: {
+  outcome: string;
   paymentIntentId: string;
-  paymentRecord: PaymentRecordSnapshot;
   stripe: Stripe;
 }): Promise<StripeSettlementSnapshot> => {
-  if (paymentRecord.outcome.trim() === "succeeded") {
+  if (outcome === "succeeded") {
     return getStripeSettlementSnapshot({
       paymentIntentId,
       stripe,
