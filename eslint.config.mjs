@@ -58,6 +58,7 @@ export default defineConfig([
     "build/**",
     "dist/**",
     "coverage/**",
+    "docs/**",
     "next-env.d.ts",
     ".lintstagedrc.*",
     ".prettierrc.*",
