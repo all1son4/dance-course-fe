@@ -388,8 +388,366 @@ test("[BEH-CLIENTS-10] a typed entry that is not saved asks before the card is l
   await expect(thread.getByText("Ответила в директ")).toBeVisible();
 });
 
+/* ---------- links from and to the other sections ---------- */
+
+const FORM_ID = "00000000-0000-4000-8000-0000000f0001";
+const answerIdOf = (n: number) =>
+  `00000000-0000-4000-8000-1${String(n).padStart(11, "0")}`;
+
+/** Forty purchases, the first forty people's; and a form with an answer from each. */
+const standInSections = async (page: Page) => {
+  const json = (data: unknown) => ({
+    body: JSON.stringify(data),
+    contentType: "application/json",
+  });
+  const people = Array.from({ length: 40 }, (_, index) => index + 1);
+  await page.route("**/admin/api/purchases*", (route) =>
+    route.fulfill(
+      json({
+        months: [{ label: "Декабрь 2026", value: "2026-12" }],
+        previousSummary: null,
+        products: [],
+        purchases: people.map((n) => ({
+          amountLabel: "100,00 zł",
+          customerEmail: `person${n}@example.com`,
+          customerId: n === 40 ? "" : idOf(n),
+          customerInstagram: `dancer_${n}`,
+          customerName: nameOf(n),
+          customerTelegram: "",
+          invitationNote: "",
+          invoiceNumber: "",
+          isPolish: false,
+          outcome: "succeeded",
+          paymentIntentId: `pi_${n}`,
+          purchaseItem: "Inspiration Hub",
+          soldAtIso: seenAt(n),
+          terminalRecordedAtIso: "",
+        })),
+        summary: null,
+      }),
+    ),
+  );
+  const round = {
+    answers: 40,
+    archivedAt: null,
+    closesAt: null,
+    eraseAfter: null,
+    id: idOf(900),
+    isOpen: true,
+    label: "Зима",
+    openedAt: seenAt(1),
+    paid: 0,
+    seatLimit: null,
+  };
+  await page.route(`**/admin/api/signup-forms/${FORM_ID}/answers*`, (route) =>
+    route.fulfill(
+      json({
+        answers: people.map((n) => ({
+          country: null,
+          customerId: idOf(n),
+          customerPurchases: 0,
+          email: `person${n}@example.com`,
+          fullName: nameOf(n),
+          id: answerIdOf(n),
+          instagram: `dancer_${n}`,
+          locale: "ru",
+          markIds: [],
+          note: "",
+          offerLabel: null,
+          paidByHandAt: null,
+          paidOffsiteAt: null,
+          paidOnSiteAt: null,
+          source: "site",
+          submittedAt: seenAt(n),
+          telegram: null,
+          values: [],
+        })),
+        form: { slug: "proba", titleEn: "Trial", titleRu: "Проба" },
+        marks: [],
+        questions: [],
+        round,
+        rounds: [round],
+        tariffs: [],
+      }),
+    ),
+  );
+};
+const askedAnswer = (page: Page) => page.locator("[data-asked]:visible");
+const personName = (page: Page, n: number) =>
+  page.getByRole("link", { name: nameOf(n), exact: true });
+
+test("[BEH-CLIENTS-11] a buyer's name in «Покупки» opens their card, and back returns to the same place", async ({
+  page,
+}) => {
+  await standIn(page);
+  await standInSections(page);
+  await page.goto("/admin?view=purchases");
+  // Without a client record the name is plain text.
+  await expect(page.getByText(nameOf(40), { exact: true })).toBeVisible();
+  await expect(personName(page, 40)).toHaveCount(0);
+
+  await personName(page, 20).scrollIntoViewIfNeeded();
+  const offset = await contentOffset(page);
+  expect(offset).toBeGreaterThan(0);
+  await personName(page, 20).click();
+  await expect(page).toHaveURL(new RegExp(`view=clients&client=${keyOf(20)}`));
+  await expect(page.getByRole("heading", { name: nameOf(20) })).toBeVisible();
+  await expect.poll(() => contentOffset(page)).toBe(0);
+
+  await page.goBack();
+  await expect(page).toHaveURL(/view=purchases/u);
+  await expect(personName(page, 20)).toBeVisible();
+  await expect.poll(() => contentOffset(page)).toBe(offset);
+
+  await page.goForward();
+  await expect(page.getByRole("heading", { name: nameOf(20) })).toBeVisible();
+  await toList(page).click();
+  await expect(shownRow(page, keyOf(20))).toHaveAttribute("data-last-seen");
+});
+
+test("[BEH-CLIENTS-12] a link to an answer shows its row, whose name leads to the card and back", async ({
+  page,
+}) => {
+  await standIn(page);
+  await standInSections(page);
+  const asked = `view=signup-forms&form=${FORM_ID}&answer=${answerIdOf(30)}`;
+  await page.goto(`/admin?${asked}`);
+  await expect(askedAnswer(page)).toContainText(nameOf(30));
+  await expect(askedAnswer(page)).toBeInViewport();
+
+  await personName(page, 25).click();
+  await expect(page.getByRole("heading", { name: nameOf(25) })).toBeVisible();
+
+  await page.goBack();
+  await expect(page).toHaveURL(new RegExp(`answer=${answerIdOf(25)}`));
+  await expect(askedAnswer(page)).toContainText(nameOf(25));
+  await expect(askedAnswer(page)).toBeInViewport();
+});
+
+test("[BEH-CLIENTS-13] back to another section asks about a typed note first", async ({
+  page,
+}) => {
+  await standIn(page);
+  await standInSections(page);
+  await page.goto("/admin?view=purchases");
+  await personName(page, 3).click();
+  const note = page.getByLabel("Для себя");
+  const question = page.getByRole("dialog", { name: "Сохранить заметку?" });
+  await note.fill("Ждёт весну");
+
+  await page.goBack();
+  await expect(question).toBeVisible();
+  await question.getByRole("button", { name: "Остаться" }).click();
+  await expect(page).toHaveURL(new RegExp(`client=${keyOf(3)}`));
+  await expect(note).toHaveValue("Ждёт весну");
+
+  await page.goBack();
+  await question.getByRole("button", { name: "Не сохранять" }).click();
+  await expect(personName(page, 3)).toBeVisible();
+  await expect(page).toHaveURL(/view=purchases/u);
+});
+
+test("[BEH-CLIENTS-14] an answer opened from the card's history leads back to that card", async ({
+  page,
+}) => {
+  await standIn(page);
+  await standInSections(page);
+  await page.route("**/admin/api/clients", async (route) => {
+    const body = route.request().postDataJSON() as { action: string; key?: string };
+    if (body.action !== "read") return route.fallback();
+    const data = card(Number((body.key ?? "").slice(-12)), null);
+    return route.fulfill({
+      body: JSON.stringify({
+        ...data,
+        person: {
+          ...data.person,
+          history: [
+            {
+              answerRef: { answerId: answerIdOf(5), formId: FORM_ID },
+              day: "2026-12-01",
+              id: "form:5",
+              kind: "event",
+              title: "Проба, набор «Зима»",
+              type: "form",
+            },
+          ],
+        },
+      }),
+      contentType: "application/json",
+    });
+  });
+  await page.goto(`/admin?view=clients&client=${keyOf(5)}`);
+  await page.getByRole("button", { name: /Проба, набор «Зима»/u }).click();
+  await expect(askedAnswer(page)).toContainText(nameOf(5));
+
+  await page.goBack();
+  await expect(page.getByRole("heading", { name: nameOf(5) })).toBeVisible();
+  await expect(page).toHaveURL(new RegExp(`client=${keyOf(5)}`));
+});
+
+/** The top bar's search over the same people: it answers by the number that was typed. */
+const standInSearch = (page: Page) =>
+  page.route("**/admin/api/search", (route) => {
+    const { query } = route.request().postDataJSON() as { query: string };
+    const n = Number(query.replace(/\D/gu, ""));
+    const found = n > 0 && n <= 40;
+    return route.fulfill({
+      body: JSON.stringify({
+        answers: found
+          ? [
+              {
+                answerId: answerIdOf(n),
+                atIso: seenAt(n),
+                form: "Проба",
+                formId: FORM_ID,
+                isPaid: false,
+                name: nameOf(n),
+                round: "Зима",
+              },
+            ]
+          : [],
+        people: found
+          ? [
+              {
+                email: `person${n}@example.com`,
+                hasAnswer: true,
+                hasPurchase: true,
+                instagram: `dancer_${n}`,
+                key: keyOf(n),
+                lastAtIso: seenAt(n),
+                name: nameOf(n),
+                telegram: "",
+              },
+            ]
+          : [],
+        purchases: found
+          ? [
+              {
+                amountLabel: "100,00 zł",
+                atIso: seenAt(n),
+                customerName: nameOf(n),
+                invoiceNumber: "",
+                paymentIntentId: `pi_${n}`,
+                title: "Inspiration Hub",
+              },
+            ]
+          : [],
+      }),
+      contentType: "application/json",
+    });
+  });
+const searchField = (page: Page) =>
+  page.getByRole("combobox", { name: "Поиск по админке" });
+
+test("[BEH-CLIENTS-15] the top bar finds a person, a purchase, an answer and a section by the keyboard", async ({
+  page,
+}) => {
+  await standIn(page);
+  await standInSections(page);
+  await standInSearch(page);
+  await page.goto("/admin?view=sales");
+  await expect(searchField(page)).toBeVisible();
+  await page.keyboard.press("/");
+  await expect(searchField(page)).toBeFocused();
+  await page.keyboard.type("person5");
+  const options = page.getByRole("listbox", { name: "Найдено" }).getByRole("option");
+  await expect(options).toHaveCount(3);
+  await expect(options.first()).toHaveAttribute("aria-selected", "true");
+  // What was typed never gets into the address.
+  await expect(page).toHaveURL(/\/admin\?view=sales$/u);
+
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("heading", { name: nameOf(5) })).toBeVisible();
+  await expect(page).toHaveURL(new RegExp(`view=clients&client=${keyOf(5)}`));
+  await expect(options).toHaveCount(0);
+
+  // The words are still there, selected: the next ones replace them.
+  await page.keyboard.press("/");
+  await expect(options).toHaveCount(3);
+  await page.keyboard.press("Escape");
+  await expect(options).toHaveCount(0);
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/\?view=purchases$/u);
+
+  await page.keyboard.press("/");
+  await page.keyboard.press("ArrowUp");
+  await expect(options.last()).toHaveAttribute("aria-selected", "true");
+  await page.keyboard.press("Enter");
+  await expect(askedAnswer(page)).toContainText(nameOf(5));
+
+  await page.keyboard.press("/");
+  // Enter does not wait for the list: what is found first opens.
+  await page.keyboard.type("катал");
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/\?view=sales$/u);
+
+  await page.keyboard.press("/");
+  await page.keyboard.type("никого");
+  await expect(page.getByText("Ничего не нашлось.", { exact: false })).toBeVisible();
+});
+
+test("[BEH-CLIENTS-16] a search from an open card opens the other card, asks about a typed note, and back returns", async ({
+  page,
+}) => {
+  await standIn(page);
+  await standInSections(page);
+  await standInSearch(page);
+  await page.goto(`/admin?view=clients&client=${keyOf(7)}`);
+  const note = page.getByLabel("Для себя");
+  await note.fill("Ждёт весну");
+
+  await searchField(page).fill("person8");
+  await page
+    .getByRole("option", { name: nameOf(8) })
+    .first()
+    .click();
+  const question = page.getByRole("dialog", { name: "Сохранить заметку?" });
+  await question.getByRole("button", { name: "Остаться" }).click();
+  await expect(note).toHaveValue("Ждёт весну");
+
+  await searchField(page).click();
+  await page
+    .getByRole("option", { name: nameOf(8) })
+    .first()
+    .click();
+  await question.getByRole("button", { name: "Не сохранять" }).click();
+  await expect(page.getByRole("heading", { name: nameOf(8) })).toBeVisible();
+  await expect(page).toHaveURL(new RegExp(`client=${keyOf(8)}`));
+
+  await page.goBack();
+  await expect(page.getByRole("heading", { name: nameOf(7) })).toBeVisible();
+
+  // The section chosen again is its list.
+  await page.getByRole("button", { name: "Клиенты", exact: true }).click();
+  await expect(shownRow(page, keyOf(1))).toBeVisible();
+  await expect(page).toHaveURL(/\?view=clients$/u);
+});
+
 test.describe("on a phone", () => {
   test.use({ viewport: { width: 375, height: 760 } });
+
+  test("[BEH-CLIENTS-17] the search opens under the bar over the whole width and closes on a pick", async ({
+    page,
+  }) => {
+    await standIn(page);
+    await standInSections(page);
+    await standInSearch(page);
+    await page.goto("/admin?view=purchases");
+    await page.getByRole("button", { name: "Открыть поиск" }).click();
+    await expect(searchField(page)).toBeFocused();
+    await page.keyboard.type("person9");
+    const option = page.getByRole("option", { name: nameOf(9) }).first();
+    await expect(option).toBeVisible();
+    const box = (await page.getByRole("listbox").boundingBox())!;
+    expect(box.width).toBeGreaterThan(340);
+    expect(box.x + box.width).toBeLessThanOrEqual(375);
+
+    await option.click();
+    await expect(page.getByRole("heading", { name: nameOf(9) })).toBeVisible();
+    await expect(searchField(page)).toBeHidden();
+  });
 
   test("[BEH-CLIENTS-06] the arrows stay at the bottom of the screen", async ({
     page,

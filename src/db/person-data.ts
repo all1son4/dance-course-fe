@@ -20,7 +20,7 @@ import {
   toPersonAccesses,
 } from "@/lib/admin/person-access";
 import { ERASED_PERSON_NAME, type PersonKey } from "@/lib/admin/person-key";
-import { toAdminSearchTokens } from "@/lib/admin/search-tokens";
+import { escapeLikePattern, toAdminSearchTokens } from "@/lib/admin/search-tokens";
 import { formatMinorAmount } from "@/lib/minor-amount";
 import { buildMyAccessCards } from "@/lib/my-access/cards";
 import { getAdminPurchaseLine } from "@/lib/sellable-products-localization";
@@ -62,18 +62,27 @@ const SEARCH_LIMIT = 20;
 /** Stripe repeats an undelivered event for three days; a week covers every late one. */
 const RECENT_PAYMENT_MS = 7 * DAY_MS;
 
-const escapeLikePattern = (value: string) => value.replaceAll(/([%_\\])/g, "\\$1");
-
 export type PersonSearchResult = {
   key: string;
   email: string;
   name: string;
   hasPurchase: boolean;
   hasAnswer: boolean;
+  /** Handles without "@", "" when unknown. */
+  instagram: string;
+  telegram: string;
+  /** The latest purchase, answer or sign-up for letters; null for none. */
+  lastAtIso: string | null;
 };
 
-/** People by name, email, Instagram or Telegram; every word of the query must match. */
-export const searchPeople = async (query: string): Promise<PersonSearchResult[]> => {
+/**
+ * People by name, email, Instagram or Telegram; every word of the query must match.
+ * Joined records are one person, found by the values of any of them.
+ */
+export const searchPeople = async (
+  query: string,
+  limit = SEARCH_LIMIT,
+): Promise<PersonSearchResult[]> => {
   const tokens = toAdminSearchTokens(query);
   if (tokens.length === 0) return [];
 
@@ -84,25 +93,34 @@ export const searchPeople = async (query: string): Promise<PersonSearchResult[]>
     ),
     sql` AND `,
   );
+  // The person's own record speaks first, then whatever was said last.
+  const latest = (column: SQL) => sql`(array_agg(${column}
+    ORDER BY (m.source = 'customer' AND k.merged_into_id IS NULL) DESC, m.seen DESC)
+    FILTER (WHERE btrim(coalesce(${column}, '')) <> ''))[1]`;
   const rows = await getDatabase().execute<{
     email: string | null;
     has_answer: boolean;
     has_purchase: boolean;
+    instagram: string | null;
     key: string;
+    last_at: string | null;
     name: string | null;
+    telegram: string | null;
   }>(sql`
     WITH mentions AS (
       SELECT 'customer:' || c.id AS key,
         lower(btrim(c.normalized_email)) AS email, c.full_name AS name,
+        c.instagram_username AS instagram, c.telegram_username AS telegram,
         concat_ws(' ', c.normalized_email, c.full_name, c.instagram_username, c.telegram_username, c.telegram_user_id) AS words,
         'customer' AS source, c.updated_at AS seen
       FROM customers c
       UNION ALL
       SELECT coalesce('customer:' || p.customer_id, 'email:' || p.email, 'purchase:' || p.id), p.email, p.name,
+        p.instagram, p.telegram,
         concat_ws(' ', p.email, p.name, p.instagram, p.telegram, p.telegram_user_id, b.words),
         'purchase', p.seen
       FROM (
-        SELECT p.id, p.telegram_user_id, p.created_at AS seen,
+        SELECT p.id, p.telegram_user_id, coalesce(p.succeeded_at, p.first_seen_at) AS seen,
           coalesce(p.customer_id, (SELECT k.id FROM customers k
             WHERE k.normalized_email = lower(btrim(p.customer_email_snapshot)))) AS customer_id,
           lower(coalesce(nullif(btrim(p.customer_email_snapshot), ''), nullif(btrim(c.normalized_email), ''))) AS email,
@@ -119,6 +137,7 @@ export const searchPeople = async (query: string): Promise<PersonSearchResult[]>
       ) b ON true
       UNION ALL
       SELECT coalesce('customer:' || a.customer_id, 'email:' || a.email, 'answer:' || a.id), a.email, a.name,
+        a.instagram, a.telegram,
         concat_ws(' ', a.email, a.name, a.instagram, a.telegram), 'answer', a.seen
       FROM (
         SELECT a.id, a.submitted_at AS seen, coalesce(a.customer_id, (SELECT k.id FROM customers k
@@ -131,31 +150,38 @@ export const searchPeople = async (query: string): Promise<PersonSearchResult[]>
       UNION ALL
       -- A bare unsubscribe is what an erasure leaves behind: not a person to find.
       SELECT coalesce('customer:' || k.id, 'email:' || l.normalized_email), l.normalized_email,
-        nullif(btrim(l.full_name), ''),
+        nullif(btrim(l.full_name), ''), NULL, NULL,
         concat_ws(' ', l.normalized_email, l.full_name, l.social_contact), 'lead', l.created_at
       FROM email_campaign_leads l
       LEFT JOIN customers k ON k.normalized_email = l.normalized_email
       WHERE l.email_send_status <> 'blocked'
         OR btrim(l.full_name) <> '' OR btrim(l.social_contact) <> ''
     )
-    SELECT m.key,
-      max(m.email) AS email,
-      (array_agg(m.name ORDER BY m.seen DESC) FILTER (WHERE btrim(coalesce(m.name, '')) <> ''))[1] AS name,
+    SELECT coalesce('customer:' || k.merged_into_id, m.key) AS key,
+      ${latest(sql`m.email`)} AS email,
+      ${latest(sql`m.name`)} AS name,
+      ${latest(sql`m.instagram`)} AS instagram,
+      ${latest(sql`m.telegram`)} AS telegram,
+      max(m.seen) FILTER (WHERE m.source <> 'customer') AS last_at,
       bool_or(m.source = 'purchase') AS has_purchase,
       bool_or(m.source = 'answer') AS has_answer
     FROM mentions m
-    GROUP BY m.key
+    LEFT JOIN customers k ON 'customer:' || k.id = m.key
+    GROUP BY 1
     HAVING ${matches}
     ORDER BY max(m.seen) DESC
-    LIMIT ${SEARCH_LIMIT}
+    LIMIT ${limit}
   `);
 
   return rows.map((row) => ({
     email: row.email ?? "",
     hasAnswer: row.has_answer,
     hasPurchase: row.has_purchase,
+    instagram: (row.instagram ?? "").replace(/^@+/u, ""),
     key: row.key,
+    lastAtIso: row.last_at ? new Date(row.last_at).toISOString() : null,
     name: row.name ?? "",
+    telegram: (row.telegram ?? "").replace(/^@+/u, ""),
   }));
 };
 
@@ -1066,7 +1092,8 @@ export const readPersonCard = async (
             .filter((value) => isNetworkHandle("instagram", value))
             .map(handle),
         ),
-    key: rawKey,
+    // A joined record opens the person it was joined to.
+    key: key.kind === "customer" && customer ? `customer:${customer.id}` : rawKey,
     mailings: leadRows.filter((row) => row.status !== "blocked").length,
     names: unique([
       ...bought.map((row) => row.customerFullNameSnapshot?.trim()),

@@ -110,7 +110,6 @@ import {
   Callout,
   Disclosure,
   EmptyState,
-  HandleLink,
   IconButton,
   Meta,
   Muted,
@@ -126,7 +125,12 @@ import { CellPrimary, CellSecondary, DataTable, TableScroller } from "../ui/tabl
 import { CountryFlag, CountryValue, type HeadFact, PersonHead } from "./client-card-head";
 import { PurchaseRows } from "./client-card-purchases";
 import { ContactItem, selectingText } from "./client-contact";
-import { ContactLine, HistoryPanel, type HistoryPanelProps } from "./client-history";
+import {
+  type AnswerRef,
+  ContactLine,
+  HistoryPanel,
+  type HistoryPanelProps,
+} from "./client-history";
 import { CardSimilar, LinkedRecords, MergeDialog, SimilarPanel } from "./client-merge";
 import {
   ContactsDialog,
@@ -138,12 +142,15 @@ import {
   UnsavedNoteDialog,
   type UnsavedWhat,
 } from "./client-tools";
+import { InvoiceButton } from "./invoice-button";
+import { plainClick } from "./person-link";
 
 type ClientsWorkspaceProps = {
   /** A person's card is open: the section's own description steps aside. */
   onCardChange?: (open: boolean) => void;
   /** Opens a purchase in «Покупки» by its payment. */
-  onOpenPurchase?: (paymentIntentId: string) => void;
+  onOpenAnswer: (ref: AnswerRef) => void;
+  onOpenPurchase: (paymentIntentId: string) => void;
   onUnauthorized: () => void;
   /** A note or a history entry typed but not saved: another section asks first. */
   onUnsavedChange?: (
@@ -369,14 +376,6 @@ const rowMarks = (key: string, marks: RowMarks) => ({
   "data-client-key": key,
   "data-last-seen": key === marks.lastSeen || undefined,
 });
-
-/** A click on the name that is not meant for a new tab or window. */
-const plainClick = (event: ReactMouseEvent) =>
-  event.button === 0 &&
-  !event.metaKey &&
-  !event.ctrlKey &&
-  !event.shiftKey &&
-  !event.altKey;
 
 /** The person's name as the card's link, with the ring while the card is on the way. */
 const NameOpener = ({
@@ -897,7 +896,7 @@ const CHOICE_LABEL: Record<ClientChoiceField, string> = {
 /** A field's value as the card shows it: a handle with its mark, a country by name. */
 const ChoiceValue = ({ field, value }: { field: ClientChoiceField; value: string }) =>
   field === "instagram" || field === "telegram" ? (
-    <HandleLink handle={value} network={field} />
+    <ContactItem network={field} value={value} />
   ) : (
     <>{field === "country" ? (countryName(value) ?? value) : value}</>
   );
@@ -1078,6 +1077,7 @@ const PersonDetails = ({
   nameRef,
   onErase,
   onOpen,
+  onOpenAnswer,
   onOpenPurchase,
   person,
   tools,
@@ -1085,10 +1085,14 @@ const PersonDetails = ({
   busy: boolean;
   erasing: boolean;
   /** The history's form and its actions; a person without a client record has none. */
-  history: Omit<HistoryPanelProps, "items" | "onOpenPurchase" | "today"> | null;
+  history: Omit<
+    HistoryPanelProps,
+    "items" | "onOpenAnswer" | "onOpenPurchase" | "today"
+  > | null;
   nameRef: (node: HTMLHeadingElement | null) => void;
   onErase: () => Promise<void>;
   onOpen: (key: string) => void;
+  onOpenAnswer: (ref: AnswerRef) => void;
   onOpenPurchase: (paymentIntentId: string) => void;
   person: PersonCard;
   tools: ClientTools;
@@ -1200,7 +1204,21 @@ const PersonDetails = ({
     </Panel>
   );
 
-  const purchases = <PurchaseRows purchases={person.purchases} onOpen={onOpenPurchase} />;
+  const purchases = (
+    <PurchaseRows
+      purchases={person.purchases}
+      onOpen={onOpenPurchase}
+      invoice={(purchase) => (
+        <>
+          {purchase.invoiceNumber}
+          <InvoiceButton
+            invoice={purchase.invoiceNumber}
+            paymentIntentId={purchase.paymentIntentId}
+          />
+        </>
+      )}
+    />
+  );
 
   // Without a client record nothing can be written down: the forms stay a list.
   const forms = !client && person.forms.length > 0 && (
@@ -1272,6 +1290,7 @@ const PersonDetails = ({
                 {...history}
                 items={person.history}
                 today={today}
+                onOpenAnswer={onOpenAnswer}
                 onOpenPurchase={onOpenPurchase}
               />
             )}
@@ -1384,6 +1403,7 @@ type ContactsState = {
 /** «Клиенты»: the client base, a person's card, and erasure at their request. */
 export const ClientsWorkspace = ({
   onCardChange,
+  onOpenAnswer,
   onOpenPurchase,
   onUnauthorized,
   onUnsavedChange,
@@ -1718,7 +1738,7 @@ export const ClientsWorkspace = ({
 
   const historyProps: Omit<
     HistoryPanelProps,
-    "items" | "onOpenPurchase" | "today"
+    "items" | "onOpenAnswer" | "onOpenPurchase" | "today"
   > | null = person?.client
     ? {
         busy: toolBusy,
@@ -1782,7 +1802,8 @@ export const ClientsWorkspace = ({
   useLayoutEffect(() => {
     saveUnsavedNow.current = saveUnsaved;
   });
-  useEffect(() => {
+  // Told in the same frame as the typing: «Назад» right after a letter already asks.
+  useLayoutEffect(() => {
     onUnsavedChange?.(
       unsaved
         ? {
@@ -2063,7 +2084,8 @@ export const ClientsWorkspace = ({
               nameRef={setNameNode}
               onErase={erase}
               onOpen={(key) => card.openFromCard(key)}
-              onOpenPurchase={(paymentIntentId) => onOpenPurchase?.(paymentIntentId)}
+              onOpenAnswer={onOpenAnswer}
+              onOpenPurchase={onOpenPurchase}
               person={person}
               tools={tools}
             />

@@ -6,7 +6,7 @@ import type { PersonCard } from "@/db/person-data";
 import { type HistoryEntryInput, historyToday } from "@/lib/admin/client-history";
 
 import { adminScroller } from "../components/app-frame";
-import { cardInHistory, clientCardHref } from "../lib/admin-deep-link";
+import { cardInHistory, clientCardHref, readAdminDeepLink } from "../lib/admin-deep-link";
 import { type ListMemory, rememberList } from "../lib/client-list-memory";
 
 /*
@@ -48,7 +48,7 @@ export const useClientCard = ({
   list: ClientList | null;
   memory: Pick<ListMemory, "lastSeen" | "offset">;
   onOpened: (card: CardData) => void;
-  /** Reads a card; null when it failed (the caller has said why) or a newer read won. */
+  /** Reads a card; null when it failed (the caller has said why). */
   read: (key: string) => Promise<CardData | null>;
 }) => {
   const [person, setPerson] = useState<PersonCard | null>(null);
@@ -70,6 +70,8 @@ export const useClientCard = ({
   const pushed = useRef(false);
   // Leaving was already asked about; the «Назад» it makes must not ask again.
   const leaveAsked = useRef(false);
+  // Counts the cards asked for: only the latest one opens.
+  const turns = useRef(0);
   const personKey = person?.key ?? "";
   const noteDirty =
     noteDraft !== null && noteDraft.trim() !== (person?.client?.note ?? "").trim();
@@ -86,7 +88,10 @@ export const useClientCard = ({
     const top =
       how === "push" ? (shownRow(key)?.getBoundingClientRect().top ?? null) : null;
     setLoading(key);
+    const turn = ++turns.current;
     const data = await read(key);
+    // Another card was asked for meanwhile: the screen and the address are its own.
+    if (turn !== turns.current) return;
     setLoading((current) => (current === key ? "" : current));
     setOpening("");
     if (!data) {
@@ -100,21 +105,23 @@ export const useClientCard = ({
         );
       return;
     }
+    // A joined record opens the person it was joined to, and the address says so.
+    const own = data.person.key;
     if (how === "push") {
       place.current = { focus: true, keys: [key], top };
       // The list's place is put back below. The browser's own restore would land on the
       // row the card was opened from, not the last one seen, and Safari decides only
       // after the return, so it stays off.
       window.history.scrollRestoration = "manual";
-      window.history.pushState({ clientCard: key }, "", clientCardHref(key));
+      window.history.pushState({ clientCard: own }, "", clientCardHref(own));
       pushed.current = true;
     }
-    if (how === "replace") {
-      window.history.replaceState({ clientCard: key }, "", clientCardHref(key));
+    if (how === "replace" || (how === "none" && own !== key)) {
+      window.history.replaceState({ clientCard: own }, "", clientCardHref(own));
     }
     onOpened(data);
     setPerson(data.person);
-    setLastSeen(key);
+    setLastSeen(own);
     setCameBack(false);
     setNoteDraft(null);
     setEntryDraft((current) => freshEntry(current.channel));
@@ -159,6 +166,11 @@ export const useClientCard = ({
   const onHistory = useRef(() => {});
   useLayoutEffect(() => {
     onHistory.current = () => {
+      // «Назад» into another section is the page's to follow.
+      if (
+        readAdminDeepLink(new URLSearchParams(window.location.search)).view !== "clients"
+      )
+        return;
       const key = cardInHistory();
       if (key === personKey) return;
       const go = () => (key ? void open(key, "none") : closeCard());
@@ -182,7 +194,11 @@ export const useClientCard = ({
   useEffect(() => {
     const follow = () => onHistory.current();
     window.addEventListener("popstate", follow);
-    return () => window.removeEventListener("popstate", follow);
+    return () => {
+      window.removeEventListener("popstate", follow);
+      // A card still on the way must not touch the address of the section shown next.
+      turns.current += 1;
+    };
   }, []);
 
   useEffect(() => {

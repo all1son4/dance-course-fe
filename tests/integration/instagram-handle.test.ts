@@ -194,7 +194,10 @@ test("Instagram reaches its own columns and a later checkout keeps the other han
     // Lists that know only the Telegram account find the person through it.
     await client`UPDATE purchases SET telegram_user_id = ${telegramUserId} WHERE id = ${renewalPurchase.id}`;
     const contacts = await findBuyerContactsByTelegramUserIds(database, [telegramUserId]);
+    const [buyer] =
+      await client`SELECT id FROM customers WHERE normalized_email = ${email}`;
     assert.deepEqual(contacts.get(telegramUserId), {
+      customerId: buyer!.id,
       fullName: "Instagram Handle Test",
       instagram: "anna.insta",
     });
@@ -209,6 +212,12 @@ test("Instagram reaches its own columns and a later checkout keeps the other han
         monthValue: "2026-08",
         searchQuery,
       });
+      // The name in the list opens the buyer's card.
+      assert.ok(
+        overview.purchases
+          .filter((purchase) => purchase.customerEmail === email)
+          .every((purchase) => purchase.customerId === buyer!.id),
+      );
       const found = overview.purchases
         .filter((purchase) => purchase.customerEmail === email)
         .map((purchase) => purchase.paymentIntentId)

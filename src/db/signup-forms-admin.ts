@@ -1,6 +1,7 @@
-import { and, asc, count, desc, eq, inArray, isNull, max, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, ilike, inArray, isNull, max, sql } from "drizzle-orm";
 
 import { SELLABLE_PRODUCTS } from "@/constants/sellable-products";
+import { escapeLikePattern, toAdminSearchTokens } from "@/lib/admin/search-tokens";
 import type {
   SignupAnswerPatch,
   SignupBindingInput,
@@ -986,6 +987,8 @@ export async function listSignupRounds(formId: string): Promise<SignupRoundTab[]
 
 export type SignupAnswerRow = {
   country: string | null;
+  /** The person's client record: their name opens the card. */
+  customerId: string | null;
   /** Successful purchases of the linked buyer: «покупатель · 3 покупки». */
   customerPurchases: number;
   email: string | null;
@@ -1008,6 +1011,74 @@ export type SignupAnswerRow = {
     questionId: string;
     textValue: string | null;
   }>;
+};
+
+/** The round an answer belongs to, for a link straight at the answer. */
+export async function findSignupAnswerRound(
+  formId: string,
+  answerId: string,
+): Promise<string | null> {
+  const [row] = await getDatabase()
+    .select({ roundId: signupAnswers.roundId })
+    .from(signupAnswers)
+    .where(and(eq(signupAnswers.id, answerId), eq(signupAnswers.formId, formId)))
+    .limit(1);
+  return row?.roundId ?? null;
+}
+
+/** An answer found by the search in the top bar. */
+export type AnswerSearchResult = {
+  answerId: string;
+  atIso: string;
+  form: string;
+  formId: string;
+  isPaid: boolean;
+  name: string;
+  round: string;
+};
+
+/** Answers by the person's name and contacts, the form's title or the round's label. */
+export const searchSignupAnswers = async (
+  query: string,
+  limit: number,
+): Promise<AnswerSearchResult[]> => {
+  const tokens = toAdminSearchTokens(query);
+  if (tokens.length === 0) return [];
+  const words = sql`concat_ws(' ', ${signupAnswers.fullName}, ${signupAnswers.email},
+    ${signupAnswers.instagramUsername}, ${signupAnswers.telegramUsername},
+    ${signupForms.titleRu}, ${signupForms.titleEn}, ${signupFormRounds.label})`;
+  const db = getDatabase();
+  const rows = await db
+    .select({
+      answerId: signupAnswers.id,
+      form: sql<string>`coalesce(${signupForms.titleRu}, ${signupForms.titleEn})`,
+      formId: signupAnswers.formId,
+      name: signupAnswers.fullName,
+      round: signupFormRounds.label,
+      rules: {
+        archivedAt: signupFormRounds.archivedAt,
+        openedAt: signupFormRounds.openedAt,
+        productId: signupForms.productId,
+      },
+      submittedAt: signupAnswers.submittedAt,
+    })
+    .from(signupAnswers)
+    .innerJoin(signupForms, eq(signupForms.id, signupAnswers.formId))
+    .innerJoin(signupFormRounds, eq(signupFormRounds.id, signupAnswers.roundId))
+    .where(and(...tokens.map((token) => ilike(words, `%${escapeLikePattern(token)}%`))))
+    .orderBy(desc(signupAnswers.submittedAt), desc(signupAnswers.id))
+    .limit(limit);
+
+  // «Оплачено» is read live by the round's own rule, as the answers table reads it.
+  return Promise.all(
+    rows.map(async ({ rules, submittedAt, ...row }) => {
+      const [paid] = await db
+        .select({ is: signupAnswerIsPaid(rules) })
+        .from(signupAnswers)
+        .where(eq(signupAnswers.id, row.answerId));
+      return { ...row, atIso: submittedAt.toISOString(), isPaid: paid?.is ?? false };
+    }),
+  );
 };
 
 export type SignupAnswersPage = {
@@ -1081,6 +1152,7 @@ export async function readSignupAnswers(
     database
       .select({
         country: signupAnswers.country,
+        customerId: signupAnswers.customerId,
         customerPurchases,
         email: signupAnswers.email,
         fullName: signupAnswers.fullName,

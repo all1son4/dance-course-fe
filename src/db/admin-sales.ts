@@ -7,7 +7,7 @@ import {
   getPreviousAccountingMonthValue,
 } from "@/lib/accounting-month";
 import { PURCHASES_LIST_LIMIT } from "@/lib/admin/purchases-list";
-import { toAdminSearchTokens } from "@/lib/admin/search-tokens";
+import { escapeLikePattern, toAdminSearchTokens } from "@/lib/admin/search-tokens";
 import { formatMinorAmount } from "@/lib/minor-amount";
 import { getAdminPurchaseLine } from "@/lib/sellable-products-localization";
 
@@ -73,6 +73,8 @@ type PurchaseOutcome = typeof purchases.$inferSelect.outcome;
 export type AdminPurchaseListEntry = {
   amountLabel: string;
   customerEmail: string;
+  /** The buyer's client record, "" without one: their name opens the card. */
+  customerId: string;
   /** Instagram without "@": asked at this checkout or known for the customer. */
   customerInstagram: string;
   customerName: string;
@@ -124,8 +126,6 @@ export type AdminProductBreakdownEntry = {
   salesCount: number;
 };
 
-const escapeLikePattern = (value: string) => value.replaceAll(/([%_\\])/g, "\\$1");
-
 /**
  * One search word, found anywhere the owner would look a person or a purchase up:
  * name, email, Instagram, Telegram (asked at checkout or the joined account),
@@ -154,6 +154,23 @@ const matchesPurchaseSearchWord = (word: string) => {
     ilike(invoices.invoiceNumber, pattern),
   );
 };
+
+// Snapshots keep whatever language the buyer checked out in, so grouping by
+// them splits one offer into per-language rows. The catalogue title and offer
+// label are the canonical Russian names; snapshots remain the fallback for
+// legacy purchases that predate the catalogue link.
+const productItemColumn = sql<string>`COALESCE(
+  ${products.title} || COALESCE(' — ' || NULLIF(BTRIM(${productOffers.label}), ''), ''),
+  NULLIF(BTRIM(${purchases.purchaseItemSnapshot}), ''),
+  NULLIF(BTRIM(${purchases.productTitleSnapshot}), ''),
+  NULLIF(BTRIM(${purchases.offerLabelSnapshot}), ''),
+  'Без названия'
+)`;
+// Known offers are named by the code catalogue ("Разбор «Her Lies» · Без
+// куратора"); the column above stays the name for anything it does not know.
+const offerKeyColumn = sql<string>`COALESCE(${productOffers.externalOfferId}, ${purchases.offerExternalId}, '')`;
+const getItemTitle = (offerKey: string, fallbackTitle: string) =>
+  (offerKey ? getAdminPurchaseLine(offerKey) : null) ?? fallbackTitle;
 
 const parseMinorTotal = (value: string | number | null | undefined) => {
   const parsed = typeof value === "number" ? value : Number(value ?? 0);
@@ -277,23 +294,6 @@ export const getAdminPurchasesOverview = async ({
           : []),
       );
 
-  // Snapshots keep whatever language the buyer checked out in, so grouping by
-  // them splits one offer into per-language rows. The catalogue title and offer
-  // label are the canonical Russian names; snapshots remain the fallback for
-  // legacy purchases that predate the catalogue link.
-  const productItemColumn = sql<string>`COALESCE(
-    ${products.title} || COALESCE(' — ' || NULLIF(BTRIM(${productOffers.label}), ''), ''),
-    NULLIF(BTRIM(${purchases.purchaseItemSnapshot}), ''),
-    NULLIF(BTRIM(${purchases.productTitleSnapshot}), ''),
-    NULLIF(BTRIM(${purchases.offerLabelSnapshot}), ''),
-    'Без названия'
-  )`;
-  // Known offers are named by the code catalogue ("Разбор «Her Lies» · Без
-  // куратора"); the column above stays the name for anything it does not know.
-  const offerKeyColumn = sql<string>`COALESCE(${productOffers.externalOfferId}, ${purchases.offerExternalId}, '')`;
-  const getItemTitle = (offerKey: string, fallbackTitle: string) =>
-    (offerKey ? getAdminPurchaseLine(offerKey) : null) ?? fallbackTitle;
-
   const [
     listRows,
     summaryRows,
@@ -307,6 +307,7 @@ export const getAdminPurchasesOverview = async ({
         amountMinor: purchases.amountMinor,
         currency: purchases.currency,
         customerEmail: purchases.customerEmailSnapshot,
+        customerId: purchases.customerId,
         customerInstagram: sql<
           string | null
         >`COALESCE(${purchases.customerInstagramUsernameSnapshot}, ${customers.instagramUsername})`,
@@ -524,6 +525,7 @@ export const getAdminPurchasesOverview = async ({
     purchases: listRows.map((row) => ({
       amountLabel: formatMinorAmount(row.amountMinor, row.currency),
       customerEmail: row.customerEmail ?? "",
+      customerId: row.customerId ?? "",
       customerInstagram: row.customerInstagram ?? "",
       customerName: row.customerName ?? "",
       customerTelegram: (row.customerTelegram ?? "").replace(/^@+/u, ""),
@@ -563,4 +565,59 @@ export const getAdminPurchasesOverview = async ({
       unconfirmedSalesCount: unconfirmedSaleRows[0]?.count ?? 0,
     },
   };
+};
+
+/** A sale found by the search in the top bar. */
+export type PurchaseSearchResult = {
+  amountLabel: string;
+  atIso: string;
+  customerName: string;
+  invoiceNumber: string;
+  paymentIntentId: string;
+  title: string;
+};
+
+/** Paid sales by the same words as the list in «Покупки», the newest first. */
+export const searchPurchases = async (
+  query: string,
+  limit: number,
+): Promise<PurchaseSearchResult[]> => {
+  const tokens = toAdminSearchTokens(query);
+  if (tokens.length === 0) return [];
+  const paidAt = sql<string>`COALESCE(${purchases.succeededAt}, ${purchases.firstSeenAt})`;
+
+  const rows = await getDatabase()
+    .select({
+      amountMinor: purchases.amountMinor,
+      currency: purchases.currency,
+      customerName: purchases.customerFullNameSnapshot,
+      invoiceNumber: invoices.invoiceNumber,
+      item: productItemColumn,
+      offerKey: offerKeyColumn,
+      paidAt,
+      paymentIntentId: purchases.paymentIntentId,
+    })
+    .from(purchases)
+    .leftJoin(invoices, eq(invoices.purchaseId, purchases.id))
+    .leftJoin(customers, eq(customers.id, purchases.customerId))
+    .leftJoin(products, eq(products.id, purchases.productId))
+    .leftJoin(productOffers, eq(productOffers.id, purchases.offerId))
+    .where(
+      and(
+        eq(purchases.source, "stripe"),
+        eq(purchases.outcome, "succeeded"),
+        ...tokens.map(matchesPurchaseSearchWord),
+      ),
+    )
+    .orderBy(desc(paidAt), desc(purchases.paymentIntentId))
+    .limit(limit);
+
+  return rows.map((row) => ({
+    amountLabel: formatMinorAmount(row.amountMinor, row.currency),
+    atIso: new Date(row.paidAt).toISOString(),
+    customerName: row.customerName ?? "",
+    invoiceNumber: row.invoiceNumber ?? "",
+    paymentIntentId: row.paymentIntentId,
+    title: getItemTitle(row.offerKey, row.item),
+  }));
 };

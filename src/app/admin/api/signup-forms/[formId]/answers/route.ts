@@ -1,5 +1,6 @@
 import {
   addSignupAnswerByHand,
+  findSignupAnswerRound,
   listSignupRounds,
   readSignupAnswers,
   readSignupFormHead,
@@ -91,7 +92,8 @@ const answersCsv = (page: SignupAnswersPage) => {
 
 /**
  * A round's answers (`?round=`, the current round when absent) with the round
- * tabs; `&format=csv` downloads the same table as a file.
+ * tabs; `?answer=` finds the round of that answer instead (the current one when it is
+ * gone); `&format=csv` downloads the same table as a file.
  */
 export async function GET(request: Request, { params }: Context) {
   const refused = await refuseAdminRead(request);
@@ -101,13 +103,16 @@ export async function GET(request: Request, { params }: Context) {
   const url = new URL(request.url);
   const requestedRound = url.searchParams.get("round");
   if (requestedRound && !isUuid(requestedRound)) return notFoundResponse();
+  const requestedAnswer = url.searchParams.get("answer");
+  if (requestedAnswer && !isUuid(requestedAnswer)) return notFoundResponse();
 
   try {
-    const [rounds, form] = await Promise.all([
+    const [rounds, form, answerRound] = await Promise.all([
       listSignupRounds(formId),
       readSignupFormHead(formId),
+      requestedAnswer ? findSignupAnswerRound(formId, requestedAnswer) : null,
     ]);
-    const roundId = requestedRound ?? rounds[0]?.id;
+    const roundId = requestedRound ?? answerRound ?? rounds[0]?.id;
     if (!roundId || !form) return notFoundResponse();
     const page = await readSignupAnswers(formId, roundId);
     if (!page) return notFoundResponse();

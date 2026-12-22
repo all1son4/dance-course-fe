@@ -3,7 +3,9 @@
 import type { ReactNode } from "react";
 import styled from "styled-components";
 
-import { CopyTarget } from "../styles/clients.styles";
+import { isNetworkHandle } from "@/lib/admin/client-input";
+
+import { CopyTarget, Handles } from "../styles/clients.styles";
 import { useToast } from "../ui/feedback";
 import { MailIcon, NetworkIcon } from "../ui/primitives";
 
@@ -186,7 +188,25 @@ const NETWORKS = {
   },
 };
 
-/** An email (copies) or a handle without «@» (copies; its mark opens the network). */
+/** The address, allowed to wrap before its «@» first. */
+const breakableEmail = (email: string) => {
+  const at = email.indexOf("@");
+  return at > 0 ? (
+    <>
+      {email.slice(0, at)}
+      <wbr />
+      {email.slice(at)}
+    </>
+  ) : (
+    email
+  );
+};
+
+/**
+ * An email (copies) or a handle (copies; its mark opens the network). A stored value
+ * that is not a handle (an old invitation's «Для кого» label, a name typed at payment)
+ * stays plain text.
+ */
 export const ContactItem = ({
   network,
   value,
@@ -201,27 +221,61 @@ export const ContactItem = ({
           <MailIcon />
         </StillMark>
         <Copyable label="почту" text={value}>
-          {value}
+          {breakableEmail(value)}
         </Copyable>
       </Item>
     );
   }
+  if (!isNetworkHandle(network, value)) {
+    return (
+      <Item>
+        <StillMark aria-hidden />
+        {value.trim()}
+      </Item>
+    );
+  }
+  const handle = value.trim().replace(/^@+/u, "");
   const { href, tip } = NETWORKS[network];
   return (
     <Item>
       <OpenMark
-        href={href(value)}
+        href={href(handle)}
         target="_blank"
         rel="noreferrer"
         data-tip={tip}
-        aria-label={`${tip}: @${value}`}
+        aria-label={`${tip}: @${handle}`}
         onClick={(event) => event.stopPropagation()}
       >
         <NetworkIcon network={network} />
       </OpenMark>
-      <Copyable label="ник" text={`@${value}`}>
-        @{value}
+      <Copyable label="ник" text={`@${handle}`}>
+        @{handle}
       </Copyable>
     </Item>
   );
 };
+
+/* Under a name in a table: quieter than the name, line to line. */
+const Contacts = styled(Handles)`
+  gap: 0;
+  color: var(--a-ink-2);
+  font-size: var(--a-text-sm);
+`;
+
+/** Everything known to reach a person by, one line each; nothing when none is known. */
+export const PersonContacts = ({
+  email,
+  instagram,
+  telegram,
+}: {
+  email?: string | null;
+  instagram?: string | null;
+  telegram?: string | null;
+}) =>
+  email || instagram || telegram ? (
+    <Contacts>
+      {email && <ContactItem network="email" value={email} />}
+      {instagram && <ContactItem network="instagram" value={instagram} />}
+      {telegram && <ContactItem network="telegram" value={telegram} />}
+    </Contacts>
+  ) : null;

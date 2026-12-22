@@ -47,5 +47,6 @@ test("an admin search reads handles, links and words in any order", () => {
     "first",
     "touch",
   ]);
+  assert.deepEqual(toAdminSearchTokens("FV/2026/12/0015"), ["fv/2026/12/0015"]);
   assert.deepEqual(toAdminSearchTokens("   "), []);
 });
