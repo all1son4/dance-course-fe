@@ -28,6 +28,7 @@ import {
   ToneButton,
 } from "../ui/primitives";
 import { BotRightsCheck } from "./bot-rights-check";
+import { CohortClientsLink } from "./person-link";
 
 type CohortRecordCardProps = {
   cohort: CohortOverview;
@@ -127,7 +128,9 @@ export const CohortRecordCard = ({
           <Facts>
             <div>
               <small>Участников</small>
-              <b>{cohort.facts.purchases}</b>
+              <b>
+                <CohortClientsLink cohortId={cohort.id} count={cohort.facts.purchases} />
+              </b>
             </div>
             <div>
               <small>оплат / по приглашению</small>

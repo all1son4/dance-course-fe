@@ -155,6 +155,7 @@ export const listProblemAccessEntitlements = async () => {
     .select({
       customerEmail: purchases.customerEmailSnapshot,
       customerFullName: purchases.customerFullNameSnapshot,
+      customerId: purchases.customerId,
       entitlementId: accessEntitlements.id,
       paymentIntentId: purchases.paymentIntentId,
       productTitle: purchases.purchaseItemSnapshot,
@@ -170,6 +171,7 @@ export const listProblemAccessEntitlements = async () => {
 
   return rows.map((row) => ({
     customerEmail: row.customerEmail ?? "",
+    customerId: row.customerId ?? "",
     customerName: row.customerFullName ?? "",
     entitlementId: row.entitlementId,
     paymentIntentId: row.paymentIntentId,

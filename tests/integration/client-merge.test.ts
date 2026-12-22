@@ -74,6 +74,8 @@ test("a joined person is one row, one card and one «Мой доступ»; unjo
     `customer:${other.id}`,
   );
   assert.equal(card?.client?.id, main.id);
+  // A link to the joined record lands on the person it was joined to.
+  assert.equal(card?.key, `customer:${main.id}`);
   assert.deepEqual(
     card?.client?.linked.map((record) => record.key),
     [`customer:${other.id}`],

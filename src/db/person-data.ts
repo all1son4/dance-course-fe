@@ -1066,7 +1066,8 @@ export const readPersonCard = async (
             .filter((value) => isNetworkHandle("instagram", value))
             .map(handle),
         ),
-    key: rawKey,
+    // A joined record opens the person it was joined to.
+    key: key.kind === "customer" && customer ? `customer:${customer.id}` : rawKey,
     mailings: leadRows.filter((row) => row.status !== "blocked").length,
     names: unique([
       ...bought.map((row) => row.customerFullNameSnapshot?.trim()),

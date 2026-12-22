@@ -706,6 +706,11 @@ export const AnswersTable = styled.table`
     background: var(--row-fill);
   }
 
+  /* The answer a link asked for. */
+  tr[data-asked] > td:first-child {
+    box-shadow: inset 3px 0 0 var(--a-accent);
+  }
+
   tbody tr:hover td {
     background-image: linear-gradient(rgba(0, 0, 0, 0.025), rgba(0, 0, 0, 0.025));
   }
@@ -739,20 +744,9 @@ export const PersonCell = styled.div`
   gap: 1px;
   min-width: 210px;
 
-  /* Words break only when one is wider than the column on its own. */
-  [data-email] {
-    color: var(--a-ink-2);
-    font-size: var(--a-text-sm);
-    overflow-wrap: break-word;
-  }
-
   strong {
     font-size: var(--a-text);
     font-weight: 600;
-    overflow-wrap: break-word;
-  }
-
-  a {
     overflow-wrap: break-word;
   }
 
@@ -831,6 +825,10 @@ export const AnswerCards = styled.div`
     border-radius: var(--a-radius);
     /* The soft tone lies on white, as in the table, not on the grey canvas. */
     background: linear-gradient(var(--row-fill), var(--row-fill)), var(--a-surface);
+  }
+
+  > article[data-asked] {
+    box-shadow: inset 3px 0 0 var(--a-accent);
   }
 
   [data-head] {

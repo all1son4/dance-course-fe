@@ -9,7 +9,6 @@ import {
 } from "react";
 import styled, { css, keyframes } from "styled-components";
 
-import { isNetworkHandle } from "@/lib/admin/client-input";
 import { visuallyHidden } from "@/styles/mixins/a11y";
 import { hitArea } from "@/styles/mixins/hitArea";
 import { gridRowReveal } from "@/styles/mixins/motion";
@@ -1114,56 +1113,3 @@ export const MailIcon = () => (
     <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
   </NetworkSvg>
 );
-
-/** An email led by the envelope, the way a handle is led by its network. */
-export const EmailText = ({ email }: { email: string }) => (
-  <span>
-    <MailIcon />
-    {email}
-  </span>
-);
-
-const HandleAnchor = styled.a`
-  color: inherit;
-  text-decoration: underline;
-  text-decoration-color: var(--a-border-strong);
-  text-underline-offset: 2px;
-  overflow-wrap: anywhere;
-  ${focusVisible}
-
-  &:hover {
-    color: var(--a-accent);
-  }
-`;
-
-/**
- * A person's handle as a link to the profile, led by the network's mark instead of its
- * name: no «Instagram»/«Telegram» words next to a handle. A stored value that is not a
- * handle (an old invitation's «Для кого» label, a name typed at payment) stays plain
- * text: no «@», no mark, no link.
- */
-export const HandleLink = ({
-  handle,
-  network,
-}: {
-  handle: string;
-  network: "instagram" | "telegram";
-}) => {
-  if (!isNetworkHandle(network, handle)) return <span>{handle.trim()}</span>;
-  const name = handle.trim().replace(/^@+/u, "");
-  const href =
-    network === "instagram"
-      ? `https://www.instagram.com/${encodeURIComponent(name)}/`
-      : `https://t.me/${encodeURIComponent(name)}`;
-
-  return (
-    <HandleAnchor
-      href={href}
-      target="_blank"
-      rel="noreferrer"
-      title={network === "instagram" ? "Профиль в Instagram" : "Профиль в Telegram"}
-    >
-      <NetworkIcon network={network} />@{name}
-    </HandleAnchor>
-  );
-};

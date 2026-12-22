@@ -295,6 +295,7 @@ const loadContext = async (now: Date): Promise<CohortInviteContext | null> => {
 };
 
 export type CohortInviteAdminRecipient = {
+  customerId: string | null;
   email: string;
   fullName: string;
   hubSpecialPrice: boolean;
@@ -358,6 +359,7 @@ const toSnapshot = (
         renewal: context.renewal,
       });
       return {
+        customerId: recipient.customerId,
         email: recipient.email,
         fullName: recipient.fullName,
         hubSpecialPrice: links.hubSpecialPrice,

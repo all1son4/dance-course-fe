@@ -25,9 +25,7 @@ import {
   AdminButton,
   Badge,
   Callout,
-  EmailText,
   EmptyState,
-  HandleLink,
   Muted,
   Panel,
   Row,
@@ -35,7 +33,9 @@ import {
   Stack,
 } from "../ui/primitives";
 import { CellPrimary, CellSecondary, DataTable, TableScroller } from "../ui/table";
+import { PersonContacts } from "./client-contact";
 import { InvoiceButton } from "./invoice-button";
+import { PersonLink } from "./person-link";
 
 type PurchasesWorkspaceProps = {
   appliedSearch: string;
@@ -571,29 +571,15 @@ export const PurchasesWorkspace = ({
                         </td>
                         <td data-label="Имя">
                           <CellPrimary>
-                            {purchase.customerName || "Без имени"}
+                            <PersonLink customerId={purchase.customerId}>
+                              {purchase.customerName || "Без имени"}
+                            </PersonLink>
                           </CellPrimary>
-                          {purchase.customerEmail && (
-                            <CellSecondary>
-                              <EmailText email={purchase.customerEmail} />
-                            </CellSecondary>
-                          )}
-                          {purchase.customerInstagram && (
-                            <CellSecondary>
-                              <HandleLink
-                                handle={purchase.customerInstagram}
-                                network="instagram"
-                              />
-                            </CellSecondary>
-                          )}
-                          {purchase.customerTelegram && (
-                            <CellSecondary>
-                              <HandleLink
-                                handle={purchase.customerTelegram}
-                                network="telegram"
-                              />
-                            </CellSecondary>
-                          )}
+                          <PersonContacts
+                            email={purchase.customerEmail}
+                            instagram={purchase.customerInstagram}
+                            telegram={purchase.customerTelegram}
+                          />
                         </td>
                         <td data-label="Покупка" title={purchase.paymentIntentId}>
                           <CellPrimary>{purchase.purchaseItem || "—"}</CellPrimary>

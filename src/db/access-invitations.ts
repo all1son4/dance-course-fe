@@ -574,6 +574,8 @@ export type InvitationJournalEntry = {
   kind: InvitationKind | null;
   offerExternalId: string;
   offerLabel: string;
+  /** The person's client record; null for an old access that only had a label. */
+  customerId: string | null;
   fullName: string;
   email: string;
   locale: InvitationLocale | null;
@@ -787,6 +789,7 @@ export async function listAccessInvitations({
       kind: purchase.invitationKind ?? null,
       offerExternalId: purchase.offerExternalId ?? "",
       offerLabel: purchase.offerLabelSnapshot ?? "",
+      customerId: purchase.customerId,
       // Manual accesses before invitations kept their label in the Telegram field.
       fullName:
         purchase.customerFullNameSnapshot?.trim() ||
