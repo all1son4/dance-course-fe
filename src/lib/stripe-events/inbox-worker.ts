@@ -4,7 +4,9 @@ import {
   type PaymentProjectionCommand,
   projectPaymentStateInTransaction,
 } from "@/db/payment-projection";
+import { lockPaymentRecordByIntentId } from "@/db/payment-records";
 import { processNextStripeInboxEvent } from "@/db/stripe-event-inbox";
+import { getManagedPaymentIntentSnapshot } from "@/lib/stripe-checkout";
 
 import {
   applyPreparedStripeChargeSettlement,
@@ -18,7 +20,9 @@ import { shouldRunPurchaseSuccessSideEffects } from "./side-effects/eligibility"
 import { needsPurchaseAccessJob } from "./side-effects/purchase-access";
 import {
   isSupportedStripePaymentIntentEvent,
-  prepareStripePaymentEventForDatabase,
+  type PreparedStripePayment,
+  prepareStripePaymentEvent,
+  resolveStripePaymentEvent,
   shouldIgnoreStripeCheckoutSessionEvent,
   type StripePaymentWebhookResult,
 } from "./sync";
@@ -34,10 +38,9 @@ type PreparedInboxEvent =
       settlement: PreparedStripeChargeSettlement;
     }
   | {
-      event: Stripe.Event;
-      handledEvent: StripePaymentWebhookResult;
       kind: "payment";
-      settlement: StripeSettlementSnapshot | null;
+      payment: PreparedStripePayment;
+      settlement: StripeSettlementSnapshot;
     }
   | {
       kind: "skipped";
@@ -124,26 +127,19 @@ const prepareInboxEvent = async ({
     return { kind: "skipped" };
   }
 
-  const handledEvent = await prepareStripePaymentEventForDatabase(event);
-  const paymentIntentId = handledEvent.paymentRecord.payment_intent_id.trim();
+  const payment = await prepareStripePaymentEvent(event);
+  const { outcome, paymentIntentId } = getManagedPaymentIntentSnapshot(
+    payment.paymentIntent,
+  );
 
-  if (!paymentIntentId) {
+  if (!paymentIntentId.trim()) {
     throw new Error("stripe_inbox_payment_intent_id_missing");
   }
 
-  const settlement = handledEvent.skipped
-    ? null
-    : await getPurchaseSettlementSnapshot({
-        paymentIntentId,
-        paymentRecord: handledEvent.paymentRecord,
-        stripe,
-      });
-
   return {
-    event,
-    handledEvent,
     kind: "payment",
-    settlement,
+    payment,
+    settlement: await getPurchaseSettlementSnapshot({ outcome, paymentIntentId, stripe }),
   };
 };
 
@@ -200,31 +196,32 @@ export const processNextStripeWebhookInboxJob = ({
         };
       }
 
-      if (prepared.handledEvent.skipped) {
+      // Read here, not in prepare: the access fields the event does not carry come from
+      // the stored record, and a chat join or a revocation may land in between.
+      const { event, paymentIntent } = prepared.payment;
+      const handledEvent = resolveStripePaymentEvent(
+        prepared.payment,
+        await lockPaymentRecordByIntentId(transaction, paymentIntent.id),
+      );
+      const { paymentRecord } = handledEvent;
+
+      if (handledEvent.skipped) {
         return {
-          outcomeSnapshot: prepared.handledEvent.paymentRecord.outcome,
-          paymentIntentId: prepared.handledEvent.paymentRecord.payment_intent_id || null,
-          paymentStatusSnapshot: prepared.handledEvent.paymentRecord.status,
+          outcomeSnapshot: paymentRecord.outcome,
+          paymentIntentId: paymentRecord.payment_intent_id || null,
+          paymentStatusSnapshot: paymentRecord.status,
           skipped: true,
         };
       }
 
-      if (!prepared.settlement) {
-        throw new Error("stripe_inbox_settlement_missing");
-      }
-
-      const paymentRecord = prepared.handledEvent.paymentRecord;
       const command = createStripePaymentProjectionCommand({
-        event: prepared.event,
+        event,
         now: new Date(),
-        outboxJobs: createPurchaseOutboxJobs({
-          event: prepared.event,
-          handledEvent: prepared.handledEvent,
-        }),
+        outboxJobs: createPurchaseOutboxJobs({ event, handledEvent }),
         paymentIntentId: paymentRecord.payment_intent_id,
         paymentRecord,
         settlementSnapshot: prepared.settlement,
-        settlesInvitationId: prepared.handledEvent.settlesInvitationId ?? null,
+        settlesInvitationId: handledEvent.settlesInvitationId ?? null,
       });
       const projection = await projectPaymentStateInTransaction({
         command,

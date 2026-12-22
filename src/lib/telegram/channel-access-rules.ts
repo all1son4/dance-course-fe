@@ -1,5 +1,5 @@
+import type { PurchaseAccess } from "@/db/telegram-access";
 import type { PaymentRecordSnapshot } from "@/lib/payment-record";
-import { toUtcIso } from "@/lib/time";
 
 import {
   getTelegramChannelAccessDurationMs,
@@ -14,24 +14,21 @@ export const parseTimestamp = (value: string) => {
   return Number.isFinite(timestamp) ? timestamp : 0;
 };
 
-const getPaymentAccessWindowStartedAtTs = (paymentRecord: PaymentRecordSnapshot) => {
-  return parseTimestamp(paymentRecord.telegram_token_used_at);
-};
-
-const getComputedAccessExpiresAtIso = (paymentRecord: PaymentRecordSnapshot) => {
-  const accessStartedAtTs = getPaymentAccessWindowStartedAtTs(paymentRecord);
-  const accessDurationMs = getTelegramChannelAccessDurationMs(paymentRecord.offer_id);
-
-  if (accessStartedAtTs <= 0 || accessDurationMs <= 0) {
-    return "";
+/** When the access ends: the stored end, or the join plus the offer's duration. */
+export const getPurchaseAccessExpiresAt = ({
+  access,
+  purchase,
+}: PurchaseAccess): Date | null => {
+  if (access?.expiresAt) {
+    return access.expiresAt;
   }
 
-  return toUtcIso(new Date(accessStartedAtTs + accessDurationMs));
-};
+  const durationMs = getTelegramChannelAccessDurationMs(purchase.offerExternalId ?? "");
 
-export const getPaymentAccessExpiresAtIso = (paymentRecord: PaymentRecordSnapshot) =>
-  paymentRecord.telegram_access_expires_at.trim() ||
-  getComputedAccessExpiresAtIso(paymentRecord);
+  return access?.startsAt && durationMs > 0
+    ? new Date(access.startsAt.getTime() + durationMs)
+    : null;
+};
 
 export const isIsoExpired = (value: string) => parseTimestamp(value) <= Date.now();
 
@@ -45,7 +42,9 @@ export const isOfferEligibleForTelegramAccessLink = (offerId: string) =>
   isLifetimeChannelOfferId(offerId);
 
 /** A purchase that gets the ordinary Telegram link: an eligible offer not handed out by hand. */
-export const isStandardTelegramLinkPayment = (paymentRecord: PaymentRecordSnapshot) =>
+export const isStandardTelegramLinkPayment = (
+  paymentRecord: Pick<PaymentRecordSnapshot, "access_workflow" | "offer_id">,
+) =>
   paymentRecord.access_workflow.trim() !== "manual-admin" &&
   isOfferEligibleForTelegramAccessLink(paymentRecord.offer_id);
 
@@ -55,6 +54,3 @@ export const isStandardTelegramLinkPayment = (paymentRecord: PaymentRecordSnapsh
  */
 export const isTimedAccessOfferId = (offerId: string) =>
   isChoreoChannelOfferId(offerId) || isFirstTouchOfferId(offerId);
-
-export const isPaymentTimedTelegramAccess = (paymentRecord: PaymentRecordSnapshot) =>
-  isTimedAccessOfferId(paymentRecord.offer_id);

@@ -109,9 +109,12 @@ const resolveActiveRenewalCampaign = async (
 const getRenewalCampaignResponse = async ({
   checkoutSessionId,
   slug,
+  verificationSessionId,
 }: {
   checkoutSessionId: string;
   slug: string;
+  /** The session the check was passed in; the login nonce stays with the current one. */
+  verificationSessionId: string;
 }) => {
   const campaignResult = await resolveActiveRenewalCampaign(slug);
 
@@ -120,12 +123,10 @@ const getRenewalCampaignResponse = async ({
   }
 
   const { campaign } = campaignResult;
-  const verification = checkoutSessionId
-    ? await findValidRenewalVerification({
-        checkoutSessionId,
-        slug,
-      })
-    : null;
+  const verification = await findValidRenewalVerification({
+    checkoutSessionId: verificationSessionId,
+    slug,
+  });
 
   return jsonNoStore({
     campaign: {
@@ -366,6 +367,9 @@ export async function GET(request: Request) {
   return getRenewalCampaignResponse({
     checkoutSessionId,
     slug,
+    verificationSessionId:
+      normalizeCheckoutSessionId(url.searchParams.get("verificationSessionId")) ||
+      checkoutSessionId,
   });
 }
 

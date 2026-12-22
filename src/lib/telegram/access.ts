@@ -1,12 +1,13 @@
 import { randomBytes } from "node:crypto";
 
+import type { PurchaseAccess } from "@/db/telegram-access";
 import { recordChannelInviteUnlessLive } from "@/db/telegram-access-token-records";
-import type { PaymentRecordSnapshot } from "@/lib/payment-record";
 import { logSafeError } from "@/lib/safe-error-log";
 import { toUtcIso } from "@/lib/time";
 
 import {
   findLatestTelegramAccessTokenRecordByPaymentIntentId,
+  findPurchaseAccess,
   findTelegramAccessTokenRecordByTokenHash,
   persistTelegramPaymentAccess,
   upsertTelegramAccessTokenRecord,
@@ -14,10 +15,10 @@ import {
 import { hashAccessToken } from "./access-records";
 import { createTelegramChatInviteLink, revokeTelegramChatInviteLink } from "./bot-api";
 import {
-  getPaymentAccessExpiresAtIso,
+  getPurchaseAccessExpiresAt,
   isIsoExpired,
   isOfferEligibleForTelegramAccessLink,
-  isPaymentTimedTelegramAccess,
+  isTimedAccessOfferId,
   parseTimestamp,
 } from "./channel-access-rules";
 import { getTelegramChannelTargetByOfferId } from "./config";
@@ -58,8 +59,8 @@ type TelegramAccessTokenRecord = NonNullable<
 >;
 
 type TelegramAccessLinkContext = {
-  accessExpiresAt: string;
-  hasTimedAccess: boolean;
+  /** null: the access has no end, or its window starts with the join. */
+  accessExpiresAt: Date | null;
   normalizedChatId: string;
 };
 
@@ -99,13 +100,6 @@ const getTelegramAccessLinkTtlMs = () =>
 
 const createTelegramTokenId = () => `tgi_${randomBytes(8).toString("hex")}`;
 
-const getTelegramAccessLinkExpiryIso = (issuedAtIso: string) => {
-  const issuedAtTs = parseTimestamp(issuedAtIso) || Date.now();
-  const expiresAt = issuedAtTs + getTelegramAccessLinkTtlMs();
-
-  return toUtcIso(new Date(expiresAt));
-};
-
 const getUnixSeconds = (value: string) => Math.floor(parseTimestamp(value) / 1000);
 
 const markTokenAsExpired = async ({
@@ -125,7 +119,7 @@ const markTokenAsExpired = async ({
 };
 
 const prepareTelegramAccessLink = (
-  paymentRecord: PaymentRecordSnapshot,
+  purchaseAccess: PurchaseAccess,
 ):
   | {
       context: TelegramAccessLinkContext;
@@ -135,24 +129,24 @@ const prepareTelegramAccessLink = (
       context: null;
       unavailableResult: TelegramAccessLinkResult;
     } => {
-  if (!isOfferEligibleForTelegramAccessLink(paymentRecord.offer_id)) {
+  const { lessonLanguage, offerExternalId, outcome } = purchaseAccess.purchase;
+  const offerId = offerExternalId ?? "";
+
+  if (!isOfferEligibleForTelegramAccessLink(offerId)) {
     return {
       context: null,
       unavailableResult: getUnavailableTelegramAccessLinkResult("offer_not_supported"),
     };
   }
 
-  if (paymentRecord.outcome !== "succeeded") {
+  if (outcome !== "succeeded") {
     return {
       context: null,
       unavailableResult: getUnavailableTelegramAccessLinkResult("not_succeeded_payment"),
     };
   }
 
-  const channelTarget = getTelegramChannelTargetByOfferId({
-    lessonLanguage: paymentRecord.lesson_language,
-    offerId: paymentRecord.offer_id,
-  });
+  const channelTarget = getTelegramChannelTargetByOfferId({ lessonLanguage, offerId });
 
   if (!channelTarget) {
     return {
@@ -161,12 +155,11 @@ const prepareTelegramAccessLink = (
     };
   }
 
-  const hasTimedAccess = isPaymentTimedTelegramAccess(paymentRecord);
-
   return {
     context: {
-      accessExpiresAt: hasTimedAccess ? getPaymentAccessExpiresAtIso(paymentRecord) : "",
-      hasTimedAccess,
+      accessExpiresAt: isTimedAccessOfferId(offerId)
+        ? getPurchaseAccessExpiresAt(purchaseAccess)
+        : null,
       normalizedChatId: channelTarget.chatId.trim(),
     },
     unavailableResult: null,
@@ -177,26 +170,22 @@ const prepareTelegramAccessLink = (
 // maybe on another instance) the database answers «already activated».
 const resolveExpiredAccessWindow = async ({
   context,
-  paymentRecord,
+  purchaseAccess,
 }: {
   context: TelegramAccessLinkContext;
-  paymentRecord: PaymentRecordSnapshot;
+  purchaseAccess: PurchaseAccess;
 }): Promise<TelegramAccessLinkResult | null> => {
-  if (
-    context.hasTimedAccess &&
-    context.accessExpiresAt &&
-    isIsoExpired(context.accessExpiresAt)
-  ) {
-    const now = toUtcIso();
+  const now = new Date();
 
+  if (context.accessExpiresAt && context.accessExpiresAt <= now) {
     await persistTelegramPaymentAccess({
       patch: {
-        telegram_access_status: "expired",
-        telegram_channel_chat_id: context.normalizedChatId,
-        telegram_access_revoked_at: now,
-        updated_at: now,
+        revokedAt: now,
+        status: "expired",
+        telegramChatId: context.normalizedChatId,
+        updatedAt: now,
       },
-      paymentRecord,
+      purchaseAccess,
     });
 
     return getUnavailableTelegramAccessLinkResult("access_window_expired");
@@ -242,19 +231,18 @@ const isActivatedTelegramInvite = ({
 
 const resolveCurrentTelegramInvite = async ({
   normalizedChatId,
-  paymentRecord,
+  paymentIntentId,
 }: {
   normalizedChatId: string;
-  paymentRecord: PaymentRecordSnapshot;
+  paymentIntentId: string;
 }): Promise<{
   currentTokenRecord: TelegramAccessTokenRecord | null;
   resolvedResult: TelegramAccessLinkResult | null;
 }> => {
   // Issued links are single-use: only an unexpired link for the same chat can
   // be reused; all other states must be persisted before a replacement is made.
-  const currentTokenRecord = await findLatestTelegramAccessTokenRecordByPaymentIntentId(
-    paymentRecord.payment_intent_id,
-  );
+  const currentTokenRecord =
+    await findLatestTelegramAccessTokenRecordByPaymentIntentId(paymentIntentId);
   const isCurrentTokenForTargetChat =
     currentTokenRecord?.link_kind === "channel_invite" &&
     currentTokenRecord.chat_id.trim() === normalizedChatId;
@@ -325,23 +313,23 @@ const persistTelegramAccessLinkFailure = async ({
   createdAt,
   error,
   normalizedChatId,
-  paymentRecord,
+  purchaseAccess,
 }: {
-  createdAt: string;
+  createdAt: Date;
   error: unknown;
   normalizedChatId: string;
-  paymentRecord: PaymentRecordSnapshot;
+  purchaseAccess: PurchaseAccess;
 }): Promise<TelegramAccessLinkResult> => {
   logSafeError("Failed to create Telegram invite link", error);
 
   try {
     await persistTelegramPaymentAccess({
       patch: {
-        telegram_access_status: "link_failed",
-        telegram_channel_chat_id: normalizedChatId,
-        updated_at: createdAt,
+        status: "link_failed",
+        telegramChatId: normalizedChatId,
+        updatedAt: createdAt,
       },
-      paymentRecord,
+      purchaseAccess,
     });
   } catch (statusError) {
     logSafeError("Failed to persist Telegram link failure status", statusError);
@@ -353,15 +341,16 @@ const persistTelegramAccessLinkFailure = async ({
 const createTelegramAccessLink = async ({
   context,
   currentTokenRecord,
-  paymentRecord,
+  purchaseAccess,
 }: {
   context: TelegramAccessLinkContext;
   currentTokenRecord: TelegramAccessTokenRecord | null;
-  paymentRecord: PaymentRecordSnapshot;
+  purchaseAccess: PurchaseAccess;
 }): Promise<TelegramAccessLinkResult> => {
+  const { access, purchase } = purchaseAccess;
   const tokenId = createTelegramTokenId();
-  const createdAt = toUtcIso();
-  const linkExpiresAt = getTelegramAccessLinkExpiryIso(createdAt);
+  const createdAt = new Date();
+  const linkExpiresAt = toUtcIso(createdAt.getTime() + getTelegramAccessLinkTtlMs());
 
   try {
     const inviteLink = await createTelegramChatInviteLink({
@@ -379,16 +368,16 @@ const createTelegramAccessLink = async ({
     }
 
     const recorded = await recordChannelInviteUnlessLive({
-      access_expires_at: context.accessExpiresAt,
+      access_expires_at: context.accessExpiresAt?.toISOString() ?? "",
       chat_id: context.normalizedChatId,
-      created_at: createdAt,
-      customer_email: paymentRecord.customer_email,
+      created_at: toUtcIso(createdAt),
+      customer_email: purchase.customerEmailSnapshot ?? "",
       expires_at: linkExpiresAt,
       last_error: "",
       link_kind: "channel_invite",
-      offer_id: paymentRecord.offer_id,
-      payment_intent_id: paymentRecord.payment_intent_id,
-      product_id: paymentRecord.product_id,
+      offer_id: purchase.offerExternalId ?? "",
+      payment_intent_id: purchase.paymentIntentId,
+      product_id: purchase.productExternalId ?? "",
       status: "issued",
       telegram_user_id: "",
       telegram_username: "",
@@ -418,16 +407,15 @@ const createTelegramAccessLink = async ({
 
     await persistTelegramPaymentAccess({
       patch: {
-        telegram_access_expires_at: context.accessExpiresAt,
-        telegram_access_revoked_at: "",
-        telegram_access_status: "token_issued",
-        telegram_channel_chat_id: context.normalizedChatId,
-        telegram_token_expires_at: linkExpiresAt,
-        telegram_token_id: tokenId,
-        telegram_token_used_at: paymentRecord.telegram_token_used_at,
-        updated_at: createdAt,
+        currentTokenId: tokenId,
+        expiresAt: context.accessExpiresAt,
+        revokedAt: null,
+        startsAt: access?.startsAt ?? null,
+        status: "token_issued",
+        telegramChatId: context.normalizedChatId,
+        updatedAt: createdAt,
       },
-      paymentRecord,
+      purchaseAccess,
     });
 
     return getReadyTelegramAccessLinkResult({
@@ -441,54 +429,47 @@ const createTelegramAccessLink = async ({
       createdAt,
       error,
       normalizedChatId: context.normalizedChatId,
-      paymentRecord,
+      purchaseAccess,
     });
   }
 };
 
 const ensureTelegramAccessLinkForPaymentInternal = async (
-  paymentRecord: PaymentRecordSnapshot,
+  paymentIntentId: string,
 ): Promise<TelegramAccessLinkResult> => {
-  const preparation = prepareTelegramAccessLink(paymentRecord);
+  const purchaseAccess = await findPurchaseAccess(paymentIntentId);
 
-  if (preparation.unavailableResult) {
-    return preparation.unavailableResult;
+  if (!purchaseAccess) {
+    return getUnavailableTelegramAccessLinkResult("not_succeeded_payment");
   }
 
-  const earlyResult = await resolveExpiredAccessWindow({
-    context: preparation.context,
-    paymentRecord,
-  });
+  const { context, unavailableResult } = prepareTelegramAccessLink(purchaseAccess);
+
+  if (unavailableResult) {
+    return unavailableResult;
+  }
+
+  const earlyResult = await resolveExpiredAccessWindow({ context, purchaseAccess });
 
   if (earlyResult) {
     return earlyResult;
   }
 
   const { currentTokenRecord, resolvedResult } = await resolveCurrentTelegramInvite({
-    normalizedChatId: preparation.context.normalizedChatId,
-    paymentRecord,
+    normalizedChatId: context.normalizedChatId,
+    paymentIntentId,
   });
 
   if (resolvedResult) {
     return resolvedResult;
   }
 
-  return createTelegramAccessLink({
-    context: preparation.context,
-    currentTokenRecord,
-    paymentRecord,
-  });
+  return createTelegramAccessLink({ context, currentTokenRecord, purchaseAccess });
 };
 
-export const ensureTelegramAccessLinkForPayment = async (
-  paymentRecord: PaymentRecordSnapshot,
-) => {
-  const paymentIntentId = paymentRecord.payment_intent_id.trim();
-
-  if (!paymentIntentId) {
-    return ensureTelegramAccessLinkForPaymentInternal(paymentRecord);
-  }
-
+export const ensureTelegramAccessLinkForPayment = (
+  paymentIntentId: string,
+): Promise<TelegramAccessLinkResult> => {
   const pendingEnsure = pendingTelegramAccessLinkEnsures.get(paymentIntentId);
 
   if (pendingEnsure) {
@@ -498,11 +479,11 @@ export const ensureTelegramAccessLinkForPayment = async (
   // The success page and the webhook ask for the same payment almost at once: on
   // one instance they share the answer in flight; across instances the database
   // keeps one live link (recordChannelInviteUnlessLive).
-  const ensurePromise = ensureTelegramAccessLinkForPaymentInternal(paymentRecord).finally(
-    () => {
-      pendingTelegramAccessLinkEnsures.delete(paymentIntentId);
-    },
-  );
+  const ensurePromise = ensureTelegramAccessLinkForPaymentInternal(
+    paymentIntentId,
+  ).finally(() => {
+    pendingTelegramAccessLinkEnsures.delete(paymentIntentId);
+  });
 
   pendingTelegramAccessLinkEnsures.set(paymentIntentId, ensurePromise);
 

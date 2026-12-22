@@ -1,9 +1,35 @@
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 
 import { keepClassifiedAccessPeriod } from "./classified-access";
 import { getDatabase } from "./client";
-import { findPaymentRecordByIntentIdFromDatabase } from "./payment-records";
 import { accessEntitlements, purchases } from "./schema";
+
+type AccessRow = typeof accessEntitlements.$inferSelect;
+
+/** A purchase with its own access; a purchase may also hold a Hub right, not read here. */
+export type PurchaseAccess = {
+  access: AccessRow | null;
+  purchase: typeof purchases.$inferSelect;
+};
+
+export const findPurchaseAccess = async (
+  paymentIntentId: string,
+): Promise<PurchaseAccess | null> => {
+  const [row] = await getDatabase()
+    .select({ access: accessEntitlements, purchase: purchases })
+    .from(purchases)
+    .leftJoin(
+      accessEntitlements,
+      and(
+        eq(accessEntitlements.purchaseId, purchases.id),
+        eq(accessEntitlements.accessKey, "primary"),
+      ),
+    )
+    .where(eq(purchases.paymentIntentId, paymentIntentId.trim()))
+    .limit(1);
+
+  return row ?? null;
+};
 
 type AccessStatus = typeof accessEntitlements.$inferInsert.status;
 type ExternalTargetType = typeof accessEntitlements.$inferInsert.externalTargetType;
@@ -38,7 +64,7 @@ const requirePaymentIntentId = (value: string) => {
 
 export const updateTelegramAccessInDatabase = async (
   command: UpdateTelegramAccessCommand,
-) => {
+): Promise<AccessRow> => {
   const paymentIntentId = requirePaymentIntentId(command.paymentIntentId);
   const set = {
     ...(command.currentTokenId === undefined
@@ -63,7 +89,7 @@ export const updateTelegramAccessInDatabase = async (
     updatedAt: command.updatedAt,
   };
 
-  await getDatabase().transaction(async (transaction) => {
+  return getDatabase().transaction(async (transaction) => {
     const [purchase] = await transaction
       .select({
         customerId: purchases.customerId,
@@ -79,7 +105,7 @@ export const updateTelegramAccessInDatabase = async (
       throw new Error("telegram_access_purchase_not_found");
     }
 
-    await transaction
+    const [access] = await transaction
       .insert(accessEntitlements)
       .values({
         accessKey: "primary",
@@ -96,14 +122,13 @@ export const updateTelegramAccessInDatabase = async (
       .onConflictDoUpdate({
         set: keepClassifiedAccessPeriod(set),
         target: [accessEntitlements.purchaseId, accessEntitlements.accessKey],
-      });
+      })
+      .returning();
+
+    if (!access) {
+      throw new Error("telegram_access_upsert_returned_no_row");
+    }
+
+    return access;
   });
-
-  const paymentRecord = await findPaymentRecordByIntentIdFromDatabase(paymentIntentId);
-
-  if (!paymentRecord) {
-    throw new Error("telegram_access_projection_not_found");
-  }
-
-  return paymentRecord;
 };

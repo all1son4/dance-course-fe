@@ -174,8 +174,9 @@ export async function GET(request: Request) {
     return jsonErrorNoStore("telegram_login_not_configured", { status: 500 });
   }
 
+  const { searchParams } = new URL(request.url);
   const checkoutSessionId = normalizeCheckoutSessionId(
-    new URL(request.url).searchParams.get("checkoutSessionId"),
+    searchParams.get("checkoutSessionId"),
   );
 
   if (!checkoutSessionId) {
@@ -183,7 +184,11 @@ export async function GET(request: Request) {
   }
 
   try {
-    const verification = await findValidHubDiscountVerification(checkoutSessionId);
+    // Passed in this session, or in the one a language switch has replaced.
+    const verification = await findValidHubDiscountVerification(
+      normalizeCheckoutSessionId(searchParams.get("verificationSessionId")) ||
+        checkoutSessionId,
+    );
     const product = SELLABLE_PRODUCTS["inspiration-hub"];
 
     return jsonNoStore({

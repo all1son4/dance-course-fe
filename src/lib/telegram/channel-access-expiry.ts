@@ -3,7 +3,7 @@ import { toUtcIso } from "@/lib/time";
 
 import {
   findActiveTelegramUserBindings,
-  findPaymentRecordByIntentId,
+  findPurchaseAccess,
   persistTelegramPaymentAccess,
   upsertTelegramUserBindingRecord,
 } from "./access-persistence";
@@ -141,18 +141,16 @@ export const revokeExpiredTelegramChannelAccess = async ({
     // member back into the next run, so a failure in between is retried.
     try {
       for (const binding of group.bindings) {
-        const paymentRecord = await findPaymentRecordByIntentId(
-          binding.payment_intent_id,
-        );
+        const purchaseAccess = await findPurchaseAccess(binding.payment_intent_id);
 
-        if (paymentRecord) {
+        if (purchaseAccess) {
           await persistTelegramPaymentAccess({
             patch: {
-              telegram_access_revoked_at: now,
-              telegram_access_status: "revoked",
-              updated_at: now,
+              revokedAt: new Date(now),
+              status: "revoked",
+              updatedAt: new Date(now),
             },
-            paymentRecord,
+            purchaseAccess,
           });
         }
 

@@ -128,7 +128,8 @@ export async function POST(request: Request) {
     const hasLink = onlineGroupAccess
       ? onlineGroupAccess.some((access) => access.accessUrl)
       : isStandardTelegramLinkPayment(paymentRecord) &&
-        (await ensureTelegramAccessLinkForPayment(paymentRecord)).status === "ready";
+        (await ensureTelegramAccessLinkForPayment(paymentRecord.payment_intent_id))
+          .status === "ready";
     if (!hasLink) return jsonErrorNoStore("no_link", { status: 409 });
 
     const stripe = getStripeServer();

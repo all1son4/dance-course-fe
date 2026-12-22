@@ -7,6 +7,7 @@ import {
 
 import { getDatabase } from "./client";
 import { accessEntitlements, invoices, purchases, purchaseSideEffects } from "./schema";
+import type { DatabaseExecutor, DatabaseTransaction } from "./transaction";
 
 const trim = (value: string | null | undefined) => value?.trim() ?? "";
 
@@ -229,12 +230,12 @@ const hydratePaymentRecord = (
 
 const hydratePaymentRecords = async (
   purchaseRows: PurchaseRow[],
+  db: DatabaseExecutor = getDatabase(),
 ): Promise<PaymentRecordSnapshot[]> => {
   if (purchaseRows.length === 0) {
     return [];
   }
 
-  const db = getDatabase();
   const purchaseIds = purchaseRows.map((purchase) => purchase.id);
   const [entitlementRows, invoiceRows, sideEffectRows] = await Promise.all([
     db
@@ -280,6 +281,41 @@ export const findPaymentRecordByIntentIdFromDatabase = async (
     .where(eq(purchases.paymentIntentId, normalizedPaymentIntentId))
     .limit(1);
   const [record] = await hydratePaymentRecords(rows);
+
+  return record ?? null;
+};
+
+/**
+ * The record as it stands now, held until the transaction ends: a writer that carries
+ * stored fields over must not work from a copy another writer has already changed.
+ * Neither lock blocks a row that only references these (an issued link, say).
+ */
+export const lockPaymentRecordByIntentId = async (
+  transaction: DatabaseTransaction,
+  paymentIntentId: string,
+) => {
+  const rows = await transaction
+    .select()
+    .from(purchases)
+    .where(eq(purchases.paymentIntentId, paymentIntentId))
+    .for("no key update");
+  const [purchase] = rows;
+
+  if (!purchase) {
+    return null;
+  }
+
+  await transaction
+    .select({ id: accessEntitlements.id })
+    .from(accessEntitlements)
+    .where(
+      and(
+        eq(accessEntitlements.purchaseId, purchase.id),
+        eq(accessEntitlements.accessKey, "primary"),
+      ),
+    )
+    .for("no key update");
+  const [record] = await hydratePaymentRecords(rows, transaction);
 
   return record ?? null;
 };

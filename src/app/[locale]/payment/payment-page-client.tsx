@@ -3,7 +3,7 @@
 import { observer } from "mobx-react-lite";
 import { useLocale, useTranslations } from "next-intl";
 import type { ChangeEvent, FocusEvent, FormEvent } from "react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 
 import { useCookieConsent } from "@/components/common/CookieConsent/CookieConsentProvider";
 import type { CountryOption } from "@/constants/countries";
@@ -20,20 +20,17 @@ import {
 } from "@/lib/birthday-popup";
 import {
   PAYMENT_INPUTS,
-  PAYMENT_STEPS,
   type PaymentCustomerFieldName,
-  type PaymentStep,
 } from "@/lib/checkout/payment.constants";
 import { getCompactSummaryTitle } from "@/lib/choreo-offer-presentation";
 import { ensureLocationChangeEvents, LOCATION_CHANGE_EVENT } from "@/lib/location-change";
 import { trackAnalyticsEvent } from "@/lib/mixpanel-analytics";
 import { getAlternativeTariffHref } from "@/lib/public-sales";
-import { prefersReducedMotion } from "@/lib/reveal";
 import { StoreProvider, usePaymentStore } from "@/stores";
 import type { PaymentStoreInitialization } from "@/stores/payment-store";
 
 import { CheckoutBlockedNotice } from "./checkout-blocked-notice";
-import { CHECKOUT_CONSENT_ID, CheckoutForm, getCheckoutStepId } from "./checkout-form";
+import { CheckoutForm } from "./checkout-form";
 import {
   getCheckoutConsentProps,
   getCheckoutInputFields,
@@ -51,20 +48,16 @@ import {
   SummaryBoxMobile,
 } from "./page.styles";
 import {
-  bringIntoViewIfNeeded,
-  type CheckoutIntent,
   getCheckoutBlockReason,
   getCheckoutSelectionFromSearch,
   getVisiblePaymentInputs,
   isCheckoutLinkStale,
-  pointCheckoutField,
-  shouldFocusOpenedStepField,
-  STEP_FOLD_DURATION_MS,
   STRIPE_INTENT_ERROR_TRANSLATION_KEYS,
 } from "./payment.helpers";
 import { useCheckoutAnalytics } from "./use-checkout-analytics";
 import { useCheckoutDraft } from "./use-checkout-draft";
 import { useCheckoutIntent } from "./use-checkout-intent";
+import { useCheckoutSteps } from "./use-checkout-steps";
 import { useTelegramRenewal } from "./use-telegram-renewal";
 
 type PaymentPageProps = {
@@ -87,8 +80,6 @@ const PaymentPage = observer(function PaymentPage({
   const [searchKey, setSearchKey] = useState(initialSearchKey);
   // Stripe is confirming: the customer data it was minted for must not move.
   const [isPaymentSubmitting, setIsPaymentSubmitting] = useState(false);
-  // Kept by the store, so a language switch leaves the same step open.
-  const { openedStep, setOpenedStep } = paymentStore;
   // The email hint holds back an ending still being typed ("gmail.co").
   const [isTypingEmail, setIsTypingEmail] = useState(false);
   const isChoreoProduct = paymentStore.selectedProduct.type === "choreo";
@@ -197,8 +188,13 @@ const PaymentPage = observer(function PaymentPage({
     if (paymentStore.invitation) return;
 
     const searchParams = new URLSearchParams(searchKey);
+    const selection = getCheckoutSelectionFromSearch(searchParams);
 
-    paymentStore.configureCheckoutSelection(getCheckoutSelectionFromSearch(searchParams));
+    // A renewal link that names no product leaves the selection to its campaign, so
+    // the product taken over on a language switch does not blink into the default one.
+    if (selection.productId || !searchParams.get("renewal")) {
+      paymentStore.configureCheckoutSelection(selection);
+    }
     paymentStore.setRenewalCampaignSlug(searchParams.get("renewal"));
   }, [paymentStore, searchKey]);
 
@@ -241,7 +237,12 @@ const PaymentPage = observer(function PaymentPage({
 
   useCheckoutDraft({ canUseFunctionalStorage, locale, paymentStore });
 
-  useCheckoutIntent({ isPaymentSubmitting, isRenewalVerified, paymentStore });
+  useCheckoutIntent({
+    isPaymentSubmitting,
+    // The nonce comes with the server's word on the check.
+    isRenewalVerified: isRenewalVerified && (!isRenewalCheckout || renewalNonce !== ""),
+    paymentStore,
+  });
 
   const handleRetryPaymentPreparation = () => {
     void paymentStore.retryStripePaymentIntent();
@@ -275,8 +276,8 @@ const PaymentPage = observer(function PaymentPage({
     const fieldStep = PAYMENT_INPUTS.find((input) => input.name === fieldName)?.step;
 
     // The first touch pins the open step; from here on only the buyer moves it.
-    if (openedStep === null && fieldStep) {
-      setOpenedStep(fieldStep);
+    if (paymentStore.openedStep === null && fieldStep) {
+      paymentStore.setOpenedStep(fieldStep);
     }
 
     trackFieldStarted(fieldName);
@@ -331,29 +332,20 @@ const PaymentPage = observer(function PaymentPage({
     t,
     visiblePaymentInputs,
   });
-  const firstIncompleteField = checkoutInputFields.find(
-    (field) => !paymentStore.isCustomerFieldValid(field.name),
-  );
-  const isStepComplete = (stepId: (typeof PAYMENT_STEPS)[number]) => {
-    // A renewal is locked until Telegram confirms the account, whatever the
-    // fields hold: the verify button lives in this step, so it stays open.
-    if (stepId === "access" && !isRenewalVerified) {
-      return false;
-    }
-
-    return stepId === "payment"
-      ? paymentStore.areAllAgreementsAccepted && !firstIncompleteField
-      : checkoutInputFields
-          .filter((field) => field.step === stepId)
-          .every((field) => paymentStore.isCustomerFieldValid(field.name));
-  };
-  const isCheckoutReady = PAYMENT_STEPS.every(isStepComplete);
-  // Until the buyer touches the form the open step follows the data - a
-  // restored draft lands straight on the payment step. From the first focus on
-  // it only moves when the buyer asks ("Continue", Enter, "Edit"), so a step
-  // never folds away mid-typing the moment its last field turns valid.
-  const openStep: PaymentStep =
-    openedStep ?? PAYMENT_STEPS.find((stepId) => !isStepComplete(stepId)) ?? "payment";
+  const {
+    handleStepContinue,
+    handleStepEdit,
+    isCheckoutReady,
+    isStepComplete,
+    openStep,
+  } = useCheckoutSteps({
+    analyticsCommerceProperties,
+    canUseAnalytics,
+    checkoutInputFields,
+    isRenewalVerified,
+    paymentStore,
+    renewalStatus,
+  });
   const { checkoutSteps, progressRatio, stepText } = getCheckoutStepViews({
     checkoutInputFields,
     isCheckoutReady,
@@ -364,115 +356,6 @@ const PaymentPage = observer(function PaymentPage({
     t,
   });
 
-  /**
-   * Moves the buyer into a step. Its first open question takes focus only when the
-   * buyer goes by keyboard (see shouldFocusOpenedStepField); the step itself takes
-   * it otherwise, so a screen reader follows and no field lights up by itself. The page scrolls
-   * only when the step is not already in view.
-   */
-  const revealStep = (stepId: PaymentStep, intent: CheckoutIntent) => {
-    // After the fold/unfold has been committed, so the target is laid out.
-    window.requestAnimationFrame(() => {
-      const stepElement = document.getElementById(getCheckoutStepId(stepId));
-      const focusTarget =
-        stepId === "payment"
-          ? document.getElementById(CHECKOUT_CONSENT_ID)
-          : document.getElementById(
-              (
-                checkoutInputFields.find(
-                  (field) =>
-                    field.step === stepId &&
-                    !paymentStore.isCustomerFieldValid(field.name),
-                ) ?? checkoutInputFields.find((field) => field.step === stepId)
-              )?.id ?? "",
-            );
-
-      if (shouldFocusOpenedStepField(intent)) {
-        focusTarget?.focus({ preventScroll: true });
-      } else {
-        stepElement?.focus({ preventScroll: true });
-      }
-      // The step above is still folding; measured now, the target would be
-      // overshot by its height. Measure once the fold has settled.
-      window.setTimeout(
-        () => stepElement && bringIntoViewIfNeeded(stepElement, "start"),
-        prefersReducedMotion() ? 0 : STEP_FOLD_DURATION_MS,
-      );
-    });
-  };
-
-  const handleStepContinue = (stepId: PaymentStep, intent: CheckoutIntent) => {
-    if (stepId === "access" && !isRenewalVerified) {
-      // Every other field is hidden until the blue button is pressed: the only
-      // thing to point at is the handle it verifies.
-      paymentStore.touchCustomerField("nickname");
-      pointCheckoutField("nickname", intent, paymentStore.customerErrors.nickname);
-      return;
-    }
-
-    const invalidFields = checkoutInputFields.filter(
-      (field) => field.step === stepId && !paymentStore.isCustomerFieldValid(field.name),
-    );
-
-    const [firstInvalidField] = invalidFields;
-
-    if (firstInvalidField) {
-      // Shows what is missing right where it is, instead of moving on.
-      invalidFields.forEach((field) => paymentStore.touchCustomerField(field.name));
-      pointCheckoutField(
-        firstInvalidField.id,
-        intent,
-        paymentStore.customerErrors[firstInvalidField.name],
-      );
-      return;
-    }
-
-    // Coming back through "Edit", steps that are already done are not walked
-    // through again.
-    const nextStep =
-      PAYMENT_STEPS.slice(PAYMENT_STEPS.indexOf(stepId) + 1).find(
-        (laterStep) => !isStepComplete(laterStep),
-      ) ?? "payment";
-
-    if (canUseAnalytics) {
-      void trackAnalyticsEvent("checkout_step_completed", {
-        ...analyticsCommerceProperties,
-        step: stepId,
-      });
-    }
-
-    setOpenedStep(nextStep);
-    revealStep(nextStep, intent);
-  };
-
-  const handleStepEdit = (stepId: PaymentStep) => {
-    setOpenedStep(stepId);
-    revealStep(stepId, "pointer");
-  };
-
-  // Telegram has just confirmed a renewal and may have filled the profile in:
-  // the buyer is asked to check it, so the receipt details open rather than
-  // jumping past them to the payment.
-  const previousRenewalStatusRef = useRef(renewalStatus);
-  useEffect(() => {
-    const previousStatus = previousRenewalStatusRef.current;
-    previousRenewalStatusRef.current = renewalStatus;
-
-    if (previousStatus !== "verifying" || renewalStatus !== "verified") {
-      return;
-    }
-
-    const isAccessFilled = checkoutInputFields
-      .filter((field) => field.step === "access")
-      .every((field) => paymentStore.isCustomerFieldValid(field.name));
-
-    const nextStep = isAccessFilled ? "billing" : "access";
-    setOpenedStep(nextStep);
-    // Back from Telegram: on a computer the next empty field takes focus, on a
-    // phone the step is only shown, the buyer taps the field when ready.
-    revealStep(nextStep, "auto");
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs on the status change only
-  }, [renewalStatus]);
   const consentProps = getCheckoutConsentProps({
     analyticsCommerceProperties,
     canUseAnalytics,

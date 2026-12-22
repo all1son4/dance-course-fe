@@ -96,16 +96,9 @@ test("payment projection preserves string values without coercion", () => {
   assert.equal(payment.telegram_user_id, "9007199254740993");
 });
 
-const recordWith = (fields: Partial<PaymentRecordSnapshot>): PaymentRecordSnapshot => ({
-  ...createEmptyPaymentRecord(),
-  ...fields,
-});
-
 test("a stored access status stays; without one the delivery decides", () => {
-  const telegram = recordWith({
-    access_workflow: "telegram-bot",
-    delivery_channel: "telegram",
-  });
+  const telegram = { accessWorkflow: "telegram-bot", deliveryChannel: "telegram" };
+  const none = { accessWorkflow: null, deliveryChannel: null };
 
   for (const status of [
     "activated",
@@ -123,38 +116,29 @@ test("a stored access status stays; without one the delivery decides", () => {
   }
   assert.equal(normalizeAccessStatus("unknown", telegram), "pending");
   assert.equal(
-    normalizeAccessStatus("", recordWith({ delivery_channel: " manual " })),
+    normalizeAccessStatus("", { ...none, deliveryChannel: " manual " }),
     "manual_pending",
   );
-  assert.equal(normalizeAccessStatus("", recordWith({})), "not_required");
+  assert.equal(normalizeAccessStatus("", none), "not_required");
   assert.equal(
-    normalizeAccessStatus("", recordWith({ access_workflow: "telegram-online-group" })),
+    normalizeAccessStatus("", { accessWorkflow: " ", deliveryChannel: "" }),
+    "not_required",
+  );
+  assert.equal(
+    normalizeAccessStatus("", { ...none, accessWorkflow: "telegram-online-group" }),
     "pending",
   );
 });
 
 test("the access target follows the delivery channel and workflow", () => {
-  assert.equal(
-    getExternalTargetType(recordWith({ delivery_channel: "manual" })),
-    "manual",
-  );
-  assert.equal(
-    getExternalTargetType(
-      recordWith({ access_workflow: "manual-admin", delivery_channel: "telegram" }),
-    ),
-    "manual",
-  );
-  assert.equal(
-    getExternalTargetType(recordWith({ access_workflow: "telegram-bot" })),
-    "telegram_bot",
-  );
-  assert.equal(
-    getExternalTargetType(recordWith({ access_workflow: "telegram-online-group" })),
-    "telegram_chat",
-  );
-  assert.equal(
-    getExternalTargetType(recordWith({ delivery_channel: "telegram" })),
-    "telegram_chat",
-  );
-  assert.equal(getExternalTargetType(recordWith({ delivery_channel: "email" })), null);
+  const target = (accessWorkflow: string | null, deliveryChannel: string | null) =>
+    getExternalTargetType({ accessWorkflow, deliveryChannel });
+
+  assert.equal(target(null, "manual"), "manual");
+  assert.equal(target("manual-admin", "telegram"), "manual");
+  assert.equal(target("telegram-bot", null), "telegram_bot");
+  assert.equal(target("telegram-online-group", null), "telegram_chat");
+  assert.equal(target(null, "telegram"), "telegram_chat");
+  assert.equal(target(null, "email"), null);
+  assert.equal(target(null, null), null);
 });
