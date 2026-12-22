@@ -86,8 +86,17 @@ const card = (n: number, note: string | null, entries: Entry[] = []) => ({
   },
 });
 
-/** A signed-in admin and a clients API that remembers the notes and entries saved to it. */
-const standIn = async (page: Page) => {
+const MARKS = [
+  { id: idOf(901), label: "Написать", position: 0 },
+  { id: idOf(902), label: "Ждёт офлайн", position: 1 },
+];
+
+/**
+ * A signed-in admin and a clients API that remembers the notes, entries and marks saved
+ * to it. `marked` are the people who start with marks; without it the base has none.
+ */
+const standIn = async (page: Page, marked?: Map<string, string[]>) => {
+  let marks = marked ? MARKS : [];
   const notes = new Map<string, string>();
   const entries = new Map<string, Entry[]>();
   await page.route("**/admin/api/**", (route) =>
@@ -100,17 +109,23 @@ const standIn = async (page: Page) => {
     const body = route.request().postDataJSON() as {
       action: string;
       entry?: Entry;
+      id?: string;
       key?: string;
+      markId?: string;
       note?: string;
+      on?: boolean;
     };
     const answer = (data: unknown) =>
       route.fulfill({ contentType: "application/json", body: JSON.stringify(data) });
     const key = body.key ?? "";
     if (body.action === "list") {
       return answer({
-        clients: Array.from({ length: PEOPLE }, (_, index) => row(index + 1)),
+        clients: Array.from({ length: PEOPLE }, (_, index) => ({
+          ...row(index + 1),
+          markIds: marked?.get(keyOf(index + 1)) ?? [],
+        })),
         filters: [],
-        marks: [],
+        marks,
       });
     }
     if (body.action === "similar") return answer({ dismissed: [], pairs: [] });
@@ -121,10 +136,27 @@ const standIn = async (page: Page) => {
         status: 404,
       });
     }
-    if (body.action === "read")
-      return answer(
-        card(Number(key.slice(-12)), notes.get(key) ?? null, entries.get(key) ?? []),
+    if (body.action === "read") {
+      const { person } = card(
+        Number(key.slice(-12)),
+        notes.get(key) ?? null,
+        entries.get(key) ?? [],
       );
+      const client = { ...person.client, markIds: marked?.get(key) ?? [] };
+      return answer({ marks, person: { ...person, client } });
+    }
+    if (body.action === "mark" && marked && body.markId) {
+      const others = (marked.get(key) ?? []).filter((id) => id !== body.markId);
+      marked.set(key, body.on ? [...others, body.markId] : others);
+    }
+    if (body.action === "marks" && marked && body.id) {
+      marks = marks.filter((mark) => mark.id !== body.id);
+      for (const [person, ids] of marked)
+        marked.set(
+          person,
+          ids.filter((id) => id !== body.id),
+        );
+    }
     if (body.action === "note") notes.set(key, body.note ?? "");
     if (body.action === "history-add" && body.entry) {
       const kept = [...(entries.get(key) ?? []), body.entry];
@@ -723,6 +755,68 @@ test("[BEH-CLIENTS-16] a search from an open card opens the other card, asks abo
   await page.getByRole("button", { name: "Клиенты", exact: true }).click();
   await expect(shownRow(page, keyOf(1))).toBeVisible();
   await expect(page).toHaveURL(/\?view=clients$/u);
+});
+
+test("[BEH-CLIENTS-18] a mark filters the list, and taking it off in the card keeps the arrows and the place", async ({
+  page,
+}) => {
+  const [write, offline] = MARKS.map((mark) => mark.id) as [string, string];
+  await standIn(
+    page,
+    new Map([
+      [keyOf(5), [write, offline]],
+      [keyOf(20), [write]],
+      [keyOf(40), [write]],
+      [keyOf(50), [offline]],
+    ]),
+  );
+  await page.goto("/admin?view=clients");
+  const filter = page.getByRole("combobox", { name: "Метка" });
+  await expect(filter.getByRole("option")).toHaveText([
+    "Любая метка",
+    "Ждёт офлайн (2)",
+    "Написать (3)",
+    "Без меток (56)",
+  ]);
+  await filter.selectOption({ label: "Без меток (56)" });
+  await expect(page.getByText("Нашлось 56 из 60")).toBeVisible();
+  await filter.selectOption({ label: "Написать (3)" });
+  await expect(page.getByText("Нашлось 3 из 60")).toBeVisible();
+  await page.reload();
+  await expect(filter).toHaveValue(write);
+  await expect(page.getByText("Нашлось 3 из 60")).toBeVisible();
+
+  // Working through the list: the mark comes off, the next person is still one press away.
+  const takeOff = async () => {
+    await page.getByRole("button", { name: "Метки", exact: true }).click();
+    const tick = page.getByRole("checkbox", { name: "Написать" });
+    await tick.uncheck();
+    await expect(tick).toBeEnabled();
+    await page.keyboard.press("Escape");
+  };
+  await nameLink(page, keyOf(20)).click();
+  await expect(counter(page)).toHaveText("2 из 3");
+  await takeOff();
+  await expect(counter(page)).toHaveText("2 из 3");
+  await page.getByRole("button", { name: "Следующий человек" }).click();
+  await expect(page.getByRole("heading", { name: nameOf(40) })).toBeVisible();
+  await expect(counter(page)).toHaveText("2 из 2");
+  await takeOff();
+  await toList(page).click();
+  await expect(page.getByText("Нашлось 1 из 60")).toBeVisible();
+  await expect(shownRow(page, keyOf(40))).toHaveCount(0);
+  await expect(nameLink(page, keyOf(5))).toBeFocused();
+
+  // The chosen mark is deleted: the list is whole again, not empty.
+  await page.getByRole("button", { name: "Метки", exact: true }).click();
+  const settings = page.getByRole("dialog", { name: "Метки клиентов" });
+  await settings.getByRole("button", { name: "Удалить" }).first().click();
+  await page
+    .getByRole("dialog", { name: "Удалить метку «Написать»?" })
+    .getByRole("button", { name: "Удалить" })
+    .click();
+  await expect(filter).toHaveValue("");
+  await expect(page.getByText("60 человек")).toBeVisible();
 });
 
 test.describe("on a phone", () => {

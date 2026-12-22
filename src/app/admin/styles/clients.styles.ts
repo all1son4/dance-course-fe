@@ -197,10 +197,10 @@ export const SpokenNote = styled.span`
   ${visuallyHidden}
 `;
 
-/** Search, then «Кто», product and country; on a phone the three hide behind «Фильтры». */
+/** Search, then «Кто», product, country and mark; on a phone the four hide behind «Фильтры». */
 export const ClientsToolbar = styled.div`
   display: grid;
-  grid-template-columns: minmax(0, 2fr) repeat(3, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 2fr) repeat(4, minmax(0, 1fr));
   gap: 8px;
 
   > div[data-search] {
@@ -226,12 +226,16 @@ export const ClientsToolbar = styled.div`
     display: none;
   }
 
-  @container admin-content (max-width: 900px) {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+  @container admin-content (max-width: 1000px) {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
 
     > div[data-search] {
       grid-column: 1 / -1;
     }
+  }
+
+  @container admin-content (max-width: 700px) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   @container admin-content (max-width: 520px) {

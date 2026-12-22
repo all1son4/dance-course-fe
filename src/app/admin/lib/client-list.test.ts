@@ -3,7 +3,14 @@ import test from "node:test";
 
 import type { ClientListRow } from "@/db/client-base";
 
-import { applyFilters, facetOptions, NO_FILTERS } from "./client-list";
+import {
+  applyFilters,
+  dropGoneMark,
+  facetOptions,
+  markValues,
+  NO_FILTERS,
+  NO_MARKS,
+} from "./client-list";
 
 const row = (patch: Partial<ClientListRow>): ClientListRow => ({
   buyer: false,
@@ -137,4 +144,50 @@ test("«давно не связывались»: never reached first, the most 
     ),
     ["customer:busy", "customer:quiet", "customer:old", "customer:fresh"],
   );
+});
+
+test("a mark shows everyone who has it, «без меток» everyone without one", () => {
+  const both = { ...maria, markIds: ["write", "offline"] };
+  const one = { ...eva, markIds: ["offline"] };
+  const people = [both, olga, one];
+  const shown = (patch: Partial<typeof NO_FILTERS>) =>
+    keys(applyFilters(people, { ...NO_FILTERS, ...patch }));
+  assert.deepEqual(shown({ mark: "offline" }), ["customer:maria", "customer:eva"]);
+  assert.deepEqual(shown({ mark: "write" }), ["customer:maria"]);
+  assert.deepEqual(shown({ mark: NO_MARKS }), ["customer:olga"]);
+  assert.deepEqual(shown({ country: "CZ", mark: "offline" }), ["customer:eva"]);
+
+  const counts = (patch: Partial<typeof NO_FILTERS>) =>
+    Object.fromEntries(
+      facetOptions(
+        people,
+        { ...NO_FILTERS, ...patch },
+        "mark",
+        markValues,
+        (id) => id,
+      ).map(({ count, value }) => [value, count]),
+    );
+  assert.deepEqual(counts({ mark: "write" }), { none: 1, offline: 2, write: 1 });
+  assert.deepEqual(counts({ country: "CZ" }), { offline: 1 });
+});
+
+test("the open person keeps their place when the filters no longer show them", () => {
+  const filters = { ...NO_FILTERS, country: "PL" };
+  assert.deepEqual(keys(applyFilters(all, filters, "customer:eva")), [
+    "customer:olga",
+    "customer:maria",
+    "customer:eva",
+  ]);
+  assert.deepEqual(keys(applyFilters([maria, olga], filters, "customer:eva")), [
+    "customer:olga",
+    "customer:maria",
+  ]);
+});
+
+test("a chosen mark that is gone is dropped, the other filters stay", () => {
+  const chosen = { ...NO_FILTERS, country: "PL", mark: "write" };
+  assert.equal(dropGoneMark(chosen, [{ id: "write" }]), chosen);
+  assert.deepEqual(dropGoneMark(chosen, []), { ...chosen, mark: "" });
+  const without = { ...NO_FILTERS, mark: NO_MARKS };
+  assert.equal(dropGoneMark(without, []), without);
 });

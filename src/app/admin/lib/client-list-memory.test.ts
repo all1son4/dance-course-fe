@@ -31,11 +31,14 @@ test("a tab with nothing kept starts with a fresh list", () => {
 });
 
 test("what the list keeps comes back, patch by patch", () => {
-  rememberList({ filters: { ...NO_FILTERS, country: "PL", query: "Мила" }, tab: "soon" });
+  rememberList({
+    filters: { ...NO_FILTERS, country: "PL", mark: "m1", query: "Мила" },
+    tab: "soon",
+  });
   rememberList({ offset: 1200 });
   rememberList({ lastSeen: "customer:51315cb5-5c62-4107-be19-2010d4945d2e" });
   assert.deepEqual(readListMemory(), {
-    filters: { ...NO_FILTERS, country: "PL", query: "Мила" },
+    filters: { ...NO_FILTERS, country: "PL", mark: "m1", query: "Мила" },
     lastSeen: "customer:51315cb5-5c62-4107-be19-2010d4945d2e",
     offset: 1200,
     repeat: null,
@@ -47,7 +50,7 @@ test("anything stale or foreign is dropped, so it cannot break the list", () => 
   stored.set(
     KEY,
     JSON.stringify({
-      filters: { order: "toString", query: 42, who: "everyone" },
+      filters: { mark: ["m1"], order: "toString", query: 42, who: "everyone" },
       lastSeen: ["x"],
       offset: -5,
       tab: "archive",

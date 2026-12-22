@@ -82,6 +82,7 @@ export const readListMemory = (): ListMemory => {
     return {
       filters: {
         country: text(filters.country),
+        mark: text(filters.mark),
         order: Object.hasOwn(byOrder, order)
           ? (order as ListFilters["order"])
           : NO_FILTERS.order,
