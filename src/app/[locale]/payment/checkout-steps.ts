@@ -58,15 +58,18 @@ export const isStepComplete = (state: CheckoutStepsState, stepId: PaymentStep) =
  * Until the buyer touches the form the open step follows the data - a restored
  * draft lands straight on the payment step. From the first focus on it only moves
  * when the buyer asks ("Continue", Enter, "Edit"), so a step never folds away
- * mid-typing the moment its last field turns valid.
+ * mid-typing the moment its last field turns valid. A renewal whose check has run
+ * out goes back to the Telegram button, the only way on.
  */
 export const getOpenStep = (
   state: CheckoutStepsState,
   openedStep: PaymentStep | null,
 ): PaymentStep =>
-  openedStep ??
-  PAYMENT_STEPS.find((stepId) => !isStepComplete(state, stepId)) ??
-  "payment";
+  isAwaitingVerification(state, "access")
+    ? "access"
+    : (openedStep ??
+      PAYMENT_STEPS.find((stepId) => !isStepComplete(state, stepId)) ??
+      "payment");
 
 /** What "Continue" does: asks for the Telegram check, for the missing answers, or moves on. */
 export const resolveStepContinue = <Field extends CheckoutStepField>(

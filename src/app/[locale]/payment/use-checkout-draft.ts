@@ -142,5 +142,6 @@ export const useCheckoutDraft = ({
     paymentStore.selectedOfferId,
     paymentStore.selectedProductId,
     paymentStore.validationLocale,
+    paymentStore.verificationSessionId,
   ]);
 };

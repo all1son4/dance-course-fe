@@ -68,8 +68,16 @@ export const useTelegramRenewal = ({
 }: UseTelegramRenewalOptions) => {
   const [renewalClientId, setRenewalClientId] = useState("");
   const [renewalNonce, setRenewalNonce] = useState("");
-  const [renewalStatus, setRenewalStatus] = useState<RenewalStatus>("idle");
-  const [renewalStatusText, setRenewalStatusText] = useState("");
+  // After a language switch the check passed on the page before shows at once; the
+  // server confirms it below, and nothing is paid until it has.
+  const isCheckKept =
+    paymentStore.isContinuation && Boolean(paymentStore.verificationSessionId);
+  const [renewalStatus, setRenewalStatus] = useState<RenewalStatus>(
+    isCheckKept ? "verified" : "idle",
+  );
+  const [renewalStatusText, setRenewalStatusText] = useState(
+    isCheckKept ? t("renewal.status.verified") : "",
+  );
   const [isRenewalUnavailable, setIsRenewalUnavailable] = useState(false);
   // Bumped to fetch a fresh login nonce after the server found the old one expired.
   const [campaignLoadKey, setCampaignLoadKey] = useState(0);
@@ -90,14 +98,18 @@ export const useTelegramRenewal = ({
     }
 
     const requestController = new AbortController();
+    const { checkoutSessionId, isContinuation, verificationSessionId } = paymentStore;
     const searchParams = new URLSearchParams({
-      checkoutSessionId: paymentStore.checkoutSessionId,
+      checkoutSessionId,
       slug: renewalSlug,
+      ...(verificationSessionId ? { verificationSessionId } : {}),
     });
 
     setIsRenewalUnavailable(false);
-    setRenewalStatus("loading");
-    setRenewalStatusText(t("renewal.status.loading"));
+    if (!isContinuation || !verificationSessionId) {
+      setRenewalStatus("loading");
+      setRenewalStatusText(t("renewal.status.loading"));
+    }
 
     void fetch(`${getTelegramRenewalEndpoint(renewalSlug)}?${searchParams.toString()}`, {
       cache: "no-store",
@@ -126,6 +138,9 @@ export const useTelegramRenewal = ({
           paymentStore.setCustomerField("nickname", verifiedUsername);
         }
 
+        paymentStore.setVerificationSessionId(
+          data.verified ? verificationSessionId || checkoutSessionId : "",
+        );
         setRenewalClientId(data.clientId ?? "");
         setRenewalNonce(data.nonce ?? "");
         setRenewalStatus(data.verified ? "verified" : "ready");
@@ -266,8 +281,9 @@ export const useTelegramRenewal = ({
       setRenewalStatusText(t("renewal.status.checkingMembership"));
       verificationStage = "membership";
 
+      const { checkoutSessionId } = paymentStore;
       const { data, isSuccessful } = await verifyRenewalTelegramMembership({
-        checkoutSessionId: paymentStore.checkoutSessionId,
+        checkoutSessionId,
         claimedUsername,
         idToken,
         nonce: renewalNonce,
@@ -296,6 +312,7 @@ export const useTelegramRenewal = ({
         throw new Error(verificationFailure.errorCode);
       }
 
+      paymentStore.setVerificationSessionId(checkoutSessionId);
       setRenewalStatus("verified");
       void trackAnalyticsEvent("renewal_verification_result", {
         ...verificationProperties,

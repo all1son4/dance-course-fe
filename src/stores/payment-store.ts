@@ -87,6 +87,8 @@ export type PaymentCheckoutDraft = {
   selectedProductId: string;
   updatedAt: number;
   validationLocale: PaymentValidationLocale;
+  /** Absent in drafts saved before the check could outlive its session. */
+  verificationSessionId?: string;
 };
 
 /**
@@ -220,6 +222,12 @@ export class PaymentStore {
   stripeIntentStateRevision = 0;
   sellableProducts: SellableProduct[] = SELLABLE_PRODUCTS_LIST;
   renewalCampaignSlug = "";
+  /**
+   * The checkout session in which Telegram confirmed the buyer, "" until it has. It
+   * only names the server's own record of that check: whether the record exists and
+   * still holds, the server decides.
+   */
+  verificationSessionId = "";
   /** Set on an invitation's pay link; its selection is fixed. */
   invitation: CheckoutInvitation | null = null;
   /**
@@ -411,6 +419,7 @@ export class PaymentStore {
       selectedProductId: this.selectedProductId,
       updatedAt: Date.now(),
       validationLocale: this.validationLocale,
+      verificationSessionId: this.verificationSessionId,
     };
   }
 
@@ -518,6 +527,7 @@ export class PaymentStore {
     this.selectedCurrency = nextCurrency;
     this.checkoutCurrencyInitialized = true;
     this.checkoutSessionId = nextCheckoutSessionId || createCheckoutSessionId();
+    this.verificationSessionId = (draft.verificationSessionId ?? "").trim();
     this.validationLocale = nextValidationLocale;
 
     this.customerData = normalizePaymentCustomerDataDraft(draft.customerData);
@@ -537,18 +547,29 @@ export class PaymentStore {
    * it takes over what the buyer has entered there, when both sell the same
    * thing. What the server set stays as built: the catalogue, the currency of
    * the new language, and a new checkout session - the old page cancels its
-   * intents as it goes, and the same session would get a cancelled one back.
+   * intents as it goes, and the same session would get a cancelled one back. A
+   * passed Telegram check stays with the session it was made in, named here.
    */
   continueFrom(previous: PaymentStore) {
+    // A renewal link names no product: its campaign does, once it is loaded.
+    const isSameSelection =
+      Boolean(this.renewalCampaignSlug) ||
+      (previous.selectedProductId === this.selectedProductId &&
+        previous.selectedOfferId === this.selectedOfferId);
     const isSamePurchase =
-      previous.selectedProductId === this.selectedProductId &&
-      previous.selectedOfferId === this.selectedOfferId &&
+      isSameSelection &&
       previous.renewalCampaignSlug === this.renewalCampaignSlug &&
       previous.invitation?.token === this.invitation?.token;
 
     if (!isSamePurchase) {
       return;
     }
+
+    this.configureCheckoutSelection({
+      offerId: previous.selectedOfferId,
+      productId: previous.selectedProductId,
+    });
+    this.verificationSessionId = previous.verificationSessionId;
 
     this.customerData = { ...previous.customerData };
     this.agreements = { ...previous.agreements };
@@ -559,6 +580,10 @@ export class PaymentStore {
     this.applyDefaultLessonLanguage();
     // The errors already on screen, in the new language.
     this.revalidateTouchedFields();
+  }
+
+  setVerificationSessionId(sessionId: string) {
+    this.verificationSessionId = sessionId;
   }
 
   setOpenedStep(step: PaymentStep) {
@@ -902,6 +927,9 @@ export class PaymentStore {
         renewalCampaignSlug: this.renewalCampaignSlug,
         shownCampaign: this.selectedOffer.campaign ?? "",
         shownPrice: this.selectedPrice,
+        ...(this.verificationSessionId
+          ? { verificationSessionId: this.verificationSessionId }
+          : {}),
       }),
       signal,
     };
