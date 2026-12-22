@@ -285,6 +285,11 @@ export const createStripePaymentProjectionCommand = ({
     "pln") as "pln" | "eur";
   const checkoutCurrency = nullIfEmpty(paymentRecord.checkout_currency) as
     "pln" | "eur" | null;
+  const delivery = {
+    accessWorkflow: nullIfEmpty(paymentRecord.access_workflow),
+    deliveryChannel: nullIfEmpty(paymentRecord.delivery_channel),
+  };
+
   return {
     // A Hub purchase has no main-group right; its only right is the Hub period the
     // access job writes. A payment for an invitation has no right at all: the invitation
@@ -294,17 +299,14 @@ export const createStripePaymentProjectionCommand = ({
         ? null
         : {
             accessKey: "primary",
-            accessWorkflow: nullIfEmpty(paymentRecord.access_workflow),
+            accessWorkflow: delivery.accessWorkflow,
             currentTokenId: nullIfEmpty(paymentRecord.telegram_token_id),
-            deliveryChannel: nullIfEmpty(paymentRecord.delivery_channel),
+            deliveryChannel: delivery.deliveryChannel,
             expiresAt: parseDate(paymentRecord.telegram_access_expires_at),
-            externalTargetType: getExternalTargetType(paymentRecord),
+            externalTargetType: getExternalTargetType(delivery),
             revokedAt: parseDate(paymentRecord.telegram_access_revoked_at),
             startsAt: parseDate(paymentRecord.telegram_token_used_at),
-            status: normalizeAccessStatus(
-              paymentRecord.telegram_access_status,
-              paymentRecord,
-            ),
+            status: normalizeAccessStatus(paymentRecord.telegram_access_status, delivery),
             telegramChatId: nullIfEmpty(paymentRecord.telegram_channel_chat_id),
             telegramUserId: nullIfEmpty(paymentRecord.telegram_user_id),
             telegramUsername: nullIfEmpty(paymentRecord.telegram_username),

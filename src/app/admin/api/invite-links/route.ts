@@ -171,7 +171,9 @@ export async function POST(request: Request) {
       adminLabel: getNormalizedAdminLabel(body.adminLabel),
     });
     const paymentRecord = await createAdminOfferGrant(grantCommand);
-    const accessLink = await ensureTelegramAccessLinkForPayment(paymentRecord);
+    const accessLink = await ensureTelegramAccessLinkForPayment(
+      paymentRecord.payment_intent_id,
+    );
 
     if (accessLink.status !== "ready") {
       return jsonNoStore(

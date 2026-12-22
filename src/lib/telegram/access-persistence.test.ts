@@ -1,10 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import {
-  createEmptyPaymentRecord,
-  type PaymentRecordSnapshot,
-} from "@/lib/payment-record";
+import type { PurchaseAccess } from "@/db/telegram-access";
 import type {
   TelegramAccessTokenRecord,
   TelegramUserBindingRecord,
@@ -22,13 +19,17 @@ import {
   upsertTelegramUserBindingRecord,
 } from "./access-persistence";
 
-const createPaymentRecord = (): PaymentRecordSnapshot => ({
-  ...createEmptyPaymentRecord(),
-  access_workflow: "telegram-chat",
-  delivery_channel: "telegram",
-  payment_intent_id: "pi_test",
-  telegram_access_status: "pending",
-});
+type AccessRow = NonNullable<PurchaseAccess["access"]>;
+
+const createAccess = (fields: Partial<AccessRow> = {}) =>
+  ({
+    accessWorkflow: "telegram-chat",
+    deliveryChannel: "telegram",
+    status: "pending",
+    ...fields,
+  }) as AccessRow;
+
+const purchase = { paymentIntentId: "pi_test" } as PurchaseAccess["purchase"];
 
 const createTokenRecord = (): TelegramAccessTokenRecord => ({
   ...createTelegramTokenFixture(),
@@ -49,13 +50,12 @@ const createBindingRecord = (): TelegramUserBindingRecord => ({
 const createDependencies = (
   overrides: Partial<TelegramAccessPersistenceDependencies> = {},
 ): TelegramAccessPersistenceDependencies => {
-  const paymentRecord = createPaymentRecord();
   const tokenRecord = createTokenRecord();
   const bindingRecord = createBindingRecord();
 
   return {
     claimToken: async () => ({ record: tokenRecord, status: "claimed" }),
-    updatePaymentAccess: async () => paymentRecord,
+    updatePaymentAccess: async () => createAccess(),
     upsertBinding: async () => bindingRecord,
     upsertToken: async () => tokenRecord,
     ...overrides,
@@ -105,71 +105,70 @@ test("routes token, claim, and binding writes only to PostgreSQL commands", asyn
   ]);
 });
 
-test("maps payment access patches to the PostgreSQL entitlement command", async () => {
-  const paymentRecord = createPaymentRecord();
-  let capturedCommand:
-    Parameters<TelegramAccessPersistenceDependencies["updatePaymentAccess"]>[0] | null =
-    null;
-  const dependencies = createDependencies({
-    updatePaymentAccess: async (command) => {
-      capturedCommand = command;
-      return paymentRecord;
-    },
-  });
+type AccessCommand = Parameters<
+  TelegramAccessPersistenceDependencies["updatePaymentAccess"]
+>[0];
+
+test("an access change names its purchase and keeps how the access is delivered", async () => {
+  const commands: AccessCommand[] = [];
+  const saved = createAccess({ status: "activated", telegramUserId: "user_test" });
+  const updatedAt = new Date("2026-09-01T10:00:01.000Z");
 
   const result = await persistTelegramPaymentAccess({
-    dependencies,
+    dependencies: createDependencies({
+      updatePaymentAccess: async (command) => {
+        commands.push(command);
+        return saved;
+      },
+    }),
     patch: {
-      telegram_access_expires_at: "2026-11-01T10:00:00.000Z",
-      telegram_access_revoked_at: "",
-      telegram_access_status: "activated",
-      telegram_channel_chat_id: "-1001",
-      telegram_token_id: "tga_test",
-      telegram_token_used_at: "2026-09-01T10:00:00.000Z",
-      telegram_user_id: "user_test",
-      telegram_username: "username_test",
-      updated_at: "2026-09-01T10:00:01.000Z",
+      revokedAt: null,
+      status: "activated",
+      telegramUserId: "user_test",
+      updatedAt,
     },
-    paymentRecord,
+    purchaseAccess: { access: createAccess(), purchase },
   });
 
-  assert.deepEqual(capturedCommand, {
-    accessWorkflow: "telegram-chat",
-    currentTokenId: "tga_test",
-    deliveryChannel: "telegram",
-    expiresAt: new Date("2026-11-01T10:00:00.000Z"),
-    externalTargetType: "telegram_chat",
-    initialStatus: "pending",
-    paymentIntentId: "pi_test",
-    revokedAt: null,
-    startsAt: new Date("2026-09-01T10:00:00.000Z"),
-    status: "activated",
-    telegramChatId: "-1001",
-    telegramUserId: "user_test",
-    telegramUsername: "username_test",
-    updatedAt: new Date("2026-09-01T10:00:01.000Z"),
-  });
-  assert.equal(result.telegram_access_status, "activated");
-  assert.equal(result.telegram_token_id, "tga_test");
-  assert.equal(result.updated_at, "2026-09-01T10:00:01.000Z");
+  assert.deepEqual(commands, [
+    {
+      accessWorkflow: "telegram-chat",
+      deliveryChannel: "telegram",
+      externalTargetType: "telegram_chat",
+      initialStatus: "pending",
+      paymentIntentId: "pi_test",
+      revokedAt: null,
+      status: "activated",
+      telegramUserId: "user_test",
+      updatedAt,
+    },
+  ]);
+  assert.deepEqual(result, { access: saved, purchase });
 });
 
-test("fails closed before writing an invalid access timestamp", async () => {
-  let updateCalls = 0;
-  const dependencies = createDependencies({
-    updatePaymentAccess: async () => {
-      updateCalls += 1;
-      return createPaymentRecord();
-    },
+test("a purchase without an access gets one that promises no delivery", async () => {
+  const commands: AccessCommand[] = [];
+  const updatedAt = new Date("2026-09-01T10:00:01.000Z");
+
+  await persistTelegramPaymentAccess({
+    dependencies: createDependencies({
+      updatePaymentAccess: async (command) => {
+        commands.push(command);
+        return createAccess();
+      },
+    }),
+    patch: { updatedAt },
+    purchaseAccess: { access: null, purchase },
   });
 
-  await assert.rejects(
-    persistTelegramPaymentAccess({
-      dependencies,
-      patch: { telegram_access_expires_at: "invalid" },
-      paymentRecord: createPaymentRecord(),
-    }),
-    /telegram_access_invalid_timestamp/u,
-  );
-  assert.equal(updateCalls, 0);
+  assert.deepEqual(commands, [
+    {
+      accessWorkflow: null,
+      deliveryChannel: null,
+      externalTargetType: null,
+      initialStatus: "not_required",
+      paymentIntentId: "pi_test",
+      updatedAt,
+    },
+  ]);
 });
