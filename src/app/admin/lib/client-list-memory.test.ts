@@ -38,6 +38,7 @@ test("what the list keeps comes back, patch by patch", () => {
     filters: { ...NO_FILTERS, country: "PL", query: "Мила" },
     lastSeen: "customer:51315cb5-5c62-4107-be19-2010d4945d2e",
     offset: 1200,
+    repeat: null,
     tab: "soon",
   });
 });
@@ -81,4 +82,25 @@ test("a browser that keeps nothing just starts over", () => {
   assert.deepEqual(readListMemory(), FRESH_LIST);
   assert.doesNotThrow(() => rememberList({ offset: 10 }));
   assert.doesNotThrow(() => forgetList());
+});
+
+test("the entry to repeat is kept with its cards, and a broken one is dropped", () => {
+  const repeat = {
+    channel: "instagram" as const,
+    fromKey: "customer:maria",
+    fromName: "Мария К.",
+    text: "Позвала на поток 4.0",
+    usedBy: ["customer:olga"],
+  };
+  rememberList({ repeat });
+  assert.deepEqual(readListMemory().repeat, repeat);
+
+  stored.set(KEY, JSON.stringify({ repeat: { channel: "fax", text: "x" } }));
+  assert.equal(readListMemory().repeat, null);
+  stored.set(KEY, JSON.stringify({ repeat: { channel: "email", text: "  " } }));
+  assert.equal(readListMemory().repeat, null);
+
+  rememberList({ repeat });
+  forgetList();
+  assert.equal(readListMemory().repeat, null);
 });

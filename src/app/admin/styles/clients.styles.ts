@@ -3,7 +3,6 @@ import styled, { keyframes } from "styled-components";
 
 import { visuallyHidden } from "@/styles/mixins/a11y";
 
-import { FactGrid } from "../ui/forms";
 import { IconButton, Stack } from "../ui/primitives";
 import { DataTable } from "../ui/table";
 
@@ -139,6 +138,57 @@ export const StepsDock = styled.div`
     box-shadow:
       0 6px 20px rgba(0, 0, 0, 0.08),
       0 1px 3px rgba(0, 0, 0, 0.06);
+  }
+`;
+
+/**
+ * The row over a card: back to the list, the arrows, and the person's name once it has
+ * scrolled away. It stays on top while the card scrolls (under the top bar on a phone,
+ * where the window scrolls).
+ */
+export const CardBar = styled.div`
+  position: sticky;
+  top: 0;
+  z-index: 15;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  margin: -10px -14px 0;
+  padding: 10px 14px;
+  border-bottom: 1px solid transparent;
+  background: var(--a-canvas);
+  transition: border-color var(--a-motion) var(--a-ease);
+
+  > strong {
+    min-width: 0;
+    overflow: hidden;
+    color: var(--a-ink);
+    font-size: var(--a-text-md);
+    font-weight: 700;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    opacity: 0;
+    transition: opacity var(--a-motion) var(--a-ease);
+  }
+
+  &[data-named] {
+    border-bottom-color: var(--a-border);
+  }
+
+  &[data-named] > strong {
+    opacity: 1;
+  }
+
+  @media (max-width: 1023px) {
+    top: var(--a-topbar-height);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    &,
+    > strong {
+      transition: none;
+    }
   }
 `;
 
@@ -429,22 +479,6 @@ export const CopyTarget = styled.span`
     &::after {
       transition: none;
     }
-  }
-`;
-
-/** Wider tiles than usual, and the email takes two: a long address stays on one line. */
-export const PersonFacts = styled(FactGrid)`
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr));
-
-  > div:first-child {
-    grid-column: span 2;
-  }
-
-  dd small {
-    display: block;
-    color: var(--a-ink-2);
-    font-size: var(--a-text-sm);
-    font-weight: 400;
   }
 `;
 

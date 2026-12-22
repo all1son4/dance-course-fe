@@ -5,7 +5,7 @@ import { type FormEvent, useState } from "react";
 
 import { AdminFrame } from "./components/app-frame";
 import { BroadcastsTab } from "./components/broadcasts-tab";
-import { UnsavedNoteDialog } from "./components/client-tools";
+import { UnsavedNoteDialog, type UnsavedWhat } from "./components/client-tools";
 import { ClientsWorkspace } from "./components/clients-workspace";
 import { HubWorkspace } from "./components/hub-workspace";
 import {
@@ -62,7 +62,10 @@ function AdminApp() {
   const [formUnsaved, setFormUnsaved] = useState(false);
   const [noteUnsaved, setNoteUnsaved] = useState<{
     save: () => Promise<boolean>;
+    what: UnsavedWhat;
   } | null>(null);
+  // A client's card is open: the section's description steps aside for it.
+  const [clientCardOpen, setClientCardOpen] = useState(false);
   const [savingNote, setSavingNote] = useState(false);
   const [pendingLeave, setPendingLeave] = useState<(() => void) | null>(null);
   const leaveFormThen = (next: () => void) => {
@@ -231,7 +234,14 @@ function AdminApp() {
         />
       ) : (
         <Stack $gap={20}>
-          <PageHeader title={activeFeature.label} description={sectionDescription} />
+          <PageHeader
+            title={activeFeature.label}
+            description={
+              activeFeature.id === "clients" && clientCardOpen
+                ? undefined
+                : sectionDescription
+            }
+          />
 
           {activeFeature.id === "sales" ? (
             <SalesWorkspace
@@ -333,6 +343,8 @@ function AdminApp() {
             />
           ) : activeFeature.id === "clients" ? (
             <ClientsWorkspace
+              onCardChange={setClientCardOpen}
+              onOpenPurchase={openPurchase}
               onUnauthorized={onUnauthorized}
               onUnsavedChange={setNoteUnsaved}
             />
@@ -381,6 +393,7 @@ function AdminApp() {
         }}
         onStay={() => setPendingLeave(null)}
         open={pendingLeave !== null && activeId === "clients"}
+        what={noteUnsaved?.what}
       />
     </AdminFrame>
   );

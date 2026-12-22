@@ -16,6 +16,7 @@ const row = (patch: Partial<ClientListRow>): ClientListRow => ({
   keptReason: null,
   key: "customer:x",
   lastActivityIso: "2026-12-01T10:00:00.000Z",
+  lastContact: null,
   markIds: [],
   name: "Без имени",
   otherEmails: [],
@@ -114,4 +115,26 @@ test("a filter's counts ignore itself, and a chosen option that finds nobody sta
     { count: 0, label: "DE", value: "DE" },
     { count: 1, label: "PL", value: "PL" },
   ]);
+});
+
+test("«давно не связывались»: never reached first, the most active of them on top, then the oldest contact", () => {
+  const quiet = row({
+    key: "customer:quiet",
+    lastActivityIso: "2026-01-01T10:00:00.000Z",
+  });
+  const busy = row({ key: "customer:busy", lastActivityIso: "2026-12-10T10:00:00.000Z" });
+  const old = row({
+    key: "customer:old",
+    lastContact: { channel: "telegram", day: "2026-11-04" },
+  });
+  const fresh = row({
+    key: "customer:fresh",
+    lastContact: { channel: "instagram", day: "2026-12-20" },
+  });
+  assert.deepEqual(
+    applyFilters([fresh, quiet, old, busy], { ...NO_FILTERS, order: "contact" }).map(
+      (client) => client.key,
+    ),
+    ["customer:busy", "customer:quiet", "customer:old", "customer:fresh"],
+  );
 });

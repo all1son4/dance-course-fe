@@ -6,6 +6,13 @@ import {
   keptUntilOf,
   lastActivityOf,
 } from "@/lib/admin/client-base";
+import {
+  historyEventsOf,
+  type HistoryFacts,
+  type HistoryItem,
+  historyLetterTitle,
+  sortHistory,
+} from "@/lib/admin/client-history";
 import { choiceKey, isNetworkHandle } from "@/lib/admin/client-input";
 import {
   ACCESS_END_MARGIN_MS,
@@ -21,6 +28,7 @@ import { DAY_MS } from "@/lib/time";
 
 import { getDatabase } from "./client";
 import { readClientGroups } from "./client-groups";
+import { readHistoryEntries } from "./client-history";
 import {
   accessEntitlements,
   customerDismissedValues,
@@ -478,6 +486,8 @@ export type PersonCard = ErasureObstacles & {
     telegramOnly: boolean;
   } | null;
   forms: PersonFormLine[];
+  /** What the admin did and what the person did on the site, newest first. */
+  history: HistoryItem[];
   emails: string[];
   instagram: string[];
   key: string;
@@ -491,6 +501,8 @@ export type PersonCard = ErasureObstacles & {
     /** What an old invitation or an early payment kept in the Telegram field instead of a handle. */
     label: string | null;
     paid: boolean;
+    /** Opens the purchase in «Покупки». */
+    paymentIntentId: string;
     title: string;
   }[];
   sameTelegram: { key: string; label: string }[];
@@ -663,6 +675,184 @@ const keptOf = (rows: { keptReason: string | null; keptUntil: Date | null }[]) =
   return { keptReason: kept?.keptReason ?? null, keptUntil: kept?.keptUntil ?? null };
 };
 
+/**
+ * The card's history: the admin's entries and the person's steps on the site, read from
+ * where they live. A letter comes from the mailing lists (12 months), a chat join from
+ * the Telegram binding, an end of access from the cycle's end or the right's expiry.
+ */
+const readPersonHistory = async (
+  db: Executor,
+  input: {
+    answerRows: Array<{
+      answer: typeof signupAnswers.$inferSelect;
+      roundLabel: string;
+      titleEn: string;
+      titleRu: string | null;
+    }>;
+    bindingRows: Array<{
+      boundAt: Date;
+      entitlementId: string | null;
+      id: string;
+      purchaseId: string;
+    }>;
+    bought: (typeof purchases.$inferSelect)[];
+    customerIds: string[];
+    customerRows: (typeof customers.$inferSelect)[];
+    leadRows: Array<{
+      campaignKey: string;
+      createdAt: Date;
+      id: string;
+      sentAt: Date | null;
+      status: string;
+    }>;
+    now: Date;
+    paidAnswers: Set<string>;
+    purchaseTitle: (purchase: typeof purchases.$inferSelect) => string;
+    traceRows: (typeof customerFormTraces.$inferSelect)[];
+  },
+): Promise<HistoryItem[]> => {
+  const { bought, now } = input;
+  const purchaseIds = bought.map((purchase) => purchase.id);
+  const rights = purchaseIds.length
+    ? await db
+        .select({
+          accessKey: accessEntitlements.accessKey,
+          expiresAt: accessEntitlements.expiresAt,
+          id: accessEntitlements.id,
+          purchaseId: accessEntitlements.purchaseId,
+        })
+        .from(accessEntitlements)
+        .where(inArray(accessEntitlements.purchaseId, purchaseIds))
+    : [];
+  const cohortIds = unique([
+    ...bought.map((purchase) => purchase.onlineGroupCohortId),
+    ...input.leadRows
+      .filter((lead) => lead.campaignKey.startsWith("cohort_invite:"))
+      .map((lead) => lead.campaignKey.slice("cohort_invite:".length)),
+  ]).filter((id) => /^[0-9a-f-]{36}$/iu.test(id));
+  const cohorts = cohortIds.length
+    ? await db
+        .select({
+          accessEndsAt: onlineGroupCohorts.accessEndsAt,
+          id: onlineGroupCohorts.id,
+          title: onlineGroupCohorts.title,
+        })
+        .from(onlineGroupCohorts)
+        .where(inArray(onlineGroupCohorts.id, cohortIds))
+    : [];
+  const cohortById = new Map(cohorts.map((cohort) => [cohort.id, cohort]));
+  const cohortTitles = new Map(cohorts.map((cohort) => [cohort.id, cohort.title]));
+  const purchaseById = new Map(bought.map((purchase) => [purchase.id, purchase]));
+  const rightById = new Map(rights.map((right) => [right.id, right]));
+  const paid = bought.filter((purchase) => purchase.outcome === "succeeded");
+  const isHub = (accessKey: string | undefined) => accessKey === "inspiration-hub";
+  const titleOf = (purchase: typeof purchases.$inferSelect | undefined) =>
+    !purchase
+      ? "Доступ"
+      : (purchase.onlineGroupCohortId &&
+          cohortById.get(purchase.onlineGroupCohortId)?.title) ||
+        input.purchaseTitle(purchase);
+
+  // A cycle ends once for everyone in it; other rights end by their own date.
+  const cycleEnds = new Map<string, { at: Date; id: string; title: string }>();
+  for (const purchase of paid) {
+    const cohort = purchase.onlineGroupCohortId
+      ? cohortById.get(purchase.onlineGroupCohortId)
+      : undefined;
+    if (cohort?.accessEndsAt && cohort.accessEndsAt <= now) {
+      cycleEnds.set(cohort.id, {
+        at: cohort.accessEndsAt,
+        id: cohort.id,
+        title: cohort.title,
+      });
+    }
+  }
+  const rightEnds = rights.flatMap((right) => {
+    const purchase = purchaseById.get(right.purchaseId);
+    if (!right.expiresAt || right.expiresAt > now) return [];
+    if (purchase?.outcome !== "succeeded") return [];
+    // A cycle's own chat ends with the cycle above.
+    if (!isHub(right.accessKey) && purchase.onlineGroupCohortId) return [];
+    return [
+      {
+        at: right.expiresAt,
+        id: right.id,
+        title: isHub(right.accessKey) ? "Inspiration Hub" : titleOf(purchase),
+      },
+    ];
+  });
+  const unsubscribed = input.leadRows.filter(
+    (lead) => lead.campaignKey === "unsubscribed" || lead.status === "blocked",
+  );
+
+  const facts: HistoryFacts = {
+    accessEnds: [...cycleEnds.values(), ...rightEnds],
+    addedByHand: input.customerRows
+      .filter((row) => row.addedByHand)
+      .map((row) => row.createdAt),
+    chatJoins: input.bindingRows.map((binding) => ({
+      at: binding.boundAt,
+      id: binding.id,
+      title: isHub(
+        binding.entitlementId
+          ? rightById.get(binding.entitlementId)?.accessKey
+          : undefined,
+      )
+        ? "Inspiration Hub"
+        : titleOf(purchaseById.get(binding.purchaseId)),
+    })),
+    forms: [
+      ...input.answerRows.map((row) => ({
+        answerId: row.answer.id,
+        at: row.answer.submittedAt,
+        form: row.titleRu ?? row.titleEn,
+        formId: row.answer.formId,
+        note: row.answer.note,
+        paid: input.paidAnswers.has(row.answer.id),
+        removedAt: null,
+        round: row.roundLabel,
+      })),
+      ...input.traceRows.map((trace) => ({
+        answerId: null,
+        at: trace.submittedAt,
+        form: trace.formTitle,
+        formId: null,
+        note: null,
+        paid: trace.paid,
+        removedAt: trace.removedAt,
+        round: trace.roundLabel,
+      })),
+    ],
+    letters: input.leadRows
+      .filter(
+        (lead) =>
+          lead.status === "sent" &&
+          lead.sentAt &&
+          lead.campaignKey !== "unsubscribed" &&
+          !lead.campaignKey.endsWith(":test"),
+      )
+      .map((lead) => ({
+        at: lead.sentAt!,
+        id: lead.id,
+        title: historyLetterTitle(lead.campaignKey, cohortTitles),
+      })),
+    purchases: bought.map((purchase) => ({
+      at: purchase.succeededAt ?? purchase.firstSeenAt,
+      id: purchase.id,
+      invitation: purchase.source === "admin_offer_link",
+      paymentIntentId: purchase.paymentIntentId,
+      paysInvitation: purchase.settlesInvitationId !== null,
+      succeeded: purchase.outcome === "succeeded",
+      title: input.purchaseTitle(purchase),
+    })),
+    unsubscribedAt: unsubscribed.length
+      ? new Date(Math.min(...unsubscribed.map((lead) => lead.createdAt.getTime())))
+      : null,
+  };
+  const entries = await readHistoryEntries(db, input.customerIds);
+  return sortHistory([...entries, ...historyEventsOf(facts)]);
+};
+
 /** The person's card in the admin, or null when the site keeps nothing about them. */
 export const readPersonCard = async (
   key: PersonKey,
@@ -686,6 +876,9 @@ export const readPersonCard = async (
   const bindingRows = await db
     .select({
       boundAt: telegramUserBindings.boundAt,
+      entitlementId: telegramUserBindings.entitlementId,
+      id: telegramUserBindings.id,
+      purchaseId: telegramUserBindings.purchaseId,
       telegramUsername: telegramUserBindings.telegramUsername,
     })
     .from(telegramUserBindings)
@@ -709,7 +902,11 @@ export const readPersonCard = async (
     .orderBy(desc(signupAnswers.submittedAt));
   const leadRows = await db
     .select({
+      campaignKey: emailCampaignLeads.campaignKey,
+      createdAt: emailCampaignLeads.createdAt,
+      id: emailCampaignLeads.id,
       name: emailCampaignLeads.fullName,
+      sentAt: emailCampaignLeads.emailSentAt,
       status: emailCampaignLeads.emailSendStatus,
     })
     .from(emailCampaignLeads)
@@ -834,8 +1031,22 @@ export const readPersonCard = async (
       })
     : null;
 
+  const history = await readPersonHistory(db, {
+    answerRows,
+    bindingRows,
+    bought,
+    customerIds: records.customerIds,
+    customerRows,
+    leadRows,
+    now,
+    paidAnswers,
+    purchaseTitle,
+    traceRows,
+  });
+
   return {
     ...obstacles,
+    history,
     answers: answerRows.map((row) => ({
       atIso: row.answer.submittedAt.toISOString(),
       id: row.answer.id,
@@ -870,6 +1081,7 @@ export const readPersonCard = async (
       invoiceNumber: invoiceNumber ?? "",
       label: purchaseLabel(purchase),
       paid: purchase.outcome === "succeeded",
+      paymentIntentId: purchase.paymentIntentId,
       title: purchase.settlesInvitationId
         ? `${purchaseTitle(purchase)} (оплата приглашения)`
         : purchaseTitle(purchase),

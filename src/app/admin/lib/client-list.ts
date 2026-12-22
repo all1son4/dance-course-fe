@@ -3,7 +3,7 @@ import type { ClientListRow } from "@/db/client-base";
 /* «Клиенты»: who the list shows and in what order, from the rows the server sent. */
 
 export type Who = "" | "buyers" | "forms";
-export type Order = "recent" | "quiet" | "new" | "name";
+export type Order = "recent" | "quiet" | "new" | "name" | "contact";
 
 /** The list's orders: the menu's word and the phrase it makes over the list. */
 export const ORDERS: { id: Order; label: string; phrase: string }[] = [
@@ -11,9 +11,18 @@ export const ORDERS: { id: Order; label: string; phrase: string }[] = [
   { id: "quiet", label: "Давно не были", phrase: "сначала те, кто давно не был" },
   { id: "new", label: "Новые в базе", phrase: "сначала новые в базе" },
   { id: "name", label: "По имени", phrase: "по имени" },
+  {
+    id: "contact",
+    label: "Давно не связывались",
+    phrase: "сначала те, с кем давно не связывались",
+  },
 ];
 
 export const byOrder: Record<Order, (a: ClientListRow, b: ClientListRow) => number> = {
+  // Never reached first (the most active of them on top), then the longest silence.
+  contact: (a, b) =>
+    (a.lastContact?.day ?? "").localeCompare(b.lastContact?.day ?? "") ||
+    b.lastActivityIso.localeCompare(a.lastActivityIso),
   name: (a, b) => a.name.localeCompare(b.name, "ru"),
   new: (a, b) => b.sinceIso.localeCompare(a.sinceIso),
   quiet: (a, b) => a.lastActivityIso.localeCompare(b.lastActivityIso),
