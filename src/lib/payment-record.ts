@@ -116,44 +116,49 @@ export type AccessStatus =
   | "revoked"
   | "token_issued";
 
+/** How a purchase's access is handed out, as its access row stores it. */
+type AccessDelivery = {
+  accessWorkflow: string | null | undefined;
+  deliveryChannel: string | null | undefined;
+};
+
+const ACCESS_STATUSES: ReadonlySet<string> = new Set<AccessStatus>([
+  "activated",
+  "expired",
+  "left_channel",
+  "link_failed",
+  "manual_done",
+  "manual_pending",
+  "not_required",
+  "pending",
+  "revoked",
+  "token_issued",
+]);
+
 /** The stored access status of a record, or what its delivery implies when it has none. */
 export const normalizeAccessStatus = (
   value: string,
-  paymentRecord: PaymentRecordSnapshot,
+  delivery: AccessDelivery,
 ): AccessStatus => {
   const normalizedValue = value.trim();
-  const statuses = new Set<AccessStatus>([
-    "activated",
-    "expired",
-    "left_channel",
-    "link_failed",
-    "manual_done",
-    "manual_pending",
-    "not_required",
-    "pending",
-    "revoked",
-    "token_issued",
-  ]);
 
-  if (statuses.has(normalizedValue as AccessStatus)) {
+  if (ACCESS_STATUSES.has(normalizedValue)) {
     return normalizedValue as AccessStatus;
   }
 
-  if (paymentRecord.delivery_channel.trim() === "manual") {
+  const deliveryChannel = delivery.deliveryChannel?.trim();
+
+  if (deliveryChannel === "manual") {
     return "manual_pending";
   }
 
-  if (!paymentRecord.delivery_channel.trim() && !paymentRecord.access_workflow.trim()) {
-    return "not_required";
-  }
-
-  return "pending";
+  return deliveryChannel || delivery.accessWorkflow?.trim() ? "pending" : "not_required";
 };
 
 /** Where a purchase's access is delivered: by hand, through the bot, or into a chat. */
-export const getExternalTargetType = (paymentRecord: PaymentRecordSnapshot) => {
-  const workflow = paymentRecord.access_workflow.trim();
-  const deliveryChannel = paymentRecord.delivery_channel.trim();
+export const getExternalTargetType = (delivery: AccessDelivery) => {
+  const workflow = delivery.accessWorkflow?.trim() ?? "";
+  const deliveryChannel = delivery.deliveryChannel?.trim();
 
   if (deliveryChannel === "manual" || workflow === "manual-admin") {
     return "manual" as const;

@@ -97,20 +97,20 @@ export const persistTelegramPaymentAccess = async ({
     throw new Error("telegram_access_invalid_updated_at");
   }
 
-  const paymentProjection = await dependencies.updatePaymentAccess({
+  const delivery = {
     accessWorkflow: trimOrNull(paymentRecord.access_workflow),
+    deliveryChannel: trimOrNull(paymentRecord.delivery_channel),
+  };
+  const paymentProjection = await dependencies.updatePaymentAccess({
+    ...delivery,
     ...(patch.telegram_token_id === undefined
       ? {}
       : { currentTokenId: trimOrNull(patch.telegram_token_id) }),
-    deliveryChannel: trimOrNull(paymentRecord.delivery_channel),
     ...(patch.telegram_access_expires_at === undefined
       ? {}
       : { expiresAt: parseOptionalDate(patch.telegram_access_expires_at) }),
-    externalTargetType: getExternalTargetType(paymentRecord),
-    initialStatus: normalizeAccessStatus(
-      paymentRecord.telegram_access_status,
-      paymentRecord,
-    ),
+    externalTargetType: getExternalTargetType(delivery),
+    initialStatus: normalizeAccessStatus(paymentRecord.telegram_access_status, delivery),
     paymentIntentId: paymentRecord.payment_intent_id,
     ...(patch.telegram_access_revoked_at === undefined
       ? {}
@@ -121,7 +121,7 @@ export const persistTelegramPaymentAccess = async ({
     ...(patch.telegram_access_status === undefined
       ? {}
       : {
-          status: normalizeAccessStatus(patch.telegram_access_status, paymentRecord),
+          status: normalizeAccessStatus(patch.telegram_access_status, delivery),
         }),
     ...(patch.telegram_channel_chat_id === undefined
       ? {}
