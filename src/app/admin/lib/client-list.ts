@@ -28,8 +28,13 @@ export const byOrder: Record<Order, (a: ClientListRow, b: ClientListRow) => numb
   quiet: (a, b) => a.lastActivityIso.localeCompare(b.lastActivityIso),
   recent: (a, b) => b.lastActivityIso.localeCompare(a.lastActivityIso),
 };
+/** The «Метка» filter's choice for the people without a single mark. */
+export const NO_MARKS = "none";
+
 export type ListFilters = {
   country: string;
+  /** A mark's id or NO_MARKS. */
+  mark: string;
   order: Order;
   product: string;
   query: string;
@@ -37,6 +42,7 @@ export type ListFilters = {
 };
 export const NO_FILTERS: ListFilters = {
   country: "",
+  mark: "",
   order: "recent",
   product: "",
   query: "",
@@ -61,7 +67,11 @@ export const matchesQuery = (client: ClientListRow, query: string) => {
     .every((word) => text.includes(word.replace(/^@+/u, "")));
 };
 
-export type Facet = "who" | "product" | "country";
+export type Facet = "who" | "product" | "country" | "mark";
+
+/** A client's values in the «Метка» filter. */
+export const markValues = (client: ClientListRow) =>
+  client.markIds.length ? client.markIds : [NO_MARKS];
 
 /** Whether a client passes every filter but `skip`: a filter's own counts ignore itself. */
 export const passes = (client: ClientListRow, filters: ListFilters, skip?: Facet) =>
@@ -70,10 +80,29 @@ export const passes = (client: ClientListRow, filters: ListFilters, skip?: Facet
     !filters.who ||
     (filters.who === "buyers" ? client.buyer : !client.buyer)) &&
   (skip === "product" || !filters.product || client.filters.includes(filters.product)) &&
-  (skip === "country" || !filters.country || client.country === filters.country);
+  (skip === "country" || !filters.country || client.country === filters.country) &&
+  (skip === "mark" || !filters.mark || markValues(client).includes(filters.mark));
 
-export const applyFilters = (clients: ClientListRow[], filters: ListFilters) =>
-  clients.filter((client) => passes(client, filters)).sort(byOrder[filters.order]);
+/** The list on screen; `keptKey` stays in its place whatever the filters say. */
+export const applyFilters = (
+  clients: ClientListRow[],
+  filters: ListFilters,
+  keptKey = "",
+) =>
+  clients
+    .filter((client) => client.key === keptKey || passes(client, filters))
+    .sort(byOrder[filters.order]);
+
+/** A mark deleted since it was chosen would filter everyone out: the choice is dropped. */
+export const dropGoneMark = (
+  filters: ListFilters,
+  marks: { id: string }[],
+): ListFilters =>
+  !filters.mark ||
+  filters.mark === NO_MARKS ||
+  marks.some((mark) => mark.id === filters.mark)
+    ? filters
+    : { ...filters, mark: "" };
 
 export type FacetOption = { count: number; label: string; value: string };
 

@@ -55,9 +55,12 @@ import { clientCardHref } from "../lib/admin-deep-link";
 import { requestAdminJson } from "../lib/admin-request";
 import {
   applyFilters,
+  dropGoneMark,
   facetOptions,
   type ListFilters,
+  markValues,
   NO_FILTERS,
+  NO_MARKS,
   type Order,
   ORDERS,
   passes,
@@ -552,6 +555,7 @@ const ClientsListPanel = ({
     const productLabels = new Map(
       list?.filters.map((option) => [option.key, option.label]),
     );
+    const markLabels = new Map(list?.marks.map((mark) => [mark.id, mark.label]));
     const who = new Map<string, number>();
     for (const client of clients) {
       if (!passes(client, filters, "who")) continue;
@@ -566,6 +570,10 @@ const ClientsListPanel = ({
         (client) => (client.country ? [client.country] : []),
         (code) => countryName(code) ?? code,
       ),
+      // «Без меток» after the marks themselves.
+      marks: facetOptions(clients, filters, "mark", markValues, (id) =>
+        id === NO_MARKS ? "Без меток" : (markLabels.get(id) ?? id),
+      ).sort((a, b) => Number(a.value === NO_MARKS) - Number(b.value === NO_MARKS)),
       products: facetOptions(
         clients,
         filters,
@@ -577,7 +585,9 @@ const ClientsListPanel = ({
     };
   }, [list, filters]);
   const set = (patch: Partial<ListFilters>) => onFilters({ ...filters, ...patch });
-  const narrowed = [filters.who, filters.product, filters.country].filter(Boolean).length;
+  const narrowed = [filters.who, filters.product, filters.country, filters.mark].filter(
+    Boolean,
+  ).length;
   const searching = Boolean(filters.query.trim()) || narrowed > 0;
   const total = list?.clients.length ?? 0;
 
@@ -648,6 +658,18 @@ const ClientsListPanel = ({
           >
             <option value="">Любая страна</option>
             {facets.countries.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label} ({option.count})
+              </option>
+            ))}
+          </Select>
+          <Select
+            aria-label="Метка"
+            value={filters.mark}
+            onChange={(event) => set({ mark: event.target.value })}
+          >
+            <option value="">Любая метка</option>
+            {facets.marks.map((option) => (
               <option key={option.value} value={option.value}>
                 {option.label} ({option.count})
               </option>
@@ -1463,6 +1485,7 @@ export const ClientsWorkspace = ({
     if (result.ok) {
       setList(result.data);
       setMarks(result.data.marks);
+      setFilters((current) => dropGoneMark(current, result.data.marks));
     } else if (!result.unauthorized)
       toast({ title: errorText(result.errorCode), tone: "danger" });
   };
@@ -1511,9 +1534,11 @@ export const ClientsWorkspace = ({
     return result.ok ? result.data : null;
   };
 
+  const neighbours = useRef<string[]>([]);
   const card = useClientCard({
     list,
     memory,
+    neighbours,
     onOpened: (data) => {
       setErased(false);
       setMarks(data.marks);
@@ -1659,9 +1684,13 @@ export const ClientsWorkspace = ({
   const soon = (list?.clients ?? [])
     .filter((client) => client.soon)
     .sort((a, b) => (a.deletesOnIso ?? "").localeCompare(b.deletesOnIso ?? ""));
+  // The open person keeps their place in the filtered list until the card is left: a mark
+  // taken off here must not take the arrows away with it.
+  const [keptKey, setKeptKey] = useState("");
+  const kept = keptKey === personKey ? keptKey : "";
   const shown = useMemo(
-    () => (list ? applyFilters(list.clients, filters) : []),
-    [list, filters],
+    () => (list ? applyFilters(list.clients, filters, kept) : []),
+    [list, filters, kept],
   );
   const behind = tab === "all" ? shown : tab === "soon" ? soon : [];
   const at = behind.findIndex((client) => client.key === personKey);
@@ -1674,6 +1703,12 @@ export const ClientsWorkspace = ({
           previous: behind[at - 1]?.key,
           total: behind.length,
         };
+  useEffect(() => setKeptKey(at < 0 ? "" : personKey), [at, personKey]);
+  useLayoutEffect(() => {
+    neighbours.current = [steps?.next, steps?.previous].filter(
+      (key) => key !== undefined,
+    );
+  });
   // The arrows; a screen reader hears who came and where they stand.
   const step = (key: string, index: number) =>
     card.openFromCard(
