@@ -188,8 +188,13 @@ const PaymentPage = observer(function PaymentPage({
     if (paymentStore.invitation) return;
 
     const searchParams = new URLSearchParams(searchKey);
+    const selection = getCheckoutSelectionFromSearch(searchParams);
 
-    paymentStore.configureCheckoutSelection(getCheckoutSelectionFromSearch(searchParams));
+    // A renewal link that names no product leaves the selection to its campaign, so
+    // the product taken over on a language switch does not blink into the default one.
+    if (selection.productId || !searchParams.get("renewal")) {
+      paymentStore.configureCheckoutSelection(selection);
+    }
     paymentStore.setRenewalCampaignSlug(searchParams.get("renewal"));
   }, [paymentStore, searchKey]);
 
@@ -232,7 +237,12 @@ const PaymentPage = observer(function PaymentPage({
 
   useCheckoutDraft({ canUseFunctionalStorage, locale, paymentStore });
 
-  useCheckoutIntent({ isPaymentSubmitting, isRenewalVerified, paymentStore });
+  useCheckoutIntent({
+    isPaymentSubmitting,
+    // The nonce comes with the server's word on the check.
+    isRenewalVerified: isRenewalVerified && (!isRenewalCheckout || renewalNonce !== ""),
+    paymentStore,
+  });
 
   const handleRetryPaymentPreparation = () => {
     void paymentStore.retryStripePaymentIntent();

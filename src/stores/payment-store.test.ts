@@ -214,6 +214,54 @@ test("a checkout of something else does not take the form over", () => {
   }
 });
 
+test("a renewal keeps its form and its passed Telegram check across a language switch", async (t) => {
+  // The link names no product: the page learns it from the campaign.
+  const renewal = SELLABLE_PRODUCTS_LIST.find(
+    (product) => product.id !== DEFAULT_CHECKOUT_PRODUCT.id && product.salesEnabled,
+  );
+  assert.ok(renewal);
+  const link = { renewalCampaignSlug: "renewal-link" };
+  const onScreen = buildCheckout("ru", "pln", link);
+  onScreen.configureCheckoutSelection({ productId: renewal.id });
+  fillValidCheckout(onScreen);
+  onScreen.setCustomerField("nickname", "@anna_test");
+  onScreen.setVerificationSessionId(onScreen.checkoutSessionId);
+
+  const next = buildCheckout("en", "eur", link);
+  next.continueFrom(onScreen);
+
+  assert.equal(next.selectedProductId, renewal.id);
+  assert.equal(next.selectedOfferId, onScreen.selectedOfferId);
+  assert.equal(next.customerData.email, VALID_CUSTOMER_DATA.email);
+  assert.notEqual(next.checkoutSessionId, onScreen.checkoutSessionId);
+  assert.equal(next.verificationSessionId, onScreen.checkoutSessionId);
+
+  // A second switch still names the session the check was passed in.
+  const last = buildCheckout("pl", "pln", link);
+  last.continueFrom(next);
+  assert.equal(last.verificationSessionId, onScreen.checkoutSessionId);
+
+  // So does a reload after it.
+  const reloaded = buildCheckout("pl", "pln", link);
+  reloaded.applyCheckoutDraft(last.getCheckoutDraftSnapshot());
+  assert.equal(reloaded.verificationSessionId, onScreen.checkoutSessionId);
+
+  // The payment is asked for in the new session, the old one only names the check.
+  const calls = installJsonFetchFixture(t, [
+    { body: { clientSecret: "secret", paymentIntentId: "pi_renewal" } },
+  ]);
+  await last.ensureStripePaymentIntent();
+  const body = JSON.parse(calls[0]?.body ?? "{}") as Record<string, unknown>;
+  assert.equal(body.checkoutSessionId, last.checkoutSessionId);
+  assert.equal(body.verificationSessionId, onScreen.checkoutSessionId);
+
+  // Another renewal link needs its own check.
+  const otherLink = buildCheckout("en", "eur", { renewalCampaignSlug: "other-link" });
+  otherLink.continueFrom(onScreen);
+  assert.equal(otherLink.verificationSessionId, "");
+  assert.equal(otherLink.customerData.email, "");
+});
+
 test("an invitation's pay link keeps the person's edits across a language switch", () => {
   const invitation: CheckoutInvitation = {
     cohortTitle: null,

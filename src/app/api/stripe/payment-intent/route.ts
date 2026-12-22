@@ -100,6 +100,8 @@ type CreatePaymentIntentBody = {
   /** The offer as the checkout shows it; absent from pages opened before this check. */
   shownCampaign?: string;
   shownPrice?: number;
+  /** The session the Telegram check was passed in, when a language switch began a new one. */
+  verificationSessionId?: string;
 };
 
 const TEXT_FIELDS = [
@@ -111,6 +113,7 @@ const TEXT_FIELDS = [
   "productId",
   "renewalCampaignSlug",
   "shownCampaign",
+  "verificationSessionId",
 ] as const;
 
 /** A field of the wrong type is the client's mistake, answered 400, not a crash. */
@@ -249,6 +252,8 @@ const resolvePaymentIntentContext = async (
   validatedCheckout: ValidatedCheckoutInput,
 ): Promise<PaymentIntentContext> => {
   const checkoutSessionId = normalizeCheckoutSessionId(body.checkoutSessionId);
+  const verificationSessionId =
+    normalizeCheckoutSessionId(body.verificationSessionId) || checkoutSessionId;
   const customerData = normalizePaymentIntentCustomerData(validatedCheckout.customerData);
   const currency = getResolvedCheckoutCurrency(body.currency);
   const selection = await getCheckoutSelection({
@@ -260,12 +265,12 @@ const resolvePaymentIntentContext = async (
   const renewalVerification =
     renewalCampaignSlug && renewalCampaignSlug !== INSPIRATION_HUB_DISCOUNT_SLUG
       ? await findValidRenewalVerification({
-          checkoutSessionId,
+          checkoutSessionId: verificationSessionId,
           slug: renewalCampaignSlug,
         })
       : null;
   const hubDiscountVerification = requiresHubDiscount(selection.offer)
-    ? await findValidHubDiscountVerification(checkoutSessionId)
+    ? await findValidHubDiscountVerification(verificationSessionId)
     : null;
   const isHubDiscountStillValid = hubDiscountVerification
     ? await isHubDiscountBasisStillValid(getDatabase(), {

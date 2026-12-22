@@ -13,6 +13,7 @@ import {
 } from "@/constants/sellable-products";
 import { getDatabaseClient } from "@/db/client";
 import { getStandaloneHubPeriodEnd } from "@/lib/inspiration-hub/period-end";
+import { verifyTelegramLoginNonce } from "@/lib/telegram/login";
 
 import { createTestTelegramUserId } from "../helpers/telegram-user-id";
 import { getRequiredTestDatabaseUrl } from "../helpers/test-database";
@@ -93,6 +94,13 @@ function stubTelegram(context: TestContext, members: Record<string, "member" | "
     },
   );
 }
+
+const verifyLoginNonce = (checkoutSessionId: string, nonce: string) =>
+  verifyTelegramLoginNonce({
+    checkoutSessionId,
+    nonce,
+    slug: INSPIRATION_HUB_DISCOUNT_SLUG,
+  });
 
 const checkDiscount = async (
   telegramUserId: string,
@@ -330,7 +338,10 @@ async function seedHubCatalog() {
 }
 
 // Loaded on first use: the route reads the Stripe key when its module loads.
-const payDiscounted = async (checkoutSessionId: string) => {
+const payDiscounted = async (
+  checkoutSessionId: string,
+  verificationSessionId?: string,
+) => {
   const { POST: createPaymentIntent } =
     await import("@/app/api/stripe/payment-intent/route");
   return createPaymentIntent(
@@ -358,6 +369,7 @@ const payDiscounted = async (checkoutSessionId: string) => {
         offerId: INSPIRATION_HUB_RENEWAL_OFFER_ID,
         productId: HUB.id,
         renewalCampaignSlug: INSPIRATION_HUB_DISCOUNT_SLUG,
+        ...(verificationSessionId ? { verificationSessionId } : {}),
       }),
       headers: { "Content-Type": "application/json" },
       method: "POST",
@@ -430,4 +442,53 @@ test("a passed check opens the discounted price and hands the access job its own
       telegram_user_id: userId,
     },
   );
+});
+
+test("a check passed before a language switch opens the price in the new session", async (t) => {
+  const userId = createTestTelegramUserId();
+  stubTelegram(t, { [`${ENDED_5_CHAT}:${userId}`]: "member" });
+  const { checkoutSessionId: checkedIn } = await checkDiscount(userId);
+  const session = randomUUID();
+  const readCheck = async (verificationSessionId: string) => {
+    const query = new URLSearchParams({
+      checkoutSessionId: session,
+      verificationSessionId,
+    });
+    const response = await GET(
+      new Request(`http://localhost/api/telegram/hub-discount?${query}`),
+    );
+    return (await response.json()) as { nonce: string; verified: boolean };
+  };
+
+  const { getStripeServer } = await import("@/lib/stripe-checkout");
+  const stripe = getStripeServer();
+  assert.ok(stripe);
+  const owners: (string | undefined)[] = [];
+  t.mock.method(stripe.paymentIntents, "create", async (params: never) => {
+    const { metadata } = params as { metadata: Record<string, string> };
+    owners.push(metadata.telegram_user_id);
+    return {
+      client_secret: "pi_secret_test",
+      created: Math.floor(Date.now() / 1000),
+      id: `pi_hub_discount_${randomUUID()}`,
+      metadata,
+    };
+  });
+
+  const ready = await readCheck(checkedIn);
+  assert.equal(ready.verified, true);
+  // A new login belongs to the session on screen, not to the one it names.
+  assert.equal(verifyLoginNonce(session, ready.nonce), true);
+  assert.equal(verifyLoginNonce(checkedIn, ready.nonce), false);
+  assert.equal((await payDiscounted(session, checkedIn)).status, 200);
+  assert.deepEqual(owners, [userId]);
+
+  // The page only names a check; without a record that holds, nothing opens.
+  assert.equal((await readCheck(randomUUID())).verified, false);
+  assert.equal((await payDiscounted(session, randomUUID())).status, 403);
+  await client`UPDATE hub_discount_verifications SET expires_at = now() - interval '1 second'
+    WHERE checkout_session_id = ${checkedIn}`;
+  assert.equal((await readCheck(checkedIn)).verified, false);
+  assert.equal((await payDiscounted(session, checkedIn)).status, 403);
+  assert.equal(owners.length, 1);
 });

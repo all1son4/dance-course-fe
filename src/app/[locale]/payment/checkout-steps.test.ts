@@ -115,6 +115,8 @@ test("a renewal waits for Telegram even when every field is filled in", () => {
 
   assert.equal(isStepComplete(awaiting, "access"), false);
   assert.equal(getOpenStep(awaiting, null), "access");
+  // Its check ran out while the buyer was further on.
+  assert.equal(getOpenStep(awaiting, "payment"), "access");
   assert.deepEqual(resolveStepContinue(awaiting, "access"), { kind: "verify" });
 
   const verified = { ...awaiting, isRenewalVerified: true };
