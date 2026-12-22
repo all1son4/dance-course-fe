@@ -35,6 +35,7 @@ import {
   Stack,
 } from "../ui/primitives";
 import { CellPrimary, CellSecondary, DataTable, TableScroller } from "../ui/table";
+import { InvoiceButton } from "./invoice-button";
 
 type PurchasesWorkspaceProps = {
   appliedSearch: string;
@@ -600,7 +601,18 @@ export const PurchasesWorkspace = ({
                             <CellSecondary>{purchase.invitationNote}</CellSecondary>
                           )}
                           {purchase.invoiceNumber && (
-                            <CellSecondary>Инвойс {purchase.invoiceNumber}</CellSecondary>
+                            <CellSecondary>
+                              Инвойс {purchase.invoiceNumber}
+                              {purchase.customerName !== ERASED_PERSON_NAME && (
+                                <>
+                                  {" "}
+                                  <InvoiceButton
+                                    invoice={purchase.invoiceNumber}
+                                    paymentIntentId={purchase.paymentIntentId}
+                                  />
+                                </>
+                              )}
+                            </CellSecondary>
                           )}
                         </td>
                         <td data-label="Сумма" data-num>
