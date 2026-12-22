@@ -1802,7 +1802,8 @@ export const ClientsWorkspace = ({
   useLayoutEffect(() => {
     saveUnsavedNow.current = saveUnsaved;
   });
-  useEffect(() => {
+  // Told in the same frame as the typing: «Назад» right after a letter already asks.
+  useLayoutEffect(() => {
     onUnsavedChange?.(
       unsaved
         ? {

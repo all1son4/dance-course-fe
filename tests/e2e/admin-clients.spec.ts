@@ -585,8 +585,169 @@ test("[BEH-CLIENTS-14] an answer opened from the card's history leads back to th
   await expect(page).toHaveURL(new RegExp(`client=${keyOf(5)}`));
 });
 
+/** The top bar's search over the same people: it answers by the number that was typed. */
+const standInSearch = (page: Page) =>
+  page.route("**/admin/api/search", (route) => {
+    const { query } = route.request().postDataJSON() as { query: string };
+    const n = Number(query.replace(/\D/gu, ""));
+    const found = n > 0 && n <= 40;
+    return route.fulfill({
+      body: JSON.stringify({
+        answers: found
+          ? [
+              {
+                answerId: answerIdOf(n),
+                atIso: seenAt(n),
+                form: "Проба",
+                formId: FORM_ID,
+                isPaid: false,
+                name: nameOf(n),
+                round: "Зима",
+              },
+            ]
+          : [],
+        people: found
+          ? [
+              {
+                email: `person${n}@example.com`,
+                hasAnswer: true,
+                hasPurchase: true,
+                instagram: `dancer_${n}`,
+                key: keyOf(n),
+                lastAtIso: seenAt(n),
+                name: nameOf(n),
+                telegram: "",
+              },
+            ]
+          : [],
+        purchases: found
+          ? [
+              {
+                amountLabel: "100,00 zł",
+                atIso: seenAt(n),
+                customerName: nameOf(n),
+                invoiceNumber: "",
+                paymentIntentId: `pi_${n}`,
+                title: "Inspiration Hub",
+              },
+            ]
+          : [],
+      }),
+      contentType: "application/json",
+    });
+  });
+const searchField = (page: Page) =>
+  page.getByRole("combobox", { name: "Поиск по админке" });
+
+test("[BEH-CLIENTS-15] the top bar finds a person, a purchase, an answer and a section by the keyboard", async ({
+  page,
+}) => {
+  await standIn(page);
+  await standInSections(page);
+  await standInSearch(page);
+  await page.goto("/admin?view=sales");
+  await expect(searchField(page)).toBeVisible();
+  await page.keyboard.press("/");
+  await expect(searchField(page)).toBeFocused();
+  await page.keyboard.type("person5");
+  const options = page.getByRole("listbox", { name: "Найдено" }).getByRole("option");
+  await expect(options).toHaveCount(3);
+  await expect(options.first()).toHaveAttribute("aria-selected", "true");
+  // What was typed never gets into the address.
+  await expect(page).toHaveURL(/\/admin\?view=sales$/u);
+
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("heading", { name: nameOf(5) })).toBeVisible();
+  await expect(page).toHaveURL(new RegExp(`view=clients&client=${keyOf(5)}`));
+  await expect(options).toHaveCount(0);
+
+  // The words are still there, selected: the next ones replace them.
+  await page.keyboard.press("/");
+  await expect(options).toHaveCount(3);
+  await page.keyboard.press("Escape");
+  await expect(options).toHaveCount(0);
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/\?view=purchases$/u);
+
+  await page.keyboard.press("/");
+  await page.keyboard.press("ArrowUp");
+  await expect(options.last()).toHaveAttribute("aria-selected", "true");
+  await page.keyboard.press("Enter");
+  await expect(askedAnswer(page)).toContainText(nameOf(5));
+
+  await page.keyboard.press("/");
+  // Enter does not wait for the list: what is found first opens.
+  await page.keyboard.type("катал");
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/\?view=sales$/u);
+
+  await page.keyboard.press("/");
+  await page.keyboard.type("никого");
+  await expect(page.getByText("Ничего не нашлось.", { exact: false })).toBeVisible();
+});
+
+test("[BEH-CLIENTS-16] a search from an open card opens the other card, asks about a typed note, and back returns", async ({
+  page,
+}) => {
+  await standIn(page);
+  await standInSections(page);
+  await standInSearch(page);
+  await page.goto(`/admin?view=clients&client=${keyOf(7)}`);
+  const note = page.getByLabel("Для себя");
+  await note.fill("Ждёт весну");
+
+  await searchField(page).fill("person8");
+  await page
+    .getByRole("option", { name: nameOf(8) })
+    .first()
+    .click();
+  const question = page.getByRole("dialog", { name: "Сохранить заметку?" });
+  await question.getByRole("button", { name: "Остаться" }).click();
+  await expect(note).toHaveValue("Ждёт весну");
+
+  await searchField(page).click();
+  await page
+    .getByRole("option", { name: nameOf(8) })
+    .first()
+    .click();
+  await question.getByRole("button", { name: "Не сохранять" }).click();
+  await expect(page.getByRole("heading", { name: nameOf(8) })).toBeVisible();
+  await expect(page).toHaveURL(new RegExp(`client=${keyOf(8)}`));
+
+  await page.goBack();
+  await expect(page.getByRole("heading", { name: nameOf(7) })).toBeVisible();
+
+  // The section chosen again is its list.
+  await page.getByRole("button", { name: "Клиенты", exact: true }).click();
+  await expect(shownRow(page, keyOf(1))).toBeVisible();
+  await expect(page).toHaveURL(/\?view=clients$/u);
+});
+
 test.describe("on a phone", () => {
   test.use({ viewport: { width: 375, height: 760 } });
+
+  test("[BEH-CLIENTS-17] the search opens under the bar over the whole width and closes on a pick", async ({
+    page,
+  }) => {
+    await standIn(page);
+    await standInSections(page);
+    await standInSearch(page);
+    await page.goto("/admin?view=purchases");
+    await page.getByRole("button", { name: "Открыть поиск" }).click();
+    await expect(searchField(page)).toBeFocused();
+    await page.keyboard.type("person9");
+    const option = page.getByRole("option", { name: nameOf(9) }).first();
+    await expect(option).toBeVisible();
+    const box = (await page.getByRole("listbox").boundingBox())!;
+    expect(box.width).toBeGreaterThan(340);
+    expect(box.x + box.width).toBeLessThanOrEqual(375);
+
+    await option.click();
+    await expect(page.getByRole("heading", { name: nameOf(9) })).toBeVisible();
+    await expect(searchField(page)).toBeHidden();
+  });
 
   test("[BEH-CLIENTS-06] the arrows stay at the bottom of the screen", async ({
     page,

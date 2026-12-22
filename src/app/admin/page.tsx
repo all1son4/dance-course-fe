@@ -35,6 +35,7 @@ import { useSectionJumps } from "./hooks/use-section-jumps";
 import { ADMIN_FEATURE_COPY, ADMIN_FEATURES } from "./lib/admin.constants";
 import type { AdminFeatureId } from "./lib/admin.types";
 import {
+  type AnswerRef,
   clientCardHref,
   readAdminDeepLink,
   signupAnswerHref,
@@ -61,9 +62,10 @@ export default function AdminPage() {
 function AdminApp() {
   const deepLink = readAdminDeepLink(useSearchParams());
   const [activeId, setActiveId] = useState<AdminFeatureId>(deepLink.view || "overview");
-  // «Формы записи» keeps its own screens (list, editor, answers): choosing it in
-  // the menu again starts it over at the list.
-  const [signupFormsVisit, setSignupFormsVisit] = useState(0);
+  // «Формы записи» and «Клиенты» keep their own screens (a form, a card): choosing the
+  // section again starts it over at the list, a jump inside it at what was asked for.
+  const [visit, setVisit] = useState(0);
+  const startOver = () => setVisit((current) => current + 1);
   // A form with unsaved edits, or a client note typed but not saved: leaving it from
   // the menu or the search asks first.
   const [formUnsaved, setFormUnsaved] = useState(false);
@@ -101,6 +103,7 @@ function AdminApp() {
     activeId,
     leaveThen: leaveFormThen,
     onShow: setActiveId,
+    onShowAgain: startOver,
     unsaved: formUnsaved || noteUnsaved,
   });
   // The address names the section, so a reload stays in it.
@@ -110,7 +113,7 @@ function AdminApp() {
   };
   const navigate = (id: AdminFeatureId) =>
     leaveFormThen(() => {
-      if (id === "signup-forms") setSignupFormsVisit((visit) => visit + 1);
+      if (id === "signup-forms" || clientCardOpen) startOver();
       show(id);
     });
   const activeFeature =
@@ -179,6 +182,7 @@ function AdminApp() {
     jump("purchases", "?view=purchases", {
       before: () => void purchases.searchFor(query),
     });
+  const openAnswer = (ref: AnswerRef) => jump("signup-forms", signupAnswerHref(ref));
   const clientLinks = {
     openClient: (key: string, backTo?: string) =>
       jump("clients", clientCardHref(key), { backTo, state: { clientCard: key } }),
@@ -222,7 +226,12 @@ function AdminApp() {
       }
       onNavigate={navigate}
       onRefreshSession={() => auth.refreshSession({ after: inviteLinks.loadJournal })}
-      onSearch={openPurchase}
+      onSearchPick={(target) => {
+        if (target.kind === "person") clientLinks.openClient(target.key);
+        else if (target.kind === "purchase") openPurchase(target.paymentIntentId);
+        else openAnswer(target.ref);
+      }}
+      onUnauthorized={onUnauthorized}
     >
       <StatusCallout status={auth.authStatus} />
 
@@ -245,7 +254,7 @@ function AdminApp() {
           />
         ) : activeFeature.id === "signup-forms" ? (
           <SignupFormsWorkspace
-            key={signupFormsVisit}
+            key={visit}
             onUnauthorized={onUnauthorized}
             onUnsavedChange={setFormUnsaved}
           />
@@ -379,8 +388,9 @@ function AdminApp() {
               />
             ) : activeFeature.id === "clients" ? (
               <ClientsWorkspace
+                key={visit}
                 onCardChange={setClientCardOpen}
-                onOpenAnswer={(ref) => jump("signup-forms", signupAnswerHref(ref))}
+                onOpenAnswer={openAnswer}
                 onOpenPurchase={openPurchase}
                 onUnauthorized={onUnauthorized}
                 onUnsavedChange={setNoteUnsaved}

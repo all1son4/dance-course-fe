@@ -9,25 +9,32 @@ import { readAdminDeepLink } from "../lib/admin-deep-link";
  * «Покупки». Each makes its own browser history entry, so «Назад» and a phone's back
  * swipe return to the section and the place the link was in. The menu does not: it
  * only renames the entry it is on.
+ *
+ * A jump inside the section on screen (the top bar's search) starts the section over at
+ * the new address. «Клиенты» follow «Назад» between their own cards, so there it makes
+ * an entry too; the other sections do not, and keep the one they are on.
  */
 
 export const useSectionJumps = ({
   activeId,
   leaveThen,
   onShow,
+  onShowAgain,
   unsaved,
 }: {
   activeId: AdminFeatureId;
   /** Asks about unsaved edits first; `stay` runs when the admin chooses to stay. */
   leaveThen: (go: () => void, stay?: () => void) => void;
   onShow: (id: AdminFeatureId) => void;
+  /** The section on screen has a new address to read. */
+  onShowAgain: () => void;
   /** Truthy while something typed is not saved. */
   unsaved: unknown;
 }) => {
   const top = useRef<number | null>(null);
   // Nothing moves the address while something is unsaved, so it names the place to stay.
   const unsavedAt = useRef("");
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (unsaved) unsavedAt.current = window.location.search;
   }, [unsaved]);
 
@@ -43,7 +50,10 @@ export const useSectionJumps = ({
     leaveThen(() => {
       before?.();
       if (id === activeId) {
-        window.history.replaceState(state, "", href);
+        if (id === "clients") window.history.pushState(state, "", href);
+        else window.history.replaceState(state, "", href);
+        adminScroller().scrollTop = 0;
+        onShowAgain();
         return;
       }
       window.history.scrollRestoration = "manual";
