@@ -30,6 +30,8 @@ import {
 } from "../styles/access-invitations.styles";
 import { CopyField, useCopy } from "../ui/copy";
 import { AdminButton, Badge, Disclosure, FieldNote, Meta, Stack } from "../ui/primitives";
+import { ContactItem } from "./client-contact";
+import { PersonLink } from "./person-link";
 
 /* One entry of «Журнал приглашений»: to whom, the way to the chat, the accesses. */
 
@@ -151,11 +153,19 @@ export const Entry = ({
       }
     >
       <Stack $gap={8}>
-        {!isLegacy && (
+        {/* The title is the row's own button, so the way to the card is in here. */}
+        {(!isLegacy || entry.customerId) && (
           <>
             <BlockLabel>Кому</BlockLabel>
+            <strong>
+              <PersonLink customerId={entry.customerId}>{entry.fullName}</PersonLink>
+            </strong>
+            {entry.email && <ContactItem network="email" value={entry.email} />}
+          </>
+        )}
+        {!isLegacy && (
+          <>
             {/* One fact per line: no dot-joined strings. */}
-            <Meta>{entry.email}</Meta>
             {entry.locale && (
               <Meta>
                 Письмо на{" "}

@@ -93,6 +93,7 @@ const serializeEntry = (entry: InvitationJournalEntry, offerPrices: OfferPrices)
     kind: entry.kind,
     product: getInvitationProduct(entry.offerExternalId),
     offerLabel: entry.offerLabel,
+    customerId: entry.customerId,
     fullName: entry.fullName,
     email: entry.email,
     locale: entry.locale,

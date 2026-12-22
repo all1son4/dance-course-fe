@@ -237,6 +237,7 @@ export type OperationsOutboxDeadLetter = {
 
 export type ProblemAccessEntitlement = {
   customerEmail: string;
+  customerId: string;
   customerName: string;
   entitlementId: string;
   paymentIntentId: string;

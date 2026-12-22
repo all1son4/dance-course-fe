@@ -72,6 +72,7 @@ import {
   Stack,
 } from "../ui/primitives";
 import { CellPrimary, CellSecondary, TableScroller } from "../ui/table";
+import { PersonLink } from "./person-link";
 import { SHOWN_ROWS, summarizeAddresses, useShownRows } from "./shown-rows";
 
 const ADDRESS_STATUS: Record<
@@ -222,7 +223,11 @@ const NextRecipientsTable = ({
               <tr>
                 <td data-label="Имя" data-cell="name">
                   <span>
-                    <CellPrimary>{recipient.fullName || "Без имени"}</CellPrimary>
+                    <CellPrimary>
+                      <PersonLink customerId={recipient.customerId}>
+                        {recipient.fullName || "Без имени"}
+                      </PersonLink>
+                    </CellPrimary>
                     <CellSecondary>{recipient.email}</CellSecondary>
                     {recipient.retry && (
                       <CellBadges>

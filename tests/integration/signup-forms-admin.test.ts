@@ -774,6 +774,7 @@ test("one form's ids never touch another form's rows", async () => {
     changeSignupAnswer,
     deleteSignupAnswer,
     openSignupForm,
+    findSignupAnswerRound,
     readSignupAnswers,
     removeSignupMark,
   } = await admin();
@@ -796,6 +797,8 @@ test("one form's ids never touch another form's rows", async () => {
   assert.deepEqual(await deleteSignupAnswer(mine, answer.id), refused);
   assert.deepEqual(await removeSignupMark(mine, markId), refused);
   assert.equal(await readSignupAnswers(mine, answer.roundId), null);
+  assert.equal(await findSignupAnswerRound(mine, answer.id), null);
+  assert.equal(await findSignupAnswerRound(theirs, answer.id), answer.roundId);
 
   const [row] = await client<{ paid: Date | null; note: string }[]>`
     SELECT paid_marked_at AS paid, note FROM signup_answers WHERE id = ${answer.id}`;

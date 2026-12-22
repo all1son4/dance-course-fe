@@ -29,6 +29,7 @@ import {
 
 import { useSignupApi } from "../hooks/use-signup-api";
 import { formatDayMonth, plural } from "../lib/admin.utils";
+import { signupAnswerHref } from "../lib/admin-deep-link";
 import {
   answersCountText,
   formTitle,
@@ -64,9 +65,7 @@ import {
   AdminButton,
   Callout,
   EmptyState,
-  HandleLink,
   IconButton,
-  MailIcon,
   Meta,
   NetworkIcon,
   PageHeader,
@@ -74,6 +73,8 @@ import {
   Skeleton,
   Stack,
 } from "../ui/primitives";
+import { PersonContacts } from "./client-contact";
+import { PersonLink } from "./person-link";
 
 /*
  * A round's answers: a ticked mark tints the whole row softly, «Оплачено» green; ticks
@@ -239,16 +240,11 @@ const COUNTRY_NAMES = new Map(
 
 /*
  * What else is known about the person, one line each (no
- * «a · b · c» strings): Telegram as a link, the country by name, a buyer's
+ * «a · b · c» strings): the country by name, a buyer's
  * purchases on the site, a row added by hand.
  */
 const PersonMeta = ({ answer }: { answer: SignupAnswer }) => (
   <>
-    {answer.telegram ? (
-      <small>
-        <HandleLink handle={answer.telegram} network="telegram" />
-      </small>
-    ) : null}
     {answer.country ? (
       <small>{COUNTRY_NAMES.get(answer.country) ?? answer.country}</small>
     ) : null}
@@ -263,19 +259,6 @@ const PersonMeta = ({ answer }: { answer: SignupAnswer }) => (
 );
 
 /** An address wraps before its «@» when it must, never in the middle of a name. */
-const breakableEmail = (email: string) => {
-  const at = email.indexOf("@");
-  return at > 0 ? (
-    <>
-      {email.slice(0, at)}
-      <wbr />
-      {email.slice(at)}
-    </>
-  ) : (
-    email
-  );
-};
-
 /** A handle copied from the table keeps its «@»; the stored one has none. */
 const matches = (answer: SignupAnswer, query: string) =>
   !query ||
@@ -474,11 +457,14 @@ const ManualRowDialog = ({
 /* ---------- The answers ---------- */
 
 export const SignupAnswersView = ({
+  askedId,
   backTo,
   formId,
   onBack,
   onUnauthorized,
 }: {
+  /** The answer a link asked for: its round opens, its row is marked and in view. */
+  askedId?: string;
   /** Where «назад» leads: the list of forms or this form's settings. */
   backTo: "editor" | "list";
   formId: string;
@@ -530,7 +516,7 @@ export const SignupAnswersView = ({
   const load = useCallback(async () => {
     const ticket = (latestLoad.current += 1);
     const result = await call<Partial<SignupAnswersData>>(
-      `${signupFormEndpoint(formId, "answers")}${roundId ? `?round=${roundId}` : ""}`,
+      `${signupFormEndpoint(formId, "answers")}${roundId ? `?round=${roundId}` : askedId ? `?answer=${askedId}` : ""}`,
     );
     if (ticket !== latestLoad.current || result.unauthorized) return;
     if (!result.ok || !result.data.round) {
@@ -543,11 +529,20 @@ export const SignupAnswersView = ({
     loaded.current = true;
     setFailed(false);
     setData(result.data as SignupAnswersData);
-  }, [call, fail, formId, roundId]);
+  }, [askedId, call, fail, formId, roundId]);
 
   useEffect(() => {
     void load();
   }, [load]);
+
+  const isLoaded = data !== null;
+  useEffect(() => {
+    if (!isLoaded || !askedId) return;
+    // The table row or the narrow card, whichever shows.
+    [...document.querySelectorAll("[data-asked]")]
+      .find((row) => row.getClientRects().length > 0)
+      ?.scrollIntoView({ block: "center" });
+  }, [askedId, isLoaded]);
 
   const replaceAnswer = (
     answerId: string,
@@ -700,6 +695,14 @@ export const SignupAnswersView = ({
       </>
     ),
   }));
+  const name = (answer: SignupAnswer) => (
+    <PersonLink
+      backTo={signupAnswerHref({ answerId: answer.id, formId })}
+      customerId={answer.customerId}
+    >
+      {answer.fullName}
+    </PersonLink>
+  );
   const textLang = (answer: SignupAnswer) =>
     answer.locale ? <LangTag>{answer.locale.toUpperCase()}</LangTag> : null;
   const cell = (
@@ -827,19 +830,19 @@ export const SignupAnswersView = ({
               </thead>
               <tbody>
                 {view.shown.map((answer) => (
-                  <tr key={answer.id} style={rowStyle(answer, marks)}>
+                  <tr
+                    key={answer.id}
+                    style={rowStyle(answer, marks)}
+                    data-asked={answer.id === askedId || undefined}
+                  >
                     <td>
                       <PersonCell>
-                        <strong>{answer.fullName}</strong>
-                        {answer.instagram ? (
-                          <HandleLink handle={answer.instagram} network="instagram" />
-                        ) : null}
-                        {answer.email ? (
-                          <span data-email>
-                            <MailIcon />
-                            {breakableEmail(answer.email)}
-                          </span>
-                        ) : null}
+                        <strong>{name(answer)}</strong>
+                        <PersonContacts
+                          email={answer.email}
+                          instagram={answer.instagram}
+                          telegram={answer.telegram}
+                        />
                         <PersonMeta answer={answer} />
                       </PersonCell>
                     </td>
@@ -896,30 +899,24 @@ export const SignupAnswersView = ({
                 key={answer.id}
                 style={rowStyle(answer, marks)}
                 aria-label={answer.fullName}
+                data-asked={answer.id === askedId || undefined}
               >
                 <div data-head>
                   <PersonCell>
-                    <strong>{answer.fullName}</strong>
-                    {answer.instagram ? (
-                      <HandleLink handle={answer.instagram} network="instagram" />
-                    ) : null}
+                    <strong>{name(answer)}</strong>
+                    <PersonContacts
+                      email={answer.email}
+                      instagram={answer.instagram}
+                      telegram={answer.telegram}
+                    />
                     <PersonMeta answer={answer} />
                   </PersonCell>
                   <Meta style={{ whiteSpace: "nowrap" }}>
                     {formatDayMonth(answer.submittedAt)}
                   </Meta>
                 </div>
-                {answer.email || answer.offerLabel || view.questions.length ? (
+                {answer.offerLabel || view.questions.length ? (
                   <dl>
-                    {answer.email ? (
-                      <>
-                        <dt>Email</dt>
-                        <dd>
-                          <MailIcon />
-                          {breakableEmail(answer.email)}
-                        </dd>
-                      </>
-                    ) : null}
                     {answer.offerLabel ? (
                       <>
                         <dt>Тариф</dt>

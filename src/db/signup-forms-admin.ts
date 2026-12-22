@@ -986,6 +986,8 @@ export async function listSignupRounds(formId: string): Promise<SignupRoundTab[]
 
 export type SignupAnswerRow = {
   country: string | null;
+  /** The person's client record: their name opens the card. */
+  customerId: string | null;
   /** Successful purchases of the linked buyer: «покупатель · 3 покупки». */
   customerPurchases: number;
   email: string | null;
@@ -1009,6 +1011,19 @@ export type SignupAnswerRow = {
     textValue: string | null;
   }>;
 };
+
+/** The round an answer belongs to, for a link straight at the answer. */
+export async function findSignupAnswerRound(
+  formId: string,
+  answerId: string,
+): Promise<string | null> {
+  const [row] = await getDatabase()
+    .select({ roundId: signupAnswers.roundId })
+    .from(signupAnswers)
+    .where(and(eq(signupAnswers.id, answerId), eq(signupAnswers.formId, formId)))
+    .limit(1);
+  return row?.roundId ?? null;
+}
 
 export type SignupAnswersPage = {
   answers: SignupAnswerRow[];
@@ -1081,6 +1096,7 @@ export async function readSignupAnswers(
     database
       .select({
         country: signupAnswers.country,
+        customerId: signupAnswers.customerId,
         customerPurchases,
         email: signupAnswers.email,
         fullName: signupAnswers.fullName,

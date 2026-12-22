@@ -30,9 +30,7 @@ import {
   AdminButton,
   Badge,
   Callout,
-  EmailText,
   EmptyState,
-  HandleLink,
   Muted,
   NetworkIcon,
   PageHeader,
@@ -47,6 +45,8 @@ import {
 import { CellPrimary, CellSecondary, DataTable, TableScroller } from "../ui/table";
 import { AccessInvitations } from "./access-invitations";
 import { BotRightsCheck } from "./bot-rights-check";
+import { ContactItem, PersonContacts } from "./client-contact";
+import { PersonLink } from "./person-link";
 import { useShownRows } from "./shown-rows";
 
 const STATE_LABELS: Record<HubPeriodState, { label: string; tone: AdminTone }> = {
@@ -100,10 +100,19 @@ const RemovalList = styled.ul`
     border-top: 0;
   }
 
-  svg {
+  li > svg {
+    flex-shrink: 0;
     width: 16px;
     height: 16px;
     color: var(--a-ink-3);
+  }
+
+  li > span {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px 14px;
+    min-width: 0;
   }
 `;
 
@@ -161,29 +170,18 @@ const toDateInput = (iso: string) => iso.slice(0, 10);
 
 /** The name and each known handle, a handle led by its network's mark. */
 const RemovalPerson = ({
+  customerId,
   fullName,
   instagram,
   telegramUsername,
 }: HubAdminOverview["preview"]["removals"][number]) => {
-  const handles = [
-    instagram && <HandleLink key="i" handle={instagram} network="instagram" />,
-    telegramUsername && (
-      <HandleLink key="t" handle={telegramUsername} network="telegram" />
-    ),
-  ].filter(Boolean);
-  if (!fullName && handles.length === 0) return <>Без имени и @username</>;
+  if (!fullName && !instagram && !telegramUsername) return <>Без имени и @username</>;
 
   return (
     <>
-      {fullName}
-      {fullName && handles.length > 0 && " ("}
-      {handles.map((handle, index) => (
-        <Fragment key={index}>
-          {index > 0 && ", "}
-          {handle}
-        </Fragment>
-      ))}
-      {fullName && handles.length > 0 && ")"}
+      {fullName && <PersonLink customerId={customerId}>{fullName}</PersonLink>}
+      {instagram && <ContactItem network="instagram" value={instagram} />}
+      {telegramUsername && <ContactItem network="telegram" value={telegramUsername} />}
     </>
   );
 };
@@ -494,8 +492,8 @@ export const HubWorkspace = ({
                 <li key={`${removal.chatId}:${removal.telegramUserId}`}>
                   <UserMinus aria-hidden />
                   <span>
-                    <RemovalPerson {...removal} />{" "}
-                    <Muted>(ID {removal.telegramUserId})</Muted>
+                    <RemovalPerson {...removal} />
+                    <Muted>ID {removal.telegramUserId}</Muted>
                   </span>
                 </li>
               ))}
@@ -566,17 +564,15 @@ export const HubWorkspace = ({
                     return (
                       <tr key={period.paymentIntentId}>
                         <td data-label="Имя">
-                          <CellPrimary>{period.customerName || "Без имени"}</CellPrimary>
-                          {period.customerEmail && (
-                            <CellSecondary>
-                              <EmailText email={period.customerEmail} />
-                            </CellSecondary>
-                          )}
-                          {period.instagram && (
-                            <CellSecondary>
-                              <HandleLink handle={period.instagram} network="instagram" />
-                            </CellSecondary>
-                          )}
+                          <CellPrimary>
+                            <PersonLink customerId={period.customerId}>
+                              {period.customerName || "Без имени"}
+                            </PersonLink>
+                          </CellPrimary>
+                          <PersonContacts
+                            email={period.customerEmail}
+                            instagram={period.instagram}
+                          />
                         </td>
                         <td data-label="Тариф">
                           <CellPrimary>
@@ -601,9 +597,9 @@ export const HubWorkspace = ({
                         </td>
                         <td data-label="Аккаунт" data-nowrap>
                           {period.telegramUsername ? (
-                            <HandleLink
-                              handle={period.telegramUsername}
+                            <ContactItem
                               network="telegram"
+                              value={period.telegramUsername}
                             />
                           ) : period.telegramUserId ? (
                             <Muted>ID {period.telegramUserId}</Muted>

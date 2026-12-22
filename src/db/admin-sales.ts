@@ -73,6 +73,8 @@ type PurchaseOutcome = typeof purchases.$inferSelect.outcome;
 export type AdminPurchaseListEntry = {
   amountLabel: string;
   customerEmail: string;
+  /** The buyer's client record, "" without one: their name opens the card. */
+  customerId: string;
   /** Instagram without "@": asked at this checkout or known for the customer. */
   customerInstagram: string;
   customerName: string;
@@ -307,6 +309,7 @@ export const getAdminPurchasesOverview = async ({
         amountMinor: purchases.amountMinor,
         currency: purchases.currency,
         customerEmail: purchases.customerEmailSnapshot,
+        customerId: purchases.customerId,
         customerInstagram: sql<
           string | null
         >`COALESCE(${purchases.customerInstagramUsernameSnapshot}, ${customers.instagramUsername})`,
@@ -524,6 +527,7 @@ export const getAdminPurchasesOverview = async ({
     purchases: listRows.map((row) => ({
       amountLabel: formatMinorAmount(row.amountMinor, row.currency),
       customerEmail: row.customerEmail ?? "",
+      customerId: row.customerId ?? "",
       customerInstagram: row.customerInstagram ?? "",
       customerName: row.customerName ?? "",
       customerTelegram: (row.customerTelegram ?? "").replace(/^@+/u, ""),

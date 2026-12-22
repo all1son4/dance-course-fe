@@ -665,8 +665,10 @@ const Rest = styled.div<{ $open: boolean }>`
   ${({ $open }) => gridRowReveal($open)}
 `;
 
+export type AnswerRef = NonNullable<HistoryEvent["answerRef"]>;
+
 type EventLinks = {
-  onOpenAnswer?: (ref: NonNullable<HistoryEvent["answerRef"]>) => void;
+  onOpenAnswer?: (ref: AnswerRef) => void;
   onOpenPurchase?: (paymentIntentId: string) => void;
 };
 

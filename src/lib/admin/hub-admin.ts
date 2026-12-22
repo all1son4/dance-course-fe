@@ -76,6 +76,7 @@ export async function getHubAdminOverview({
         rightOwner: accessEntitlements.telegramUserId,
         purchaseOwner: purchases.telegramUserId,
         paymentIntentId: purchases.paymentIntentId,
+        customerId: purchases.customerId,
         customerName: purchases.customerFullNameSnapshot,
         customerEmail: purchases.customerEmailSnapshot,
         customerInstagram: purchases.customerInstagramUsernameSnapshot,
@@ -146,6 +147,7 @@ export async function getHubAdminOverview({
     const owner = row.rightOwner ?? row.purchaseOwner;
     return {
       paymentIntentId: row.paymentIntentId,
+      customerId: row.customerId ?? "",
       customerName: row.customerName ?? "",
       customerEmail: row.customerEmail ?? "",
       instagram:
@@ -195,6 +197,7 @@ export async function getHubAdminOverview({
       at: preview.at,
       removals: preview.removals.map((removal) => ({
         ...removal,
+        customerId: contacts.get(removal.telegramUserId)?.customerId ?? null,
         fullName: contacts.get(removal.telegramUserId)?.fullName ?? null,
         instagram: contacts.get(removal.telegramUserId)?.instagram ?? null,
       })),

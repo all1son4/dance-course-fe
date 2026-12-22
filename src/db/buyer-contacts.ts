@@ -10,7 +10,11 @@ type SqlExecutor = Pick<ReturnType<typeof getDatabase>, "execute">;
  * person is found through it as well as through the customer record.
  */
 
-type BuyerContact = { fullName: string | null; instagram: string | null };
+type BuyerContact = {
+  customerId: string | null;
+  fullName: string | null;
+  instagram: string | null;
+};
 
 /** Purchases of one person: the same customer record, or bound to the same Telegram account. */
 const samePersonPurchases = (customerId: unknown, telegramUserId: unknown) => sql`
@@ -75,7 +79,7 @@ export async function findBuyerInstagramByPurchaseId(
   return rows[0]?.instagram ?? null;
 }
 
-/** Name and Instagram handle per Telegram account, for lists that only know the account. */
+/** Client record, name and Instagram handle per Telegram account, for lists that only know the account. */
 export async function findBuyerContactsByTelegramUserIds(
   database: SqlExecutor,
   telegramUserIds: string[],
@@ -87,12 +91,21 @@ export async function findBuyerContactsByTelegramUserIds(
   }
 
   const rows = await database.execute<{
+    customer_id: string | null;
     full_name: string | null;
     instagram: string | null;
     telegram_user_id: string;
   }>(sql`
     SELECT
       ids.id AS telegram_user_id,
+      (
+        SELECT p.customer_id
+        FROM purchases p
+        WHERE ${samePersonPurchases(sql`NULL`, sql`ids.id`)}
+          AND p.customer_id IS NOT NULL
+        ORDER BY p.created_at DESC
+        LIMIT 1
+      ) AS customer_id,
       (
         SELECT NULLIF(BTRIM(p.customer_full_name_snapshot), '')
         FROM purchases p
@@ -111,7 +124,11 @@ export async function findBuyerContactsByTelegramUserIds(
   return new Map(
     rows.map((row) => [
       row.telegram_user_id,
-      { fullName: row.full_name, instagram: row.instagram },
+      {
+        customerId: row.customer_id,
+        fullName: row.full_name,
+        instagram: row.instagram,
+      },
     ]),
   );
 }

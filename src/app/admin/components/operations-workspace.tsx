@@ -48,6 +48,8 @@ import {
   Stack,
 } from "../ui/primitives";
 import { CellPrimary, CellSecondary, DataTable, TableScroller } from "../ui/table";
+import { ContactItem } from "./client-contact";
+import { PersonLink } from "./person-link";
 
 const JournalAreaTitle = styled.h3`
   margin: 0;
@@ -150,12 +152,14 @@ const EntitlementCard = ({
     <ItemCard>
       <ItemHead>
         <strong>
-          {entitlement.customerName || entitlement.customerEmail || "Без имени"}
+          <PersonLink customerId={entitlement.customerId}>
+            {entitlement.customerName || entitlement.customerEmail || "Без имени"}
+          </PersonLink>
         </strong>
         <Badge $tone={statusMeta.tone}>{statusMeta.label}</Badge>
       </ItemHead>
       {entitlement.customerName && entitlement.customerEmail && (
-        <Meta>{entitlement.customerEmail}</Meta>
+        <ContactItem network="email" value={entitlement.customerEmail} />
       )}
       <Meta>{entitlement.productTitle || "Покупка"}</Meta>
       <Meta>Обновлено {formatDateTime(entitlement.updatedAt)}</Meta>

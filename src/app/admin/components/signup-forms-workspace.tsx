@@ -14,6 +14,7 @@ import { slugFromTitle } from "@/lib/signup-forms/slug";
 
 import { useSignupApi } from "../hooks/use-signup-api";
 import { ADMIN_FEATURE_COPY } from "../lib/admin.constants";
+import { readAdminDeepLink } from "../lib/admin-deep-link";
 import {
   bindingFromValue,
   bindingLabel,
@@ -67,7 +68,13 @@ import { BindingSelect, useOpenRound } from "./signup-forms-shared";
 type View =
   | { kind: "list" }
   | { kind: "editor"; formId: string }
-  | { kind: "answers"; formId: string; from: "editor" | "list" };
+  | { kind: "answers"; answerId?: string; formId: string; from: "editor" | "list" };
+
+/** A link to one answer opens straight at it; anything else starts at the list. */
+const viewInAddress = (): View => {
+  const { answer } = readAdminDeepLink(new URLSearchParams(window.location.search));
+  return answer ? { ...answer, from: "list", kind: "answers" } : { kind: "list" };
+};
 
 export const SignupFormsWorkspace = ({
   onUnauthorized,
@@ -77,9 +84,11 @@ export const SignupFormsWorkspace = ({
   /** The editor has unsaved edits: the page asks before the menu leaves them. */
   onUnsavedChange: (unsaved: boolean) => void;
 }) => {
-  const [view, setView] = useState<View>({ kind: "list" });
+  const [view, setView] = useState<View>(viewInAddress);
   const go = useCallback((next: View) => {
     setView(next);
+    // The address of an answer named the screen that is left now.
+    window.history.replaceState(null, "", "?view=signup-forms");
     window.scrollTo({ top: 0 });
   }, []);
 
@@ -98,6 +107,7 @@ export const SignupFormsWorkspace = ({
   if (view.kind === "answers") {
     return (
       <SignupAnswersView
+        askedId={view.answerId}
         backTo={view.from}
         formId={view.formId}
         onBack={() =>
