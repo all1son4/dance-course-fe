@@ -1,7 +1,6 @@
 import type Stripe from "stripe";
 
 import { SELLABLE_PRODUCTS_LIST } from "@/constants/sellable-products";
-import { findPaymentRecordByIntentIdFromDatabase } from "@/db/payment-records";
 import { readSettledInvitationId } from "@/lib/access-invitations/pay-metadata";
 import { normalizeInstagramUsername } from "@/lib/checkout/payment.constants";
 import type { PaymentRecordSnapshot } from "@/lib/payment-record";
@@ -124,6 +123,13 @@ export type StripePaymentWebhookResult = {
   /** The invitation a pay-link payment pays for (its PaymentIntent metadata). */
   settlesInvitationId?: string | null;
   skipped: boolean;
+};
+
+/** What Stripe says about a payment; the stored record is read later, under its lock. */
+export type PreparedStripePayment = {
+  event: Stripe.Event;
+  paymentIntent: Stripe.PaymentIntent;
+  sourceContext: StripePaymentSourceContext;
 };
 
 type StripePaymentSourceContext = {
@@ -834,31 +840,34 @@ export const shouldIgnoreStripeCheckoutSessionEvent = (event: Stripe.Event): boo
   return checkoutSession.mode !== "payment" || !checkoutSession.payment_intent;
 };
 
-export const prepareStripePaymentEventForDatabase = async (
+export const prepareStripePaymentEvent = async (
   event: Stripe.Event,
-): Promise<StripePaymentWebhookResult> => {
+): Promise<PreparedStripePayment> => {
   const paymentIntent = await getPaymentIntentForEvent(event);
 
   if (!paymentIntent) {
     throw new Error(`Stripe event ${event.id} does not include a PaymentIntent.`);
   }
 
-  const existingPaymentRecord = await findPaymentRecordByIntentIdFromDatabase(
-    paymentIntent.id,
-  );
-  const sourceContext = await getPaymentSourceContext(event, paymentIntent);
-  const paymentRecord = mapPaymentIntentToPaymentRecord(
+  return {
+    event,
+    paymentIntent,
+    sourceContext: await getPaymentSourceContext(event, paymentIntent),
+  };
+};
+
+export const resolveStripePaymentEvent = (
+  { event, paymentIntent, sourceContext }: PreparedStripePayment,
+  existingPaymentRecord: PaymentRecordSnapshot | null,
+): StripePaymentWebhookResult => ({
+  eventId: event.id,
+  eventType: event.type,
+  paymentRecord: mapPaymentIntentToPaymentRecord(
     event,
     paymentIntent,
     existingPaymentRecord,
     sourceContext,
-  );
-
-  return {
-    eventId: event.id,
-    eventType: event.type,
-    paymentRecord,
-    settlesInvitationId: readSettledInvitationId(paymentIntent.metadata),
-    skipped: event.type === "payment_intent.canceled" && !existingPaymentRecord,
-  };
-};
+  ),
+  settlesInvitationId: readSettledInvitationId(paymentIntent.metadata),
+  skipped: event.type === "payment_intent.canceled" && !existingPaymentRecord,
+});
