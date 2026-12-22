@@ -201,18 +201,21 @@ test("an Online Group, an unpaid or an unconfigured payment gets no channel link
     tokenId: null,
   };
 
-  assert.deepEqual(await ensureTelegramAccessLinkForPayment(group.paymentRecord), {
+  assert.deepEqual(await ensureTelegramAccessLinkForPayment(group.paymentIntentId), {
     ...empty,
     reason: "offer_not_supported",
   });
-  assert.deepEqual(await ensureTelegramAccessLinkForPayment(unpaid.paymentRecord), {
+  assert.deepEqual(await ensureTelegramAccessLinkForPayment(unpaid.paymentIntentId), {
     ...empty,
     reason: "not_succeeded_payment",
   });
-  assert.deepEqual(await ensureTelegramAccessLinkForPayment(unconfigured.paymentRecord), {
-    ...empty,
-    reason: "channel_not_configured",
-  });
+  assert.deepEqual(
+    await ensureTelegramAccessLinkForPayment(unconfigured.paymentIntentId),
+    {
+      ...empty,
+      reason: "channel_not_configured",
+    },
+  );
   assert.equal(calls.length, 0);
   assert.equal((await readEntitlement(unconfigured.purchaseId))?.status, "pending");
 });
@@ -222,11 +225,11 @@ test("a paid choreo gets one single-use 30-day link; asking again returns the sa
   const payment = await insertPayment({ offerId: CHOREO_OFFER, productId: CHOREO.id });
   const before = Date.now();
 
-  const first = await ensureTelegramAccessLinkForPayment(payment.paymentRecord);
+  const first = await ensureTelegramAccessLinkForPayment(payment.paymentIntentId);
   const [again, concurrentA, concurrentB] = await Promise.all([
-    ensureTelegramAccessLinkForPayment(payment.paymentRecord),
-    ensureTelegramAccessLinkForPayment(payment.paymentRecord),
-    ensureTelegramAccessLinkForPayment(payment.paymentRecord),
+    ensureTelegramAccessLinkForPayment(payment.paymentIntentId),
+    ensureTelegramAccessLinkForPayment(payment.paymentIntentId),
+    ensureTelegramAccessLinkForPayment(payment.paymentIntentId),
   ]);
 
   assert.equal(first.status, "ready");
@@ -285,7 +288,7 @@ test("a lifetime offer gets a link and never an access end", async (t) => {
     productId: LIFETIME.id,
   });
 
-  const result = await ensureTelegramAccessLinkForPayment(payment.paymentRecord);
+  const result = await ensureTelegramAccessLinkForPayment(payment.paymentIntentId);
 
   assert.equal(result.status, "ready");
   assert.equal(calls[0]?.body.chat_id, LIFETIME_CHAT);
@@ -299,7 +302,7 @@ test("a Telegram failure leaves link_failed and no token", async (t) => {
   stubTelegram(t, { failInvite: true });
   const payment = await insertPayment({ offerId: CHOREO_OFFER, productId: CHOREO.id });
 
-  const result = await ensureTelegramAccessLinkForPayment(payment.paymentRecord);
+  const result = await ensureTelegramAccessLinkForPayment(payment.paymentIntentId);
 
   assert.deepEqual(result, {
     accessUrl: null,
@@ -325,7 +328,7 @@ test("a used link for the channel answers already_activated without a new link",
     telegramUserId: OWNER,
   });
 
-  const result = await ensureTelegramAccessLinkForPayment(payment.paymentRecord);
+  const result = await ensureTelegramAccessLinkForPayment(payment.paymentIntentId);
 
   assert.equal(result.status, "not_available");
   assert.equal(result.status === "not_available" && result.reason, "already_activated");
@@ -342,7 +345,7 @@ test("an issued link that ran out is replaced and the old one closed", async (t)
     status: "issued",
   });
 
-  const result = await ensureTelegramAccessLinkForPayment(payment.paymentRecord);
+  const result = await ensureTelegramAccessLinkForPayment(payment.paymentIntentId);
 
   assert.equal(result.status, "ready");
   assert.notEqual(result.tokenId, old.tokenId);
@@ -366,7 +369,7 @@ test("an ended access window answers access_window_expired and records it", asyn
     startsAt: new Date(Date.now() - 61 * DAY_MS),
   });
 
-  const result = await ensureTelegramAccessLinkForPayment(payment.paymentRecord);
+  const result = await ensureTelegramAccessLinkForPayment(payment.paymentIntentId);
 
   assert.equal(
     result.status === "not_available" && result.reason,
@@ -383,7 +386,7 @@ test("after the join, asking again answers already_activated: no link is kept in
   stubTelegram(t);
   const payment = await insertPayment({ offerId: CHOREO_OFFER, productId: CHOREO.id });
 
-  const first = await ensureTelegramAccessLinkForPayment(payment.paymentRecord);
+  const first = await ensureTelegramAccessLinkForPayment(payment.paymentIntentId);
   assert.equal(first.status, "ready");
 
   // The webhook claims the link, on whichever instance Telegram reached.
@@ -393,7 +396,7 @@ test("after the join, asking again answers already_activated: no link is kept in
     WHERE purchase_id = ${payment.purchaseId}
   `;
 
-  const again = await ensureTelegramAccessLinkForPayment(payment.paymentRecord);
+  const again = await ensureTelegramAccessLinkForPayment(payment.paymentIntentId);
 
   assert.equal(again.status, "not_available");
   assert.equal(again.status === "not_available" && again.reason, "already_activated");
@@ -420,7 +423,7 @@ test("two instances asking at once keep one live link: the later closes its own"
     return Response.json({ ok: true, result: true });
   });
 
-  const result = await ensureTelegramAccessLinkForPayment(payment.paymentRecord);
+  const result = await ensureTelegramAccessLinkForPayment(payment.paymentIntentId);
 
   assert.ok(competitor);
   const winner = competitor as { link: string; tokenId: string };

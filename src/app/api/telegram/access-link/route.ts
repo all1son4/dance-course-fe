@@ -109,7 +109,9 @@ const resolveTelegramAccessResponse = async (
     });
   }
 
-  const accessLink = await ensureTelegramAccessLinkForPayment(paymentRecord);
+  const accessLink = await ensureTelegramAccessLinkForPayment(
+    paymentRecord.payment_intent_id,
+  );
 
   if (accessLink.status !== "ready") {
     return jsonNoStore({

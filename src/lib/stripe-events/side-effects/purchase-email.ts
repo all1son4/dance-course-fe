@@ -122,7 +122,7 @@ const preparePurchaseEmailAccess = async (
   const onlineGroupAccess = await ensureOnlineGroupAccessForPayment(paymentRecord);
   const telegramAccessLink =
     !onlineGroupAccess && isStandardTelegramLinkPayment(paymentRecord)
-      ? await ensureTelegramAccessLinkForPayment(paymentRecord)
+      ? await ensureTelegramAccessLinkForPayment(paymentRecord.payment_intent_id)
       : null;
 
   return {

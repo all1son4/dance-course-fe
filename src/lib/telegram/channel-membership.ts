@@ -1,11 +1,11 @@
-import type { PaymentRecordSnapshot } from "@/lib/payment-record";
+import type { PurchaseAccess } from "@/db/telegram-access";
 import { logSafeError } from "@/lib/safe-error-log";
 import { toUtcIso } from "@/lib/time";
 
 import {
   claimTelegramAccessTokenRecord,
   findLatestTelegramAccessTokenRecordByPaymentIntentId,
-  findPaymentRecordByIntentId,
+  findPurchaseAccess,
   findTelegramAccessTokenRecordByTokenHash,
   findTelegramUserBindingByPaymentIntentId,
   findTelegramUserBindingsByTelegramUserIdAndChatId,
@@ -20,10 +20,9 @@ import {
   shouldIgnoreKickFailure,
 } from "./bot-api";
 import {
-  getPaymentAccessExpiresAtIso,
-  isIsoExpired,
+  getPurchaseAccessExpiresAt,
   isOfferEligibleForTelegramAccessLink,
-  isPaymentTimedTelegramAccess,
+  isTimedAccessOfferId,
 } from "./channel-access-rules";
 
 type SyncTelegramChannelMembershipResult = {
@@ -43,90 +42,44 @@ type TelegramMembershipIdentity = {
   normalizedChatId: string;
   normalizedUserId: string;
   normalizedUsername: string;
-  now: string;
+  now: Date;
 };
 
 type TelegramJoinAccessContext = {
-  accessExpiresAt: string;
+  /** null: this access has no end. */
+  accessExpiresAt: Date | null;
   existingBinding: TelegramUserBindingRecord | null;
   hasTimedAccess: boolean;
-  paymentRecord: PaymentRecordSnapshot;
-  paymentRecordWithWindow: PaymentRecordSnapshot;
-};
-
-const updatePaymentAccessWindow = async (
-  paymentRecord: PaymentRecordSnapshot,
-  now: string,
-) => {
-  const computedAccessExpiresAt = getPaymentAccessExpiresAtIso(paymentRecord);
-
-  if (!computedAccessExpiresAt) {
-    return {
-      accessExpiresAt: "",
-      paymentRecord,
-    };
-  }
-
-  if (paymentRecord.telegram_access_expires_at === computedAccessExpiresAt) {
-    return {
-      accessExpiresAt: computedAccessExpiresAt,
-      paymentRecord,
-    };
-  }
-
-  const nextPaymentRecord = await persistTelegramPaymentAccess({
-    patch: {
-      telegram_access_expires_at: computedAccessExpiresAt,
-      updated_at: now,
-    },
-    paymentRecord,
-  });
-
-  return {
-    accessExpiresAt: computedAccessExpiresAt,
-    paymentRecord: nextPaymentRecord,
-  };
+  /** With the access window the join has just started. */
+  purchaseAccess: PurchaseAccess;
 };
 
 const startTimedAccessWindowOnJoin = async (
-  paymentRecord: PaymentRecordSnapshot,
-  now: string,
-) => {
-  if (!isPaymentTimedTelegramAccess(paymentRecord)) {
-    return {
-      accessExpiresAt: "",
-      paymentRecord,
-    };
-  }
-
-  if (paymentRecord.telegram_access_expires_at.trim()) {
-    return {
-      accessExpiresAt: paymentRecord.telegram_access_expires_at.trim(),
-      paymentRecord,
-    };
+  purchaseAccess: PurchaseAccess,
+  now: Date,
+): Promise<PurchaseAccess> => {
+  if (purchaseAccess.access?.expiresAt) {
+    return purchaseAccess;
   }
 
   // Choreo channel access starts when the buyer actually joins, not when they pay.
   // That keeps the purchased access window fair if they open the invite later.
-  const joinedAt = paymentRecord.telegram_token_used_at.trim() || now;
-  const paymentRecordWithJoinTimestamp = paymentRecord.telegram_token_used_at.trim()
-    ? paymentRecord
+  const startedAccess = purchaseAccess.access?.startsAt
+    ? purchaseAccess
     : await persistTelegramPaymentAccess({
-        patch: {
-          telegram_token_used_at: joinedAt,
-          updated_at: joinedAt,
-        },
-        paymentRecord,
+        patch: { startsAt: now, updatedAt: now },
+        purchaseAccess,
       });
+  const expiresAt = getPurchaseAccessExpiresAt(startedAccess);
 
-  if (paymentRecordWithJoinTimestamp.telegram_access_expires_at.trim()) {
-    return {
-      accessExpiresAt: paymentRecordWithJoinTimestamp.telegram_access_expires_at.trim(),
-      paymentRecord: paymentRecordWithJoinTimestamp,
-    };
+  if (!expiresAt || startedAccess.access?.expiresAt) {
+    return startedAccess;
   }
 
-  return updatePaymentAccessWindow(paymentRecordWithJoinTimestamp, now);
+  return persistTelegramPaymentAccess({
+    patch: { expiresAt, updatedAt: now },
+    purchaseAccess: startedAccess,
+  });
 };
 
 const syncTelegramMemberLeft = async ({
@@ -153,25 +106,25 @@ const syncTelegramMemberLeft = async ({
   for (const binding of activeBindings) {
     await upsertTelegramUserBindingRecord({
       ...binding,
-      last_seen_at: now,
-      revoked_at: now,
+      last_seen_at: toUtcIso(now),
+      revoked_at: toUtcIso(now),
       revoked_reason: "left_channel",
       status: "left",
     });
 
-    const paymentRecord = await findPaymentRecordByIntentId(binding.payment_intent_id);
+    const purchaseAccess = await findPurchaseAccess(binding.payment_intent_id);
 
-    if (!paymentRecord) {
+    if (!purchaseAccess) {
       continue;
     }
 
     await persistTelegramPaymentAccess({
       patch: {
-        telegram_access_revoked_at: now,
-        telegram_access_status: "left_channel",
-        updated_at: now,
+        revokedAt: now,
+        status: "left_channel",
+        updatedAt: now,
       },
-      paymentRecord,
+      purchaseAccess,
     });
   }
 
@@ -186,12 +139,12 @@ const resolveTelegramJoinRecords = async ({
   normalizedInviteLink: string;
 }): Promise<
   | {
-      paymentRecord: null;
+      purchaseAccess: null;
       resolvedResult: SyncTelegramChannelMembershipResult;
       tokenRecord: null;
     }
   | {
-      paymentRecord: PaymentRecordSnapshot;
+      purchaseAccess: PurchaseAccess;
       resolvedResult: null;
       tokenRecord: TelegramAccessTokenRecord;
     }
@@ -203,7 +156,7 @@ const resolveTelegramJoinRecords = async ({
 
   if (!tokenRecord || tokenRecord.link_kind !== "channel_invite") {
     return {
-      paymentRecord: null,
+      purchaseAccess: null,
       resolvedResult: {
         handled: false,
         reason: "invite_link_not_tracked",
@@ -212,12 +165,12 @@ const resolveTelegramJoinRecords = async ({
     };
   }
 
-  const paymentRecord = await findPaymentRecordByIntentId(tokenRecord.payment_intent_id);
+  const purchaseAccess = await findPurchaseAccess(tokenRecord.payment_intent_id);
 
   if (
-    !paymentRecord ||
-    paymentRecord.outcome !== "succeeded" ||
-    !isOfferEligibleForTelegramAccessLink(paymentRecord.offer_id)
+    !purchaseAccess ||
+    purchaseAccess.purchase.outcome !== "succeeded" ||
+    !isOfferEligibleForTelegramAccessLink(purchaseAccess.purchase.offerExternalId ?? "")
   ) {
     await upsertTelegramAccessTokenRecord({
       ...tokenRecord,
@@ -226,7 +179,7 @@ const resolveTelegramJoinRecords = async ({
     });
 
     return {
-      paymentRecord: null,
+      purchaseAccess: null,
       resolvedResult: {
         handled: false,
         reason: "payment_not_available",
@@ -236,7 +189,7 @@ const resolveTelegramJoinRecords = async ({
   }
 
   return {
-    paymentRecord,
+    purchaseAccess,
     resolvedResult: null,
     tokenRecord,
   };
@@ -244,26 +197,22 @@ const resolveTelegramJoinRecords = async ({
 
 // One moment per join: the window starts at the same time the join is stamped with.
 const prepareTelegramJoinAccess = async (
-  paymentRecord: PaymentRecordSnapshot,
-  now: string,
+  purchaseAccess: PurchaseAccess,
+  now: Date,
 ): Promise<TelegramJoinAccessContext> => {
-  const hasTimedAccess = isPaymentTimedTelegramAccess(paymentRecord);
-  const paymentRecordWithWindow = hasTimedAccess
-    ? (await startTimedAccessWindowOnJoin(paymentRecord, now)).paymentRecord
-    : paymentRecord;
-  const accessExpiresAt = hasTimedAccess
-    ? getPaymentAccessExpiresAtIso(paymentRecordWithWindow)
-    : "";
-  const existingBinding = await findTelegramUserBindingByPaymentIntentId(
-    paymentRecord.payment_intent_id,
-  );
+  const { offerExternalId, paymentIntentId } = purchaseAccess.purchase;
+  const hasTimedAccess = isTimedAccessOfferId(offerExternalId ?? "");
+  const purchaseAccessWithWindow = hasTimedAccess
+    ? await startTimedAccessWindowOnJoin(purchaseAccess, now)
+    : purchaseAccess;
 
   return {
-    accessExpiresAt,
-    existingBinding,
+    accessExpiresAt: hasTimedAccess
+      ? getPurchaseAccessExpiresAt(purchaseAccessWithWindow)
+      : null,
+    existingBinding: await findTelegramUserBindingByPaymentIntentId(paymentIntentId),
     hasTimedAccess,
-    paymentRecord,
-    paymentRecordWithWindow,
+    purchaseAccess: purchaseAccessWithWindow,
   };
 };
 
@@ -318,6 +267,25 @@ const isBindingClaimedByAnotherUser = ({
   Boolean(existingBinding?.telegram_user_id.trim()) &&
   existingBinding?.telegram_user_id !== normalizedUserId;
 
+/** The binding fields that repeat the purchase and the join, whatever its result. */
+const describeJoinBinding = (
+  { accessExpiresAt, existingBinding, purchaseAccess }: TelegramJoinAccessContext,
+  identity: TelegramMembershipIdentity,
+) => ({
+  access_expires_at: accessExpiresAt?.toISOString() ?? "",
+  bound_at: existingBinding?.bound_at || toUtcIso(identity.now),
+  chat_id: identity.normalizedChatId,
+  customer_email: purchaseAccess.purchase.customerEmailSnapshot ?? "",
+  // The used invite is not kept: the token row holds it until the nightly erase.
+  invite_link: "",
+  last_seen_at: toUtcIso(identity.now),
+  offer_id: purchaseAccess.purchase.offerExternalId ?? "",
+  payment_intent_id: purchaseAccess.purchase.paymentIntentId,
+  product_id: purchaseAccess.purchase.productExternalId ?? "",
+  telegram_user_id: identity.normalizedUserId,
+  telegram_username: identity.normalizedUsername,
+});
+
 const revokeExpiredTelegramMembership = async ({
   accessContext,
   identity,
@@ -341,33 +309,22 @@ const revokeExpiredTelegramMembership = async ({
   });
 
   await upsertTelegramUserBindingRecord({
-    access_expires_at: accessContext.accessExpiresAt,
-    bound_at: accessContext.existingBinding?.bound_at || identity.now,
-    chat_id: identity.normalizedChatId,
-    customer_email: accessContext.paymentRecord.customer_email,
-    // The used invite is not kept: the token row holds it until the nightly erase.
-    invite_link: "",
-    last_seen_at: identity.now,
-    offer_id: accessContext.paymentRecord.offer_id,
-    payment_intent_id: accessContext.paymentRecord.payment_intent_id,
-    product_id: accessContext.paymentRecord.product_id,
-    revoked_at: identity.now,
+    ...describeJoinBinding(accessContext, identity),
+    revoked_at: toUtcIso(identity.now),
     revoked_reason: "expired",
     status: "revoked",
-    telegram_user_id: identity.normalizedUserId,
-    telegram_username: identity.normalizedUsername,
   });
 
   await persistTelegramPaymentAccess({
     patch: {
-      telegram_access_revoked_at: identity.now,
-      telegram_access_status: "revoked",
-      telegram_channel_chat_id: identity.normalizedChatId,
-      telegram_user_id: identity.normalizedUserId,
-      telegram_username: identity.normalizedUsername,
-      updated_at: identity.now,
+      revokedAt: identity.now,
+      status: "revoked",
+      telegramChatId: identity.normalizedChatId,
+      telegramUserId: identity.normalizedUserId,
+      telegramUsername: identity.normalizedUsername || null,
+      updatedAt: identity.now,
     },
-    paymentRecord: accessContext.paymentRecordWithWindow,
+    purchaseAccess: accessContext.purchaseAccess,
   });
 
   return {
@@ -386,13 +343,10 @@ const activateTelegramMembership = async ({
   inviteLink: string;
   tokenRecord: TelegramAccessTokenRecord;
 }): Promise<SyncTelegramChannelMembershipResult> => {
-  const accessExpiresAt = accessContext.hasTimedAccess
-    ? accessContext.accessExpiresAt
-    : "";
   const claimResult = await claimTelegramAccessTokenRecord({
-    accessExpiresAt,
+    accessExpiresAt: accessContext.accessExpiresAt?.toISOString() ?? "",
     chatId: identity.normalizedChatId,
-    claimedAt: identity.now,
+    claimedAt: toUtcIso(identity.now),
     telegramUserId: identity.normalizedUserId,
     telegramUsername: identity.normalizedUsername,
     tokenHash: tokenRecord.token_hash,
@@ -422,35 +376,24 @@ const activateTelegramMembership = async ({
 
   await Promise.all([
     upsertTelegramUserBindingRecord({
-      access_expires_at: accessExpiresAt,
-      bound_at: accessContext.existingBinding?.bound_at || identity.now,
-      chat_id: identity.normalizedChatId,
-      customer_email: accessContext.paymentRecord.customer_email,
-      invite_link: "",
-      last_seen_at: identity.now,
-      offer_id: accessContext.paymentRecord.offer_id,
-      payment_intent_id: accessContext.paymentRecord.payment_intent_id,
-      product_id: accessContext.paymentRecord.product_id,
+      ...describeJoinBinding(accessContext, identity),
       revoked_at: "",
       revoked_reason: "",
       status: "active",
-      telegram_user_id: identity.normalizedUserId,
-      telegram_username: identity.normalizedUsername,
     }),
     persistTelegramPaymentAccess({
       patch: {
-        telegram_access_expires_at: accessExpiresAt,
-        telegram_access_revoked_at: "",
-        telegram_access_status: "activated",
-        telegram_channel_chat_id: identity.normalizedChatId,
-        telegram_token_expires_at: tokenRecord.expires_at,
-        telegram_token_id: tokenRecord.token_id,
-        telegram_token_used_at: identity.now,
-        telegram_user_id: identity.normalizedUserId,
-        telegram_username: identity.normalizedUsername,
-        updated_at: identity.now,
+        currentTokenId: tokenRecord.token_id,
+        expiresAt: accessContext.accessExpiresAt,
+        revokedAt: null,
+        startsAt: identity.now,
+        status: "activated",
+        telegramChatId: identity.normalizedChatId,
+        telegramUserId: identity.normalizedUserId,
+        telegramUsername: identity.normalizedUsername || null,
+        updatedAt: identity.now,
       },
-      paymentRecord: accessContext.paymentRecordWithWindow,
+      purchaseAccess: accessContext.purchaseAccess,
     }),
   ]);
 
@@ -494,8 +437,8 @@ const syncTelegramMemberJoined = async ({
     return joinRecords.resolvedResult;
   }
 
-  const { paymentRecord, tokenRecord } = joinRecords;
-  const accessContext = await prepareTelegramJoinAccess(paymentRecord, identity.now);
+  const { purchaseAccess, tokenRecord } = joinRecords;
+  const accessContext = await prepareTelegramJoinAccess(purchaseAccess, identity.now);
   const rejectionContext = {
     normalizedChatId: identity.normalizedChatId,
     normalizedUserId: identity.normalizedUserId,
@@ -558,7 +501,11 @@ const syncTelegramMemberJoined = async ({
     };
   }
 
-  if (accessContext.hasTimedAccess && isIsoExpired(accessContext.accessExpiresAt)) {
+  // A timed access without an end counts as ended.
+  if (
+    accessContext.hasTimedAccess &&
+    (accessContext.accessExpiresAt?.getTime() ?? 0) <= Date.now()
+  ) {
     return revokeExpiredTelegramMembership({
       accessContext,
       identity,
@@ -590,7 +537,7 @@ export const syncTelegramChannelMembership = async ({
   const normalizedChatId = chatId.trim();
   const normalizedUserId = telegramUserId.trim();
   const normalizedUsername = telegramUsername?.trim() ?? "";
-  const now = toUtcIso();
+  const now = new Date();
   const identity: TelegramMembershipIdentity = {
     normalizedChatId,
     normalizedUserId,

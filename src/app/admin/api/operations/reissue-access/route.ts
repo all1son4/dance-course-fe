@@ -79,7 +79,9 @@ export async function POST(request: Request) {
       return jsonNoStore({ links: [], status: "not_applicable" });
     }
 
-    const accessLink = await ensureTelegramAccessLinkForPayment(paymentRecord);
+    const accessLink = await ensureTelegramAccessLinkForPayment(
+      paymentRecord.payment_intent_id,
+    );
 
     if (accessLink.status !== "ready") {
       return jsonNoStore({ links: [], status: "no_links" });
