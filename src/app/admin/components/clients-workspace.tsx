@@ -138,6 +138,7 @@ import {
   UnsavedNoteDialog,
   type UnsavedWhat,
 } from "./client-tools";
+import { InvoiceButton } from "./invoice-button";
 
 type ClientsWorkspaceProps = {
   /** A person's card is open: the section's own description steps aside. */
@@ -1200,7 +1201,21 @@ const PersonDetails = ({
     </Panel>
   );
 
-  const purchases = <PurchaseRows purchases={person.purchases} onOpen={onOpenPurchase} />;
+  const purchases = (
+    <PurchaseRows
+      purchases={person.purchases}
+      onOpen={onOpenPurchase}
+      invoice={(purchase) => (
+        <>
+          {purchase.invoiceNumber}
+          <InvoiceButton
+            invoice={purchase.invoiceNumber}
+            paymentIntentId={purchase.paymentIntentId}
+          />
+        </>
+      )}
+    />
+  );
 
   // Without a client record nothing can be written down: the forms stay a list.
   const forms = !client && person.forms.length > 0 && (

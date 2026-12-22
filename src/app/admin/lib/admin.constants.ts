@@ -25,6 +25,7 @@ export const ADMIN_API_ENDPOINTS = {
   operationsReplay: "/admin/api/operations/replay",
   operationsTidy: "/admin/api/operations/tidy",
   purchases: "/admin/api/purchases",
+  purchasesInvoice: "/admin/api/purchases/invoice",
   purchasesResendEmail: "/admin/api/purchases/resend-email",
   renewalCampaigns: "/admin/api/renewal-campaigns",
   sales: "/admin/api/sales",
