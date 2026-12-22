@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { type RefObject, useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import type { ClientList } from "@/db/client-base";
 import type { ClientMark } from "@/db/client-tools";
@@ -41,12 +41,15 @@ const shownRow = (key: string) =>
 export const useClientCard = ({
   list,
   memory,
+  neighbours,
   onOpened,
   read,
 }: {
   /** The list on screen: its place comes back once it is there. */
   list: ClientList | null;
   memory: Pick<ListMemory, "lastSeen" | "offset">;
+  /** Who stands by the open person in the list, for when it no longer shows them. */
+  neighbours: RefObject<string[]>;
   onOpened: (card: CardData) => void;
   /** Reads a card; null when it failed (the caller has said why). */
   read: (key: string) => Promise<CardData | null>;
@@ -133,7 +136,11 @@ export const useClientCard = ({
     const from = place.current;
     place.current = {
       focus: true,
-      keys: [personKey, ...(from && "keys" in from ? from.keys : [])],
+      keys: [
+        personKey,
+        ...neighbours.current,
+        ...(from && "keys" in from ? from.keys : []),
+      ],
       top: from && "top" in from ? from.top : null,
     };
     pushed.current = false;
