@@ -3,9 +3,12 @@ import { isUuid } from "@/lib/uuid";
 import { ADMIN_FEATURES } from "./admin.constants";
 import type { AdminFeatureId } from "./admin.types";
 
+/** One answer in «Формы записи», with its form. */
+export type AnswerRef = { answerId: string; formId: string };
+
 export type AdminDeepLink = {
-  /** One answer in «Формы записи», with its form; null unless both ids are there. */
-  answer: { answerId: string; formId: string } | null;
+  /** Null unless both ids are in the address. */
+  answer: AnswerRef | null;
   client: string;
   purchasesSearch: string;
   view: AdminFeatureId | "";
@@ -43,13 +46,8 @@ export const clientCardHref = (key: string) =>
   CLIENT_CARD_KEY.test(key) ? `?view=clients&client=${key}` : "?view=clients";
 
 /** The address of one answer in «Формы записи». */
-export const signupAnswerHref = ({
-  answerId,
-  formId,
-}: {
-  answerId: string;
-  formId: string;
-}) => `?view=signup-forms&form=${formId}&answer=${answerId}`;
+export const signupAnswerHref = ({ answerId, formId }: AnswerRef) =>
+  `?view=signup-forms&form=${formId}&answer=${answerId}`;
 
 /** The card a browser history entry holds: its own state, or the address of a link. */
 export const cardInHistory = () => {

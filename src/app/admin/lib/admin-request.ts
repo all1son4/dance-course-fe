@@ -16,13 +16,15 @@ export type AdminJsonResult<TData> = {
 type AdminJsonRequestOptions = {
   body?: unknown;
   method?: "DELETE" | "GET" | "PATCH" | "POST";
+  /** Drops a request nobody waits for any more; it then reports a network error. */
+  signal?: AbortSignal;
 };
 
 export const ADMIN_NETWORK_ERROR_CODE = "network_error";
 
 export const requestAdminJson = async <TData>(
   endpoint: string,
-  { body, method = "GET" }: AdminJsonRequestOptions = {},
+  { body, method = "GET", signal }: AdminJsonRequestOptions = {},
 ): Promise<AdminJsonResult<TData>> => {
   try {
     const response = await fetch(endpoint, {
@@ -30,6 +32,7 @@ export const requestAdminJson = async <TData>(
       cache: "no-store",
       headers: body === undefined ? undefined : { "Content-Type": "application/json" },
       method,
+      signal,
     });
     let data: TData & { errorCode?: string };
 

@@ -29,6 +29,7 @@ export const ADMIN_API_ENDPOINTS = {
   purchasesResendEmail: "/admin/api/purchases/resend-email",
   renewalCampaigns: "/admin/api/renewal-campaigns",
   sales: "/admin/api/sales",
+  search: "/admin/api/search",
   systemPulse: "/admin/api/system/pulse",
   telegramBotRights: "/admin/api/telegram/bot-rights",
   telegramChats: "/admin/api/telegram/chats",

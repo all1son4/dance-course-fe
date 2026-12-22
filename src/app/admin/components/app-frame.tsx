@@ -16,7 +16,7 @@ import {
   UsersRound,
   X,
 } from "lucide-react";
-import { type FormEvent, type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import styled, { css } from "styled-components";
 
 import { visuallyHidden } from "@/styles/mixins/a11y";
@@ -24,8 +24,9 @@ import { visuallyHidden } from "@/styles/mixins/a11y";
 import { ADMIN_FEATURE_GROUP_LABELS, ADMIN_FEATURES } from "../lib/admin.constants";
 import type { AdminFeatureId } from "../lib/admin.types";
 import { adminTokens } from "../styles/tokens.styles";
-import { fieldFocus, focusVisible, IconButton } from "../ui/primitives";
+import { focusVisible, IconButton } from "../ui/primitives";
 import { useSiteHost } from "../ui/use-site-host";
+import { AdminSearch, type SearchTarget } from "./admin-search";
 
 export type AdminEnvironment = "production" | "preview" | "development";
 
@@ -341,77 +342,6 @@ const CurrentTitle = styled.span`
   }
 `;
 
-const SearchForm = styled.form<{ $mobileOpen: boolean }>`
-  position: relative;
-  flex: 1;
-  max-width: 460px;
-
-  svg {
-    position: absolute;
-    left: 11px;
-    top: 50%;
-    width: 16px;
-    height: 16px;
-    color: var(--a-ink-3);
-    transform: translateY(-50%);
-    pointer-events: none;
-  }
-
-  input {
-    width: 100%;
-    height: 40px;
-    padding: 0 38px 0 34px;
-    border: 1px solid var(--a-border-control);
-    border-radius: 10px;
-    background: var(--a-surface);
-    color: var(--a-ink);
-    font: inherit;
-    font-size: var(--a-text);
-    ${fieldFocus}
-
-    &::placeholder {
-      color: var(--a-ink-3);
-    }
-  }
-
-  kbd {
-    position: absolute;
-    right: 9px;
-    top: 50%;
-    transform: translateY(-50%);
-    padding: 1px 6px;
-    border: 1px solid var(--a-border-strong);
-    border-radius: 5px;
-    color: var(--a-ink-3);
-    font-family: var(--a-mono);
-    font-size: var(--a-text-xs);
-  }
-
-  @media (max-width: 1023px) {
-    display: ${({ $mobileOpen }) => ($mobileOpen ? "block" : "none")};
-    position: absolute;
-    inset: calc(100% + 0px) 0 auto 0;
-    max-width: none;
-    padding: 8px 12px 10px;
-    background: var(--a-canvas);
-    border-bottom: 1px solid var(--a-border);
-
-    svg {
-      left: 23px;
-      top: calc(50% + 1px);
-    }
-
-    input {
-      height: 44px;
-      font-size: 16px;
-    }
-
-    kbd {
-      display: none;
-    }
-  }
-`;
-
 const TopbarEnd = styled.div`
   margin-left: auto;
   display: flex;
@@ -453,13 +383,14 @@ type AdminFrameProps = {
   onLogout: () => void;
   onNavigate: (id: AdminFeatureId) => void;
   onRefreshSession: () => void;
-  onSearch: (query: string) => void;
+  onSearchPick: (target: Exclude<SearchTarget, { kind: "section" }>) => void;
+  onUnauthorized: () => void;
 };
 
 /**
  * The control centre's frame. Wide screens get a fixed sidebar; tablets and phones
- * get a top bar whose menu slides the same navigation in. The purchase search is
- * always one key away (`/`).
+ * get a top bar whose menu slides the same navigation in. The search is always
+ * one key away (`/`).
  */
 export const AdminFrame = ({
   activeId,
@@ -472,11 +403,11 @@ export const AdminFrame = ({
   onLogout,
   onNavigate,
   onRefreshSession,
-  onSearch,
+  onSearchPick,
+  onUnauthorized,
 }: AdminFrameProps) => {
   const [menuOpen, setMenuOpen] = useState(false);
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
-  const [query, setQuery] = useState("");
   const searchRef = useRef<HTMLInputElement>(null);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const sidebarRef = useRef<HTMLElement>(null);
@@ -492,6 +423,7 @@ export const AdminFrame = ({
         event.preventDefault();
         setMobileSearchOpen(true);
         searchRef.current?.focus();
+        searchRef.current?.select();
       }
       if (event.key === "Escape") setMenuOpen(false);
     };
@@ -519,13 +451,11 @@ export const AdminFrame = ({
     adminScroller().scrollTo({ top: 0 });
   };
 
-  const submitSearch = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const trimmed = query.trim();
-    if (!trimmed) return;
-    onSearch(trimmed);
+  const pick = (target: SearchTarget) => {
     setMobileSearchOpen(false);
     setMenuOpen(false);
+    if (target.kind === "section") navigate(target.id);
+    else onSearchPick(target);
   };
 
   const hostLabel = useSiteHost();
@@ -628,29 +558,18 @@ export const AdminFrame = ({
             </IconButton>
             <CurrentTitle>{active?.label}</CurrentTitle>
           </MobileOnly>
-          <SearchForm
-            role="search"
-            onSubmit={submitSearch}
-            $mobileOpen={mobileSearchOpen}
-          >
-            <Search aria-hidden />
-            <input
-              ref={searchRef}
-              type="search"
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder="Найти покупку: имя, email, Instagram, Telegram, курс"
-              aria-label="Найти покупку"
-              enterKeyHint="search"
-            />
-            <kbd aria-hidden>/</kbd>
-          </SearchForm>
+          <AdminSearch
+            inputRef={searchRef}
+            mobileOpen={mobileSearchOpen}
+            onPick={pick}
+            onUnauthorized={onUnauthorized}
+          />
           <TopbarEnd>
             {environment && <EnvPill $environment={environment}>{hostLabel}</EnvPill>}
             <MobileOnly>
               <IconButton
                 type="button"
-                aria-label={mobileSearchOpen ? "Закрыть поиск" : "Найти покупку"}
+                aria-label={mobileSearchOpen ? "Закрыть поиск" : "Открыть поиск"}
                 onClick={() => setMobileSearchOpen((open) => !open)}
               >
                 {mobileSearchOpen ? <X aria-hidden /> : <Search aria-hidden />}
