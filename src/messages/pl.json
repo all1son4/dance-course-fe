@@ -62,6 +62,11 @@
         "description": "Jakich plików cookies i podobnych technologii używa strona Anna Strok, do czego służy każda kategoria, jak długo są przechowywane i jak zmienić zgodę.",
         "ogImageAlt": "Polityka cookies Anna Strok"
       },
+      "purchaseTerms": {
+        "title": "Warunki zakupu",
+        "description": "Warunki zakupu lekcji i kursów Anna Strok: płatność, dostęp na Telegramie, zasady, odstąpienie od umowy i reklamacje.",
+        "ogImageAlt": "Strona warunków zakupu Anna Strok"
+      },
       "birthdayDrop": {
         "title": "The Birthday Drop „Love me in the morning”",
         "description": "Tutorial choreografii „Love me in the morning”, playlista, moodboard i link do wywiadu „34 pytania” na YouTube. Dostęp do materiałów na zawsze, płatność z każdego kraju.",
@@ -161,6 +166,7 @@
       "button": "Napisz do nas"
     },
     "copyright": "© 2026 Anna Strok. Wszelkie prawa zastrzeżone",
+    "purchaseTerms": "Warunki zakupu",
     "privacyPolicy": "Polityka prywatności",
     "cookiePolicy": "Polityka cookies",
     "cookieSettings": "Ustawienia cookies"
@@ -878,15 +884,10 @@
       }
     },
     "agreements": {
-      "immediateAccessConsent": "Wyrażam zgodę na rozpoczęcie świadczenia usługi / udostępnienie treści cyfrowych (kursu online) natychmiast po opłaceniu, przed upływem 14-dniowego terminu odstąpienia od umowy.",
-      "withdrawalNoticeAcknowledgement": "Przyjmuję do wiadomości, że po uzyskaniu natychmiastowego dostępu do treści cyfrowych tracę prawo do odstąpienia od umowy w ciągu 14 dni.",
       "privacyPolicyAcknowledgement": "Potwierdzam zapoznanie się z <link>polityką prywatności</link>.",
-      "digitalContentAgreement": "Akceptuję warunki i zawieram umowę o dostarczenie treści cyfrowych.",
       "acceptAll": {
-        "title": "Akceptuję warunki zakupu",
-        "summary": "Chcę otrzymać dostęp od razu po płatności i rozumiem, że tracę wtedy prawo do odstąpienia od umowy w ciągu 14 dni. Akceptuję warunki dostarczenia treści cyfrowych i potwierdzam zapoznanie się z <link>polityką prywatności</link>.",
-        "show": "Pokaż wszystkie punkty ({count})",
-        "hide": "Zwiń"
+        "title": "Akceptuję <terms>warunki zakupu</terms> i <link>politykę prywatności</link>",
+        "summary": "Proszę o otwarcie dostępu od razu. Po wejściu przez link nie można odstąpić od umowy."
       }
     },
     "staleLink": {
@@ -1254,6 +1255,49 @@
       "9": {
         "title": "9. Zautomatyzowane podejmowanie decyzji / profilowanie",
         "text": "Nie podejmujemy zautomatyzowanych decyzji wywołujących skutki prawne lub podobnie istotne. Za zgodą na analitykę pseudonimowe zdarzenia użycia mogą być segmentowane, aby zrozumieć, jak grupy odwiedzających korzystają z serwisu; segmenty służą wyłącznie ulepszaniu serwisu, treści i procesu zakupu."
+      }
+    }
+  },
+  "PurchaseTermsPage": {
+    "title": "Warunki zakupu",
+    "description": "Sprzedawca: Hanna Karzhova (Anna Strok)\nul. Jana Kazimierza 64A/660, 01-248 Warszawa\nNIP: 5273113119\nE-mail: kroxxxxx92@gmail.com\nTelefon: +48 571 571 214",
+    "contactLine": "W sprawach dotyczących zakupu napisz na: kroxxxxx92@gmail.com",
+    "items": {
+      "1": {
+        "title": "1. Czego dotyczą warunki",
+        "text": "Warunki obowiązują dla lekcji, kursów i grup online sprzedawanych na tej stronie. Nie dotyczą zajęć w studiu ani lekcji indywidualnych.\nStrona udostępnia też bezpłatnie osobistą stronę „Mój dostęp” z zakupami i terminami oraz formularze zapisów. Możesz przestać z nich korzystać w każdej chwili.\nJeśli nie masz jeszcze 18 lat, do zakupu potrzebna jest zgoda rodzica lub opiekuna."
+      },
+      "2": {
+        "title": "2. Co obejmuje zakup",
+        "text": "Zawartość, cena i czas dostępu są podane na stronie produktu. Nagrane lekcje możesz oglądać we własnym tempie, dopóki trwa dostęp. Jeśli zakup obejmuje informację zwrotną, jest to podane w opisie wariantu. W grupie online nowe lekcje pojawiają się według harmonogramu cyklu."
+      },
+      "3": {
+        "title": "3. Płatność i umowa",
+        "text": "Cena na stronie płatności jest ostateczna. Jeśli karta jest w innej walucie, bank może przeliczyć kwotę po swoim kursie. Płatność przyjmuje Stripe, dostępne metody widać na stronie płatności.\nUmowa zostaje zawarta, gdy płatność się powiedzie. Potwierdzenie, faktura i link do wejścia przychodzą na adres e-mail podany przy płatności."
+      },
+      "4": {
+        "title": "4. Dostęp",
+        "text": "Materiały znajdują się w prywatnych kanałach i czatach na Telegramie. Potrzebne są internet, aktualna przeglądarka i konto w aplikacji Telegram.\nLink do wejścia jest osobisty, jednorazowy i ważny przez ograniczony czas. Jeśli nie dotarł albo się nie otwiera, napisz do nas.\nKiedy zaczyna się dostęp:\n- First Touch i tutoriale choreografii: czas liczy się od dnia wejścia przez link;\n- Inspiration Hub: od dnia płatności albo później, jeśli tak podano w wiadomości o zakupie;\n- grupa online: lekcje trwają od startu cyklu, dostęp jest otwarty do jego zamknięcia.\nPo upływie tego czasu dostęp zamyka się automatycznie."
+      },
+      "5": {
+        "title": "5. Zasady",
+        "text": "Zakup jest przeznaczony dla jednej osoby. Nie wolno:\n- przekazywać innym osobom linku do wejścia ani samych lekcji;\n- nagrywać, kopiować ani publikować lekcji;\n- wysyłać na czatach i razem z zadaniami treści o charakterze bezprawnym.\nJeśli przekażesz lekcje lub dostęp innym osobom albo je opublikujesz, zamkniemy Twój dostęp bez zwrotu pieniędzy i możemy żądać naprawienia szkody na podstawie prawa autorskiego."
+      },
+      "6": {
+        "title": "6. Odstąpienie od umowy",
+        "text": "Zgodnie z prawem od zakupu przez internet można odstąpić w ciągu 14 dni bez podania przyczyny. Przy płatności prosisz o otwarcie dostępu od razu i zgadzasz się, że po wejściu przez link odstąpić już nie można. Tę zgodę powtarzamy w wiadomości o zakupie.\nJeśli link nie został jeszcze użyty, napisz na adres e-mail, że odstępujesz od umowy, i podaj imię i nazwisko oraz nazwę i datę zakupu. Zwrócimy pieniądze tą samą metodą nie później niż 14 dni od otrzymania Twojej wiadomości.\nJeśli dostęp jest już otwarty i nie trzeba wchodzić ponownie, odstąpić nie można od początku opłaconego okresu."
+      },
+      "7": {
+        "title": "7. Reklamacje",
+        "text": "Odpowiadamy za to, aby lekcje i dostęp były zgodne z opisem. Jeśli lekcja się nie otwiera, czegoś brakuje albo masz inne zastrzeżenie, napisz na adres e-mail: jakiego zakupu dotyczy sprawa, co się stało i jakiego rozwiązania oczekujesz. Odpowiemy w ciągu 14 dni.\nProblem naprawimy bezpłatnie. Jeśli to się nie uda, możesz żądać obniżenia ceny albo odstąpić od umowy."
+      },
+      "8": {
+        "title": "8. Prawo i pomoc w sporze",
+        "text": "Do umowy stosuje się prawo polskie. Jeśli mieszkasz w innym kraju UE, zachowujesz też ochronę, którą daje prawo tego kraju.\nW Polsce konsumentom bezpłatnie pomagają rzecznik konsumentów i Inspekcja Handlowa. Jeśli mieszkasz w innym kraju UE, pomoże Europejskie Centrum Konsumenckie (ECC-Net).\nTe warunki nie wyłączają praw, które przysługują Ci na mocy ustawy."
+      },
+      "9": {
+        "title": "9. Dane osobowe i nowe wersje",
+        "text": "Sposób wykorzystania danych osobowych opisuje polityka prywatności.\nDo zakupu stosuje się warunki, które były na stronie w dniu płatności. Nowa wersja nie zmienia wcześniejszych zakupów."
       }
     }
   },

@@ -1,6 +1,7 @@
 import type { SupportedCheckoutCurrency } from "@/constants/sellable-products";
 import {
   INITIAL_AGREEMENTS,
+  PAYMENT_AGREEMENT_FIELD_NAMES,
   PAYMENT_INPUTS,
   type PaymentAgreementState,
   type PaymentContactField,
@@ -13,6 +14,10 @@ import type { CheckoutLocale } from "@/lib/stripe-checkout";
 // visible agreement or linked policy meaning changes; never reuse a prior identifier.
 // v2 of the agreements: accepted through one "purchase terms" box whose summary
 // names all four, with each full v1 wording one tap away under it.
+// v3 of the agreements: one box, no list under it. Its title accepts the purchase terms
+// (/terms) and the privacy policy; its text asks for access right away and says that the
+// purchase can't be withdrawn from after joining through the link. Bump the digital
+// content agreement again when the meaning of those terms changes.
 export const CHECKOUT_CONSENT_SCHEMA_VERSION = "checkout-consent-v1";
 export const CHECKOUT_CONSENT_SOURCE = "internal-checkout";
 // v2 of the privacy policy: section 3 names the Telegram account ID and username that
@@ -28,10 +33,10 @@ export const CHECKOUT_CONSENT_SOURCE = "internal-checkout";
 // from now on.
 export const CHECKOUT_PRIVACY_POLICY_VERSION = "privacy-policy-v5";
 export const CHECKOUT_AGREEMENT_VERSIONS = {
-  digitalContentAgreement: "digital-content-agreement-v2",
-  immediateAccessConsent: "immediate-access-consent-v2",
-  privacyPolicyAcknowledgement: "privacy-policy-acknowledgement-v2",
-  withdrawalNoticeAcknowledgement: "withdrawal-notice-acknowledgement-v2",
+  digitalContentAgreement: "digital-content-agreement-v3",
+  immediateAccessConsent: "immediate-access-consent-v3",
+  privacyPolicyAcknowledgement: "privacy-policy-acknowledgement-v3",
+  withdrawalNoticeAcknowledgement: "withdrawal-notice-acknowledgement-v3",
 } as const;
 export const CHECKOUT_CONSENT_VERSION_KEY = [
   CHECKOUT_CONSENT_SCHEMA_VERSION,
@@ -53,9 +58,6 @@ export const CHECKOUT_CONSENT_METADATA_KEYS = {
   withdrawalNoticeAcknowledgementVersion: "consent_withdrawal_notice_version",
 } as const;
 
-const PAYMENT_AGREEMENT_FIELD_NAMES = Object.keys(INITIAL_AGREEMENTS) as Array<
-  keyof PaymentAgreementState
->;
 const PAYMENT_CUSTOMER_FIELD_NAMES = PAYMENT_INPUTS.map(({ name }) => name);
 const CHECKOUT_LOCALES = new Set<CheckoutLocale>(["ru", "en", "pl"]);
 const CHECKOUT_CURRENCIES = new Set<SupportedCheckoutCurrency>(["pln", "eur"]);
@@ -203,6 +205,16 @@ export const createCheckoutConsentMetadata = ({
   [CHECKOUT_CONSENT_METADATA_KEYS.withdrawalNoticeAcknowledgementVersion]:
     CHECKOUT_AGREEMENT_VERSIONS.withdrawalNoticeAcknowledgement,
 });
+
+/**
+ * Whether the buyer agreed at our checkout to immediate access and the loss of the
+ * right to withdraw. The purchase email confirms that consent in writing: without the
+ * confirmation the right is not lost (Polish consumer rights act, art. 21 and 38).
+ */
+export const hasWithdrawalWaiver = (metadata: Record<string, string>): boolean =>
+  metadata[CHECKOUT_CONSENT_METADATA_KEYS.source] === CHECKOUT_CONSENT_SOURCE &&
+  metadata[CHECKOUT_CONSENT_METADATA_KEYS.immediateAccessConsent] === "true" &&
+  metadata[CHECKOUT_CONSENT_METADATA_KEYS.withdrawalNoticeAcknowledgement] === "true";
 
 const getRequiredMetadataValue = (
   metadata: Record<string, string>,

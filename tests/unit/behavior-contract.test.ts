@@ -8,7 +8,7 @@ import {
   getDefaultCheckoutCurrencyByLocale,
   SELLABLE_PRODUCTS_LIST,
 } from "@/constants/sellable-products";
-import { INITIAL_AGREEMENTS, PAYMENT_CHECKBOXES } from "@/lib/checkout/payment.constants";
+import { INITIAL_AGREEMENTS } from "@/lib/checkout/payment.constants";
 
 import behaviorContractCases from "../fixtures/behavior-contract-cases.json";
 
@@ -133,16 +133,12 @@ test("[BEH-TG-02] keeps the accepted product, offer, price, and access-duration 
 });
 
 test("keeps all four agreements explicit and unchecked for every new checkout", () => {
-  assert.deepEqual(
-    PAYMENT_CHECKBOXES.map(({ name }) => name),
-    [
-      "immediateAccessConsent",
-      "withdrawalNoticeAcknowledgement",
-      "privacyPolicyAcknowledgement",
-      "digitalContentAgreement",
-    ],
-  );
-  assert.deepEqual(Object.values(INITIAL_AGREEMENTS), [false, false, false, false]);
+  assert.deepEqual(INITIAL_AGREEMENTS, {
+    digitalContentAgreement: false,
+    immediateAccessConsent: false,
+    privacyPolicyAcknowledgement: false,
+    withdrawalNoticeAcknowledgement: false,
+  });
 });
 
 test("keeps locale currency defaults and internal checkout context", () => {

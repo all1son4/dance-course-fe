@@ -13,6 +13,7 @@ import {
   CHECKOUT_CONSENT_SOURCE,
   CHECKOUT_PRIVACY_POLICY_VERSION,
   createCheckoutConsentMetadata,
+  hasWithdrawalWaiver,
   parseCheckoutConsentEvidence,
   validateCheckoutCustomerAndConsent,
 } from "@/lib/checkout-consent";
@@ -209,5 +210,27 @@ test("round-trips a versioned consent snapshot through Stripe metadata", () => {
       paymentIntentId: "pi_safe08",
     }),
     null,
+  );
+});
+
+test("the purchase email confirms only a consent given at our own checkout", () => {
+  const metadata = createCheckoutConsentMetadata({
+    agreements: {
+      digitalContentAgreement: true,
+      immediateAccessConsent: true,
+      privacyPolicyAcknowledgement: true,
+      withdrawalNoticeAcknowledgement: true,
+    },
+  });
+
+  assert.equal(hasWithdrawalWaiver(metadata), true);
+  // A Stripe Payment Link (a private lesson) carries no consent of ours.
+  assert.equal(hasWithdrawalWaiver({}), false);
+  assert.equal(
+    hasWithdrawalWaiver({
+      ...metadata,
+      [CHECKOUT_CONSENT_METADATA_KEYS.withdrawalNoticeAcknowledgement]: "false",
+    }),
+    false,
   );
 });

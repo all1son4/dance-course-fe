@@ -62,6 +62,11 @@
         "description": "Which cookies and similar storage technologies the Anna Strok website uses, what each category is for, how long they are kept and how to change your consent.",
         "ogImageAlt": "Anna Strok cookie policy page"
       },
+      "purchaseTerms": {
+        "title": "Purchase terms",
+        "description": "Terms for buying Anna Strok lessons and courses: payment, access in Telegram, rules, withdrawal and complaints.",
+        "ogImageAlt": "Anna Strok purchase terms page"
+      },
       "birthdayDrop": {
         "title": "The Birthday Drop “Love me in the morning”",
         "description": "The “Love me in the morning” choreography tutorial, a playlist, a moodboard and a YouTube link to the 34-questions interview. Lifetime access, pay from any country.",
@@ -161,6 +166,7 @@
       "button": "Contact support"
     },
     "copyright": "© 2026 Anna Strok. All rights reserved",
+    "purchaseTerms": "Purchase terms",
     "privacyPolicy": "Privacy policy",
     "cookiePolicy": "Cookie policy",
     "cookieSettings": "Cookie settings"
@@ -878,15 +884,10 @@
       }
     },
     "agreements": {
-      "immediateAccessConsent": "I agree to the start of the service / delivery of access to digital content (online course) immediately after payment and before the 14-day withdrawal period expires.",
-      "withdrawalNoticeAcknowledgement": "I acknowledge that after receiving immediate access to digital content, I lose the right to withdraw from the agreement within 14 days.",
       "privacyPolicyAcknowledgement": "I declare that I have read the <link>privacy policy</link>.",
-      "digitalContentAgreement": "I accept the terms and conclude the agreement for the delivery of digital content.",
       "acceptAll": {
-        "title": "I accept the purchase terms",
-        "summary": "I want access right after payment and understand that I then lose the right to withdraw from the purchase within 14 days. I accept the terms for the delivery of digital content and have read the <link>privacy policy</link>.",
-        "show": "Show all {count} items",
-        "hide": "Collapse"
+        "title": "I accept the <terms>purchase terms</terms> and the <link>privacy policy</link>",
+        "summary": "Please open my access right away. Once I join through the link, I can't withdraw from the purchase."
       }
     },
     "staleLink": {
@@ -1254,6 +1255,49 @@
       "9": {
         "title": "9. Automated decision-making / profiling",
         "text": "We do not make automated decisions that produce legal or similarly significant effects. With your analytics consent, pseudonymous usage events may be segmented to understand how groups of visitors use the website; these segments are used only to improve the website, content, and purchase flow."
+      }
+    }
+  },
+  "PurchaseTermsPage": {
+    "title": "Purchase terms",
+    "description": "Seller: Hanna Karzhova (Anna Strok)\nul. Jana Kazimierza 64A/660, 01-248 Warsaw, Poland\nTax ID (NIP): 5273113119\nE-mail: kroxxxxx92@gmail.com\nPhone: +48 571 571 214",
+    "contactLine": "For questions about a purchase, write to: kroxxxxx92@gmail.com",
+    "items": {
+      "1": {
+        "title": "1. What these terms cover",
+        "text": "These terms apply to the lessons, courses and online groups sold on this website. They do not apply to studio classes or private lessons.\nThe website also gives you, free of charge, a personal “My access” page with your purchases and dates, and sign-up forms. You can stop using them at any time.\nIf you are under 18, you need the consent of a parent or guardian to buy."
+      },
+      "2": {
+        "title": "2. What a purchase includes",
+        "text": "The contents, the price and the length of access are stated on the product page. You can watch recorded lessons at your own pace while your access is open. If a purchase includes feedback, the plan description says so. In the online group, new lessons come out on the schedule of the cycle."
+      },
+      "3": {
+        "title": "3. Payment and contract",
+        "text": "The price on the checkout page is final. If your card is in another currency, your bank may convert the amount at its own rate. Stripe processes the payment, and the checkout page shows the available methods.\nThe contract is concluded when the payment succeeds. The confirmation, the invoice and the link to join are sent to the e-mail address given at checkout."
+      },
+      "4": {
+        "title": "4. Access",
+        "text": "The materials are in private Telegram channels and chats. You need an internet connection, an up-to-date browser and an account in the Telegram app.\nThe link to join is personal, works once and is valid for a limited time. If it has not arrived or does not open, write to us.\nWhen access starts:\n- First Touch and choreography tutorials: the time counts from the day you join through the link;\n- Inspiration Hub: from the day of payment, or later if the purchase email says so;\n- online group: lessons run from the start of the cycle, and access stays open until it closes.\nWhen the time is up, access closes automatically."
+      },
+      "5": {
+        "title": "5. Rules",
+        "text": "A purchase is for one person. You may not:\n- pass the link to join or the lessons themselves to other people;\n- record, copy or publish the lessons;\n- send unlawful content in the chats or with your homework.\nIf you share the lessons or your access with other people or publish them, we will close your access without a refund and may claim damages under copyright law."
+      },
+      "6": {
+        "title": "6. Withdrawal",
+        "text": "By law, you can withdraw from an online purchase within 14 days without giving a reason. At checkout you ask us to open access right away and agree that you can no longer withdraw once you have joined through the link. The purchase email repeats this consent.\nIf you have not used the link yet, write to our e-mail address that you withdraw from the purchase, and give your name and the name and date of the purchase. We will return the money by the same payment method no later than 14 days after your message.\nIf your access is already open and you do not need to join again, you can no longer withdraw once the paid period starts."
+      },
+      "7": {
+        "title": "7. If something is wrong",
+        "text": "We are responsible for the lessons and the access matching their description. If a lesson does not open, something is missing or you have another complaint, write to our e-mail address: which purchase it is about, what happened and what solution you expect. We will reply within 14 days.\nWe will fix the problem free of charge. If that does not work, you can ask for a lower price or withdraw from the contract."
+      },
+      "8": {
+        "title": "8. Law and help with disputes",
+        "text": "Polish law applies to the contract. If you live in another EU country, you also keep the protection its law gives you.\nIn Poland, the consumer ombudsman (rzecznik konsumentów) and the Trade Inspection (Inspekcja Handlowa) help consumers free of charge. If you live in another EU country, the European Consumer Centre (ECC-Net) can help.\nThese terms do not take away any rights the law gives you."
+      },
+      "9": {
+        "title": "9. Personal data and new versions",
+        "text": "The privacy policy describes how we use personal data.\nA purchase is covered by the terms that were on the website on the day of payment. A new version does not change earlier purchases."
       }
     }
   },

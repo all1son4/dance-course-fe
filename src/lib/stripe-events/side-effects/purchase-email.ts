@@ -4,6 +4,7 @@ import { getDatabase } from "@/db/client";
 import { allocateInvoiceForPaymentIntent } from "@/db/invoice-repository";
 import { findMyAccessCustomerIdForPaymentIntent } from "@/db/my-access";
 import { readSettledInvitationId } from "@/lib/access-invitations/pay-metadata";
+import { hasWithdrawalWaiver } from "@/lib/checkout-consent";
 import { isResendConfigured, sendResendEmail } from "@/lib/email/resend";
 import { buildPurchaseInvoiceAttachment } from "@/lib/invoices/purchase-invoice";
 import { buildMyAccessUrl } from "@/lib/my-access/link";
@@ -240,6 +241,7 @@ const buildPreparedPurchaseSuccessEmail = ({
     receiptLink: receipt.receiptLink,
     showMentorFollowupNote: isWithMentorOfferId(paymentRecord.offer_id),
     showOfferLabel,
+    showWithdrawalConfirmation: hasWithdrawalWaiver(paymentIntent.metadata),
     subjectLine: formatPurchaseLine(
       localizedOfferMetadata?.productShortTitle || productTitle,
       showOfferLabel ? offerLabel : null,

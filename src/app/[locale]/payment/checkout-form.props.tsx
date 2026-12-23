@@ -1,13 +1,12 @@
 import type { useTranslations } from "next-intl";
-import type { ChangeEvent, ReactNode } from "react";
+import type { ReactNode } from "react";
 
 import EmailSuggestion from "@/components/common/EmailSuggestion";
 import type { CountryOption } from "@/constants/countries";
 import {
-  PAYMENT_CHECKBOXES,
+  PAYMENT_AGREEMENT_FIELD_NAMES,
   PAYMENT_LESSON_LANGUAGE_OPTIONS,
   PAYMENT_STEPS,
-  type PaymentAgreementFieldName,
   type PaymentCustomerFieldName,
   type PaymentInputConfig,
   type PaymentStep,
@@ -16,16 +15,12 @@ import { getEmailSuggestion } from "@/lib/email-suggestion";
 import { trackAnalyticsEvent, trackCtaClick } from "@/lib/mixpanel-analytics";
 
 import type {
+  CheckoutConsent,
   CheckoutFormField,
-  CheckoutFormProps,
   CheckoutStepView,
 } from "./checkout-form";
 import { AgreementLink } from "./page.styles";
-import {
-  type CheckoutAgreement,
-  getCheckoutEnterKeyHint,
-  type PaymentStoreInstance,
-} from "./payment.helpers";
+import { getCheckoutEnterKeyHint, type PaymentStoreInstance } from "./payment.helpers";
 import type { StripePaymentTabsProps } from "./StripePaymentTabs";
 import type { useCheckoutAnalytics } from "./use-checkout-analytics";
 
@@ -194,7 +189,7 @@ export const getCheckoutStepViews = ({
 };
 
 /** The payment step's agreements, the one box that accepts them all, and their changes. */
-export const getCheckoutConsentProps = ({
+export const getCheckoutConsent = ({
   analyticsCommerceProperties,
   canUseAnalytics,
   isRenewalCheckout,
@@ -208,12 +203,11 @@ export const getCheckoutConsentProps = ({
   isRenewalVerified: boolean;
   paymentStore: PaymentStoreInstance;
   t: Translator;
-}): Pick<
-  CheckoutFormProps,
-  "agreements" | "consentCopy" | "onAcceptAllChange" | "onAgreementChange"
-> => {
-  const handleAcceptAllChange = (isAccepted: boolean) => {
-    PAYMENT_CHECKBOXES.forEach(({ name }) => paymentStore.setAgreement(name, isAccepted));
+}): CheckoutConsent => {
+  const handleChange = (isAccepted: boolean) => {
+    PAYMENT_AGREEMENT_FIELD_NAMES.forEach((name) =>
+      paymentStore.setAgreement(name, isAccepted),
+    );
 
     if (canUseAnalytics) {
       void trackAnalyticsEvent("checkout_agreement_changed", {
@@ -224,66 +218,36 @@ export const getCheckoutConsentProps = ({
     }
   };
 
-  const handleAgreementChange = (
-    fieldName: PaymentAgreementFieldName,
-    event: ChangeEvent<HTMLInputElement>,
-  ) => {
-    paymentStore.setAgreement(fieldName, event.target.checked);
-
-    if (canUseAnalytics) {
-      void trackAnalyticsEvent("checkout_agreement_changed", {
-        ...analyticsCommerceProperties,
-        agreement_name: fieldName,
-        is_accepted: event.target.checked,
-      });
-    }
-  };
-
-  const privacyPolicyLink = (chunks: ReactNode) => (
+  const renderAgreementLink = (chunks: ReactNode, id: string, href: string) => (
     <AgreementLink
-      href="/privacy-policy"
+      href={href}
       target="_blank"
       rel="noopener noreferrer"
       onClick={(event) => {
         event.stopPropagation();
-        void trackCtaClick(
-          { id: "privacy_policy", placement: "checkout_agreement" },
-          "/privacy-policy",
-        );
+        void trackCtaClick({ id, placement: "checkout_agreement" }, href);
       }}
       onMouseDown={(event) => event.stopPropagation()}
     >
       {chunks}
     </AgreementLink>
   );
-  const checkoutAgreements: CheckoutAgreement[] = PAYMENT_CHECKBOXES.map(
-    (checkboxConfig) => ({
-      checked: paymentStore.agreements[checkboxConfig.name],
-      disabled: isRenewalCheckout && !isRenewalVerified,
-      formName: checkboxConfig.formName,
-      name: checkboxConfig.name,
-      placeholder:
-        checkboxConfig.name === "privacyPolicyAcknowledgement"
-          ? t.rich(checkboxConfig.placeholderKey, { link: privacyPolicyLink })
-          : t(checkboxConfig.placeholderKey),
-    }),
-  );
-  const consentCopy = {
-    acceptAll: (
-      <>
-        <b>{t("agreements.acceptAll.title")}</b>
-        {t.rich("agreements.acceptAll.summary", { link: privacyPolicyLink })}
-      </>
-    ),
-    hideAll: t("agreements.acceptAll.hide"),
-    showAll: t("agreements.acceptAll.show", { count: PAYMENT_CHECKBOXES.length }),
+  const agreementLinks = {
+    link: (chunks: ReactNode) =>
+      renderAgreementLink(chunks, "privacy_policy", "/privacy-policy"),
+    terms: (chunks: ReactNode) => renderAgreementLink(chunks, "purchase_terms", "/terms"),
   };
 
   return {
-    agreements: checkoutAgreements,
-    consentCopy,
-    onAcceptAllChange: handleAcceptAllChange,
-    onAgreementChange: handleAgreementChange,
+    checked: paymentStore.areAllAgreementsAccepted,
+    disabled: isRenewalCheckout && !isRenewalVerified,
+    label: (
+      <>
+        <b>{t.rich("agreements.acceptAll.title", agreementLinks)}</b>
+        {t("agreements.acceptAll.summary")}
+      </>
+    ),
+    onChange: handleChange,
   };
 };
 

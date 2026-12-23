@@ -2,6 +2,7 @@ import { useTranslations } from "next-intl";
 import { Fragment, type ReactNode } from "react";
 
 import StructuredData from "@/components/common/StructuredData";
+import { CONTACT_EMAIL } from "@/constants/links";
 import { buildBreadcrumbStructuredData } from "@/lib/seo";
 
 import {
@@ -28,8 +29,6 @@ import {
 import { parseLegalText } from "./parse-legal-text";
 import TrackedLegalEmail from "./TrackedLegalEmail";
 
-export const LEGAL_CONTACT_EMAIL = "kroxxxxx92@gmail.com";
-
 type LegalDocumentItem = {
   id: number | string;
   title: string;
@@ -49,12 +48,12 @@ type LegalDocumentProps = {
 
 /** Turns every occurrence of the contact email inside `text` into a mailto link. */
 const renderTextWithEmail = (text: string): ReactNode =>
-  text.split(LEGAL_CONTACT_EMAIL).map((part, index, parts) => (
+  text.split(CONTACT_EMAIL).map((part, index, parts) => (
     <Fragment key={`${part}-${index}`}>
       {part}
       {index < parts.length - 1 && (
-        <TrackedLegalEmail href={`mailto:${LEGAL_CONTACT_EMAIL}`}>
-          {LEGAL_CONTACT_EMAIL}
+        <TrackedLegalEmail href={`mailto:${CONTACT_EMAIL}`}>
+          {CONTACT_EMAIL}
         </TrackedLegalEmail>
       )}
     </Fragment>
@@ -112,7 +111,7 @@ const TITLE_ID = "legal-title";
 
 const sectionAnchor = (id: number | string) => `section-${id}`;
 
-/** The privacy and cookie policies: one white slab with a title, intro, sections and a contact line. */
+/** The purchase terms and the privacy and cookie policies: one white slab with a title, intro, sections and a contact line. */
 export default function LegalDocument({
   contactLine,
   description,

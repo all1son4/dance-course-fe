@@ -1,22 +1,16 @@
 import type { ChangeEvent, FocusEvent, FormEvent, KeyboardEvent, ReactNode } from "react";
-import { useId, useState } from "react";
 
 import Button from "@/components/common/Button";
 import Checkbox from "@/components/common/Checkbox";
 import Input from "@/components/common/Input";
 import {
-  type PaymentAgreementFieldName,
   type PaymentFieldStep,
   type PaymentStep,
 } from "@/lib/checkout/payment.constants";
 
 import {
-  Checkboxes,
   type CheckoutStepState,
   ConsentBox,
-  ConsentList,
-  ConsentListReveal,
-  ConsentToggle,
   FormBox,
   InputField,
   Inputs,
@@ -43,7 +37,6 @@ import {
   TelegramVerifyButton,
 } from "./checkout-form.styles";
 import {
-  type CheckoutAgreement,
   type CheckoutInputField,
   isRenewalInputDisabled,
   isTelegramVerificationDisabled,
@@ -100,18 +93,6 @@ const LockIcon = () => (
       strokeWidth="1.7"
     />
     <path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5" stroke="currentColor" strokeWidth="1.7" />
-  </svg>
-);
-
-const ChevronDownIcon = () => (
-  <svg aria-hidden="true" viewBox="0 0 24 24" fill="none">
-    <path
-      d="M7 10l5 5 5-5"
-      stroke="currentColor"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      strokeWidth="1.8"
-    />
   </svg>
 );
 
@@ -267,10 +248,12 @@ const CheckoutInput = ({
   );
 };
 
-export type CheckoutConsentCopy = {
-  acceptAll: ReactNode;
-  hideAll: string;
-  showAll: string;
+/** One box for all four agreements; each of them is still recorded on its own. */
+export type CheckoutConsent = {
+  checked: boolean;
+  disabled: boolean;
+  label: ReactNode;
+  onChange: (isAccepted: boolean) => void;
 };
 
 export type CheckoutPaymentLockedCopy = {
@@ -279,19 +262,13 @@ export type CheckoutPaymentLockedCopy = {
 };
 
 export type CheckoutFormProps = {
-  agreements: CheckoutAgreement[];
   canRevealStripe: boolean;
-  consentCopy: CheckoutConsentCopy;
+  consent: CheckoutConsent;
   fields: CheckoutFormField[];
   /** Stripe is confirming the payment: the details it was minted for are frozen. */
   isPersonalDataLocked: boolean;
   isRenewalCheckout: boolean;
   isRenewalVerified: boolean;
-  onAcceptAllChange: (isAccepted: boolean) => void;
-  onAgreementChange: (
-    fieldName: PaymentAgreementFieldName,
-    event: ChangeEvent<HTMLInputElement>,
-  ) => void;
   onInputBlur: (event: FocusEvent<HTMLInputElement | HTMLSelectElement>) => void;
   onInputChange: (event: ChangeEvent<HTMLInputElement | HTMLSelectElement>) => void;
   onInputFocus: (event: FocusEvent<HTMLInputElement | HTMLSelectElement>) => void;
@@ -312,15 +289,12 @@ export type CheckoutFormProps = {
 };
 
 export const CheckoutForm = ({
-  agreements,
   canRevealStripe,
-  consentCopy,
+  consent,
   fields,
   isPersonalDataLocked,
   isRenewalCheckout,
   isRenewalVerified,
-  onAcceptAllChange,
-  onAgreementChange,
   onInputBlur,
   onInputChange,
   onInputFocus,
@@ -337,10 +311,6 @@ export const CheckoutForm = ({
   stripeProps,
   verifyLabel,
 }: CheckoutFormProps) => {
-  const [isConsentListOpen, setIsConsentListOpen] = useState(false);
-  const consentListId = useId();
-  const areAllAgreementsAccepted = agreements.every((agreement) => agreement.checked);
-  const areAgreementsDisabled = agreements.some((agreement) => agreement.disabled);
   // Until Telegram confirms a renewal only the handle is asked for: the other
   // fields used to sit there greyed out and read as a broken form. They open
   // after the check, often already filled in from the last purchase.
@@ -425,44 +395,13 @@ export const CheckoutForm = ({
               <StepBodyContent $isOpen={step.isOpen} inert={!step.isOpen}>
                 {step.id === "payment" ? (
                   <ConsentBox>
-                    {/* One box for the whole set: it ticks every agreement, and
-                    each of them is still recorded on its own, as before. */}
                     <Checkbox
-                      checked={areAllAgreementsAccepted}
-                      disabled={areAgreementsDisabled}
+                      checked={consent.checked}
+                      disabled={consent.disabled}
                       name={CHECKOUT_CONSENT_ID}
-                      onChange={(event) => onAcceptAllChange(event.target.checked)}
-                      placeholder={consentCopy.acceptAll}
+                      onChange={(event) => consent.onChange(event.target.checked)}
+                      placeholder={consent.label}
                     />
-                    <ConsentToggle
-                      aria-controls={consentListId}
-                      aria-expanded={isConsentListOpen}
-                      onClick={() => setIsConsentListOpen((isOpen) => !isOpen)}
-                      type="button"
-                    >
-                      {isConsentListOpen ? consentCopy.hideAll : consentCopy.showAll}
-                      <ChevronDownIcon />
-                    </ConsentToggle>
-                    <ConsentListReveal $isOpen={isConsentListOpen} id={consentListId}>
-                      <div inert={!isConsentListOpen}>
-                        <ConsentList>
-                          <Checkboxes>
-                            {agreements.map((agreement) => (
-                              <Checkbox
-                                key={agreement.name}
-                                checked={agreement.checked}
-                                disabled={agreement.disabled}
-                                name={agreement.formName}
-                                onChange={(event) =>
-                                  onAgreementChange(agreement.name, event)
-                                }
-                                placeholder={agreement.placeholder}
-                              />
-                            ))}
-                          </Checkboxes>
-                        </ConsentList>
-                      </div>
-                    </ConsentListReveal>
                   </ConsentBox>
                 ) : (
                   <>
