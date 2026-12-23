@@ -32,7 +32,7 @@ import type { PaymentStoreInitialization } from "@/stores/payment-store";
 import { CheckoutBlockedNotice } from "./checkout-blocked-notice";
 import { CheckoutForm } from "./checkout-form";
 import {
-  getCheckoutConsentProps,
+  getCheckoutConsent,
   getCheckoutInputFields,
   getCheckoutStepViews,
   getStripePaymentTabsProps,
@@ -356,7 +356,7 @@ const PaymentPage = observer(function PaymentPage({
     t,
   });
 
-  const consentProps = getCheckoutConsentProps({
+  const consent = getCheckoutConsent({
     analyticsCommerceProperties,
     canUseAnalytics,
     isRenewalCheckout,
@@ -420,7 +420,7 @@ const PaymentPage = observer(function PaymentPage({
           />
         ) : (
           <CheckoutForm
-            {...consentProps}
+            consent={consent}
             canRevealStripe={canRevealStripe}
             fields={checkoutInputFields}
             isPersonalDataLocked={isPaymentSubmitting}

@@ -1,5 +1,3 @@
-import type { ReactNode } from "react";
-
 import {
   DEFAULT_CHECKOUT_PRODUCT,
   INSPIRATION_HUB_DISCOUNT_SLUG,
@@ -10,7 +8,6 @@ import {
 import { announce, quietFieldErrors } from "@/lib/announce";
 import {
   PAYMENT_INPUTS,
-  type PaymentAgreementFieldName,
   type PaymentCustomerFieldName,
   type PaymentInputConfig,
 } from "@/lib/checkout/payment.constants";
@@ -101,14 +98,6 @@ export type CheckoutInputField = PaymentInputConfig & {
   selectOptions?: SelectOption[];
   value: string;
 };
-export type CheckoutAgreement = {
-  checked: boolean;
-  disabled: boolean;
-  formName: string;
-  name: PaymentAgreementFieldName;
-  placeholder: ReactNode;
-};
-
 export type RenewalCampaignResponse = {
   campaign?: {
     offerId: string;

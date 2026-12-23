@@ -1,4 +1,5 @@
 import {
+  CONTACT_EMAIL,
   INSTAGRAM_PROFILE_HANDLE,
   PERSONAL_TELEGRAM_HANDLE,
   SITE_HOME_URL,
@@ -9,6 +10,7 @@ import { formatEmailDate } from "@/lib/email/dates";
 import { buildMyAccessEmailBlock } from "@/lib/email/my-access";
 import { escapeHtml } from "@/lib/html";
 import { pluralize } from "@/lib/plural";
+import { normalizedSiteUrl } from "@/lib/seo";
 import { getResolvedCheckoutLocale } from "@/lib/stripe-checkout";
 
 /** The Plus Hub of a cohort that has not started opens on its start day. */
@@ -17,6 +19,9 @@ const PLUS_HUB_SCHEDULED_COPY = {
   pl: "Inspiration Hub otworzy się wraz ze startem cyklu, {date}. Tego dnia na ten adres przyjdzie osobisty link do Hub.",
   ru: "Inspiration Hub откроется со стартом потока, {date}. В этот день на этот адрес придёт персональная ссылка в Hub.",
 } as const;
+
+// Non-breaking spaces keep the tax number and the phone on one line.
+const SELLER_DETAILS = `Hanna Karzhova, ul. Jana Kazimierza 64A/660, 01-248 Warszawa, NIP\u00a05273113119, ${CONTACT_EMAIL}, +48\u00a0571\u00a0571\u00a0214`;
 
 const PDF_RECEIPT_LINK_PATTERN = /\.pdf(?:[?#].*)?$/i;
 
@@ -33,6 +38,15 @@ const EMAIL_COPY = {
     formatWeeks: (weeks: number) => `${weeks} ${weeks === 1 ? "week" : "weeks"}`,
     inspirationHubAccessUntil: "Inspiration Hub access until {date}",
     amountLabel: "Amount",
+    confirmation: {
+      title: "Purchase confirmation",
+      consent:
+        "At checkout, you asked us to open access right away and confirmed that you can't withdraw from the purchase once you join through the link.",
+      seller: "Seller",
+      complaints:
+        "We are responsible for the lessons and the access matching their description. If something is wrong, write to {email} and we will reply within 14 days.",
+      terms: "Purchase terms",
+    },
     autoReplyNote:
       "This is an automatic email. If you have any questions, contact support",
     backToSite: "Back to website",
@@ -150,6 +164,15 @@ const EMAIL_COPY = {
       `${weeks} ${pluralize("pl", weeks, ["tydzień", "tygodnie", "tygodni"])}`,
     inspirationHubAccessUntil: "Dostęp do Inspiration Hub ważny do {date}",
     amountLabel: "Kwota",
+    confirmation: {
+      title: "Potwierdzenie zakupu",
+      consent:
+        "Przy płatności wyrażono zgodę na otwarcie dostępu od razu i potwierdzono, że po wejściu przez link nie można odstąpić od umowy.",
+      seller: "Sprzedawca",
+      complaints:
+        "Odpowiadamy za to, aby lekcje i dostęp były zgodne z opisem. Jeśli coś jest nie tak, napisz na {email}, odpowiemy w ciągu 14 dni.",
+      terms: "Warunki zakupu",
+    },
     autoReplyNote:
       "To wiadomość automatyczna. Jeśli masz pytania, skontaktuj się ze wsparciem",
     backToSite: "Wróć na stronę",
@@ -272,6 +295,15 @@ const EMAIL_COPY = {
       `${weeks} ${pluralize("ru", weeks, ["неделя", "недели", "недель"])}`,
     inspirationHubAccessUntil: "Доступ к Inspiration Hub до {date}",
     amountLabel: "Сумма",
+    confirmation: {
+      title: "Подтверждение покупки",
+      consent:
+        "При оплате дано согласие открыть доступ сразу и подтверждено, что после входа по ссылке отказаться от покупки нельзя.",
+      seller: "Продавец",
+      complaints:
+        "Мы отвечаем за то, чтобы уроки и доступ соответствовали описанию. Если что-то не так, напиши на {email}, ответим в течение 14 дней.",
+      terms: "Условия покупки",
+    },
     autoReplyNote:
       "Это автоматическое письмо. Если у тебя есть вопросы, свяжись с поддержкой",
     backToSite: "Вернуться на сайт",
@@ -440,6 +472,8 @@ export type BuildPurchaseSuccessEmailInput = {
   receiptLink: string | null;
   showMentorFollowupNote?: boolean;
   showOfferLabel?: boolean;
+  /** Confirms the consent given at our checkout; a purchase without it has no block. */
+  showWithdrawalConfirmation?: boolean;
   /** One-line name for the subject: "Разбор «Her Lies»"; the product title when absent. */
   subjectLine?: string;
   accessKind: PurchaseSuccessEmailAccessKind;
@@ -868,9 +902,41 @@ const getAccessSummary = ({
   }
 };
 
+/**
+ * The written confirmation of the contract and of the consent given at checkout. It
+ * stays in the email itself: a link alone would not count, the page can change.
+ */
+const buildConfirmationBlock = (locale: EmailLocale): { html: string; text: string } => {
+  const copy = EMAIL_COPY[locale].confirmation;
+  const lines = [
+    copy.consent,
+    `${copy.seller}: ${SELLER_DETAILS}`,
+    copy.complaints.replace("{email}", CONTACT_EMAIL),
+  ];
+  // The locale segment only sets the reader's language; the site redirects to /terms.
+  const termsUrl = `${normalizedSiteUrl}/${locale}/terms`;
+
+  return {
+    html: `
+        <div style="margin:0 0 22px 0;">
+          <p style="margin:0 0 8px 0;font-size:15px;line-height:22px;color:#121212;font-weight:700;">${copy.title}</p>
+          ${lines
+            .map(
+              (line) =>
+                `<p style="margin:0 0 8px 0;color:#5f5f5f;font-size:13px;line-height:20px;">${escapeHtml(line)}</p>`,
+            )
+            .join("")}
+          <a href="${escapeHtml(termsUrl)}" style="color:#121212;text-decoration:underline;font-size:13px;line-height:20px;font-weight:600;">${copy.terms}</a>
+        </div>
+    `,
+    text: [copy.title, ...lines, `${copy.terms}: ${termsUrl}`].join("\n"),
+  };
+};
+
 const renderPurchaseSuccessEmailHtml = ({
   accessButton,
   accessContent,
+  confirmationBlock,
   copy,
   inspirationAccessParagraph,
   intro,
@@ -891,6 +957,7 @@ const renderPurchaseSuccessEmailHtml = ({
   myAccessBlock: string;
   safeAccessSummary: string;
   accessContent: AccessContent;
+  confirmationBlock: string;
   copy: EmailCopy;
   inspirationAccessParagraph: string;
   intro: string;
@@ -964,6 +1031,8 @@ const renderPurchaseSuccessEmailHtml = ({
           </p>
           ${receiptButton}
         </div>
+
+        ${confirmationBlock}
 
         <a href="${safeSiteHomeUrl}" style="display:inline-block;color:#121212;text-decoration:underline;font-size:13px;line-height:20px;font-weight:600;">
           ${copy.backToSite}
@@ -1091,6 +1160,7 @@ export const buildPurchaseSuccessEmail = ({
   receiptLink,
   showMentorFollowupNote = false,
   showOfferLabel = true,
+  showWithdrawalConfirmation = false,
   subjectLine,
   telegramAccessUrl,
   telegramAccessLinks = [],
@@ -1114,6 +1184,9 @@ export const buildPurchaseSuccessEmail = ({
       )
     : "";
   const copy = EMAIL_COPY[locale];
+  const confirmationBlock = showWithdrawalConfirmation
+    ? buildConfirmationBlock(locale)
+    : { html: "", text: "" };
   const telegramLink = telegramAccessUrl ?? null;
   const hasOnlineGroupAccess = hasCompleteOnlineGroupAccess(telegramAccessLinks);
   const amountLabel = formatCheckoutAmount({
@@ -1223,6 +1296,7 @@ export const buildPurchaseSuccessEmail = ({
   const html = renderPurchaseSuccessEmailHtml({
     accessButton,
     accessContent,
+    confirmationBlock: confirmationBlock.html,
     copy,
     inspirationAccessParagraph,
     intro,
@@ -1264,6 +1338,8 @@ export const buildPurchaseSuccessEmail = ({
   return {
     html,
     subject,
-    text: [text, plusHubScheduledLine, myAccessBlock.text].filter(Boolean).join("\n"),
+    text: [text, plusHubScheduledLine, myAccessBlock.text, confirmationBlock.text]
+      .filter(Boolean)
+      .join("\n"),
   };
 };

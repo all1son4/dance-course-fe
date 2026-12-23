@@ -33,6 +33,7 @@ export const CHOREO_LOVE_ME_IN_THE_MORNING_REEL_URL =
   "https://www.instagram.com/reel/DbLsw9eNbai/";
 
 export const CONTACT_PHONE_HREF = "tel:+48571571214";
+export const CONTACT_EMAIL = "kroxxxxx92@gmail.com";
 
 export const GOOGLE_FONTS_MANROPE_CSS_URL =
   "https://fonts.googleapis.com/css2?family=Manrope:wght@300;400;500;600&display=swap";

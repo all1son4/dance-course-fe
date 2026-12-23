@@ -2,7 +2,6 @@ import styled, { css } from "styled-components";
 
 import { glass } from "@/styles/mixins/glass";
 import { hitArea } from "@/styles/mixins/hitArea";
-import { gridRowReveal } from "@/styles/mixins/motion";
 
 export const FormBox = styled.form`
   position: relative;
@@ -235,9 +234,6 @@ export const StepMeta = styled.span`
 /* ---------- Agreements ---------- */
 
 export const ConsentBox = styled.div`
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
   padding: 18px 20px;
   border-radius: var(--radius-tile);
   border: 1px solid rgba(0, 0, 0, 0.12);
@@ -256,75 +252,25 @@ export const ConsentBox = styled.div`
   }
 `;
 
-export const ConsentToggle = styled.button`
-  appearance: none;
-  position: relative;
-  /* One text line tall; taps land on a 44px halo. */
-  ${hitArea()}
-  align-self: flex-start;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  margin-left: 34px;
-  padding: 6px 0;
-  border: 0;
-  background: none;
-  color: var(--ink);
-  font: inherit;
-  font-size: var(--text-caption);
-  font-weight: 500;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  cursor: pointer;
-
-  & svg {
-    width: 14px;
-    height: 14px;
-    transition: transform var(--motion-base, 220ms) var(--ease-standard, ease);
-  }
-
-  &[aria-expanded="true"] svg {
-    transform: rotate(180deg);
-  }
-
-  &:focus-visible {
-    outline: var(--focus-ring);
-    outline-offset: 2px;
-    border-radius: 4px;
-  }
-`;
-
-export const ConsentListReveal = styled.div<{ $isOpen: boolean }>`
-  ${({ $isOpen }) => gridRowReveal($isOpen, "var(--motion-slow, 320ms)")}
-`;
-
-export const ConsentList = styled.div`
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  padding: 4px 0 2px 34px;
-
-  @media (max-width: 767px) {
-    padding-left: 0;
-  }
-`;
-
 /* ---------- Payment placeholder ---------- */
 
-/** Stands where the Stripe card will open, so the payment step is visible from the start. */
+/**
+ * Stands where the Stripe card will open, so the payment step is visible from the start.
+ * Same corners and side padding as the form above it and the Stripe card.
+ */
 export const PaymentLocked = styled.div`
   display: flex;
   align-items: flex-start;
   gap: 14px;
   margin: 20px 0 0;
-  padding: 22px 24px;
-  border-radius: var(--radius-sheet);
+  padding: 36px 50px;
+  border-radius: var(--radius-card);
   border: 1px dashed rgba(0, 0, 0, 0.2);
   background: rgba(255, 255, 255, 0.22);
 
   @media (max-width: 767px) {
-    padding: 18px;
-    border-radius: 22px;
+    padding: 28px 18px;
+    border-radius: var(--radius-panel);
   }
 `;
 
@@ -565,11 +511,4 @@ export const InputField = styled.div<{ $layout: "full" | "half" }>`
       }
     }
   `}
-`;
-
-export const Checkboxes = styled.div`
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
-  width: 100%;
 `;

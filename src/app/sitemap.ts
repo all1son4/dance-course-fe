@@ -43,6 +43,7 @@ const indexableRoutes: SitemapRoute[] = [
   },
   { path: "/online/choreo", lastModified: "2026-11-21", hero: HERO_MEDIA.choreo },
   { path: "/offline", lastModified: "2026-11-21", hero: HERO_MEDIA.offline },
+  { path: "/terms", lastModified: "2026-12-23" },
   { path: "/privacy-policy", lastModified: "2026-11-21" },
   { path: "/cookie-policy", lastModified: "2026-11-21" },
 ];

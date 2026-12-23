@@ -66,12 +66,6 @@ export type PaymentInputConfig = {
   type?: "text" | "email";
 };
 
-export type PaymentCheckboxConfig = {
-  name: PaymentAgreementFieldName;
-  formName: string;
-  placeholderKey: string;
-};
-
 export const INITIAL_CUSTOMER_DATA: PaymentCustomerData = {
   fullName: "",
   email: "",
@@ -90,6 +84,9 @@ export const INITIAL_AGREEMENTS: PaymentAgreementState = {
   privacyPolicyAcknowledgement: false,
   digitalContentAgreement: false,
 };
+export const PAYMENT_AGREEMENT_FIELD_NAMES = Object.keys(
+  INITIAL_AGREEMENTS,
+) as PaymentAgreementFieldName[];
 
 /* Rendered in this order: the access group first, then the invoice group with
    the country ahead of the address it shapes. */
@@ -194,29 +191,6 @@ export const PAYMENT_LESSON_LANGUAGE_OPTIONS: Array<{
   {
     labelKey: "inputs.lessonLanguage.options.en",
     value: "en",
-  },
-];
-
-export const PAYMENT_CHECKBOXES: PaymentCheckboxConfig[] = [
-  {
-    name: "immediateAccessConsent",
-    formName: "immediate_access_consent",
-    placeholderKey: "agreements.immediateAccessConsent",
-  },
-  {
-    name: "withdrawalNoticeAcknowledgement",
-    formName: "withdrawal_notice_acknowledgement",
-    placeholderKey: "agreements.withdrawalNoticeAcknowledgement",
-  },
-  {
-    name: "privacyPolicyAcknowledgement",
-    formName: "privacy_policy_acknowledgement",
-    placeholderKey: "agreements.privacyPolicyAcknowledgement",
-  },
-  {
-    name: "digitalContentAgreement",
-    formName: "digital_content_agreement",
-    placeholderKey: "agreements.digitalContentAgreement",
   },
 ];
 

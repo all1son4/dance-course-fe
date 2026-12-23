@@ -285,7 +285,7 @@ test("a loading buy button never moves the UI around it", async ({ page }) => {
   ).toBeLessThanOrEqual(14);
 });
 
-test("ordinary checkout has four fresh agreements and no Telegram verification", async ({
+test("ordinary checkout has one unticked consent and no Telegram verification", async ({
   page,
 }) => {
   const product = SELLABLE_PRODUCTS["first-touch"];
@@ -308,46 +308,11 @@ test("ordinary checkout has four fresh agreements and no Telegram verification",
 
   await expect(page.getByRole("button", { name: "Confirm Telegram" })).toHaveCount(0);
 
-  // The four agreements behind the one "accept the purchase terms" box.
-  const agreements = page.locator(
-    'form input[type="checkbox"]:not([name="checkout-accept-all"])',
-  );
-  await expect(agreements).toHaveCount(4);
-
-  const agreementState = await agreements.evaluateAll((inputs) =>
-    inputs.map((input) => {
-      const checkbox = input as HTMLInputElement;
-
-      return {
-        checked: checkbox.checked,
-        disabled: checkbox.disabled,
-        name: checkbox.name,
-      };
-    }),
-  );
-
-  expect(agreementState).toEqual([
-    {
-      checked: false,
-      disabled: false,
-      name: "immediate_access_consent",
-    },
-    {
-      checked: false,
-      disabled: false,
-      name: "withdrawal_notice_acknowledgement",
-    },
-    {
-      checked: false,
-      disabled: false,
-      name: "privacy_policy_acknowledgement",
-    },
-    {
-      checked: false,
-      disabled: false,
-      name: "digital_content_agreement",
-    },
-  ]);
+  // One box stands for all four agreements, and it is never ticked in advance.
+  const consent = page.locator('form input[type="checkbox"]');
+  await expect(consent).toHaveCount(1);
+  await expect(consent).toBeEnabled();
+  await expect(consent).not.toBeChecked();
 
   const concealedStripeControls = page.locator('form [aria-hidden="true"][inert]');
 
@@ -444,29 +409,15 @@ test("checkout sends all four accepted agreements with the existing customer fie
   await page.getByRole("textbox", { name: "Address" }).fill("Main Street 1");
   await page.getByRole("button", { name: "Continue" }).click();
 
-  // Each agreement is still ticked on its own once the full list is shown.
-  await page.getByRole("button", { name: "Show all 4 items" }).click();
+  // The box itself (the first span in the label): the text beside it holds links.
+  const box = page.locator('label[for="checkout-accept-all"] > span').first();
 
-  const agreementNames = [
-    "immediate_access_consent",
-    "withdrawal_notice_acknowledgement",
-    "privacy_policy_acknowledgement",
-    "digital_content_agreement",
-  ];
-
-  for (const agreementName of agreementNames) {
-    const agreement = page.locator(`input[name="${agreementName}"]`);
-
-    // The box itself (the first span in the label): the text beside it holds a link.
-    const box = page.locator(`label[for="${agreementName}"] > span`).first();
-
-    await expect(box.locator("svg")).toHaveCSS("opacity", "0");
-    await box.click();
-    await expect(agreement).toBeChecked();
-    // The buyer must see the tick, not only the hidden input flip: a "+ div"
-    // selector once missed the span box and every tick vanished in production.
-    await expect(box.locator("svg")).toHaveCSS("opacity", "1");
-  }
+  await expect(box.locator("svg")).toHaveCSS("opacity", "0");
+  await box.click();
+  await expect(page.locator('input[name="checkout-accept-all"]')).toBeChecked();
+  // The buyer must see the tick, not only the hidden input flip: a "+ div"
+  // selector once missed the span box and every tick vanished in production.
+  await expect(box.locator("svg")).toHaveCSS("opacity", "1");
 
   const requestBody = await paymentIntentBody;
 

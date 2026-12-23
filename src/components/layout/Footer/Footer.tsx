@@ -29,6 +29,7 @@ import {
   TopRow,
 } from "./Footer.styles";
 
+const PURCHASE_TERMS_HREF = "/terms";
 const PRIVACY_POLICY_HREF = "/privacy-policy";
 const COOKIE_POLICY_HREF = "/cookie-policy";
 const isPaymentResultPathname = (pathname: string) => {
@@ -102,6 +103,9 @@ export default function Footer() {
       <BottomRow>
         <CopyRight>{t("copyright")}</CopyRight>
         <BottomLinks>
+          <LegalLink href={PURCHASE_TERMS_HREF} {...policyTarget}>
+            {t("purchaseTerms")}
+          </LegalLink>
           <LegalLink
             href={PRIVACY_POLICY_HREF}
             {...policyTarget}
